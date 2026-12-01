@@ -84,7 +84,7 @@ function App() {
         credentials: 'include',
       });
     } catch (err) {
-      console.warn('[Auth] Logout request failed:', err);
+      if (import.meta.env.DEV) console.warn('[Auth] Logout request failed:', err);
     }
 
     setAuthUser(null);
@@ -92,7 +92,7 @@ function App() {
     try {
       await chat.logout();
     } catch (err) {
-      console.warn('[Auth] Chat cleanup failed:', err);
+      if (import.meta.env.DEV) console.warn('[Auth] Chat cleanup failed:', err);
     }
 
     setApiToken(null);

@@ -224,7 +224,7 @@ export function useChat() {
         const members = await channel.presence.get();
         mergeMembers(Array.isArray(members) ? members : []);
       } catch (err) {
-        if (!disposed) console.warn('[Chat] presence.get error:', err?.message || err);
+        if (!disposed && import.meta.env.DEV) console.warn('[Chat] presence.get error:', err?.message || err);
       }
     };
 
@@ -279,8 +279,8 @@ export function useChat() {
         .presence.enter({ name: username, avatarIndex })
         .catch((err) => {
           if (disposed) return;
-          console.warn('[Chat] presence.enter error:', err?.message || err);
-          // retry فقط اگر هنوز متصلیم
+          if (import.meta.env.DEV) console.warn('[Chat] presence.enter error:', err?.message || err);
+          // retry فک فقط اگه هنوز متصلیم.
           setTimeout(() => {
             if (!disposed && isAblyConnected() && channel.state === 'attached') {
               channel.presence.enter({ name: username, avatarIndex }).catch(() => { });
@@ -349,7 +349,7 @@ export function useChat() {
       try {
         unsubscribeFromPresence();
       } catch (err) {
-        console.warn('[Chat] unsubscribeFromPresence error:', err?.message || err);
+        if (import.meta.env.DEV) console.warn('[Chat] unsubscribeFromPresence error:', err?.message || err);
       }
     };
   }, [connected, sessionUserId]);
@@ -438,7 +438,7 @@ export function useChat() {
       const channelName = getRoomChannelName(roomName);
       const channel = getChannel(channelName);
       if (!channel) {
-        console.warn('[Chat] Channel not available for:', roomName);
+        if (import.meta.env.DEV) console.warn('[Chat] Channel not available for:', roomName);
         return;
       }
 
@@ -576,7 +576,7 @@ export function useChat() {
       try {
         unsubscribeFromRoom(roomName);
       } catch (err) {
-        console.warn('[Chat] Unsubscribe room error:', err);
+        if (import.meta.env.DEV) console.warn('[Chat] Unsubscribe room error:', err);
       }
     },
     [unbindRoomHandlers]
@@ -608,7 +608,7 @@ export function useChat() {
       try {
         await activateRoom(room);
       } catch (err) {
-        console.warn('[Chat] Subscribe room error:', err);
+        if (import.meta.env.DEV) console.warn('[Chat] Subscribe room error:', err);
         if (!currentRoomRef.current) {
           setCurrentRoom(null);
           setMessages([]);
@@ -652,7 +652,7 @@ export function useChat() {
     try {
       unsubscribeFromNotifications(entry.userId);
     } catch (err) {
-      console.warn('[Chat] Notification unsubscribe error:', err);
+      if (import.meta.env.DEV) console.warn('[Chat] Notification unsubscribe error:', err);
     }
     notificationHandlersRef.current = null;
   }, []);
@@ -703,7 +703,7 @@ export function useChat() {
     try {
       subscribeToNotifications(userId);
     } catch (err) {
-      console.warn('[Chat] Notification subscription error:', err);
+      if (import.meta.env.DEV) console.warn('[Chat] Notification subscription error:', err);
       return;
     }
 

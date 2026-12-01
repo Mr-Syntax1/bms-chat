@@ -280,7 +280,7 @@ export function useWebRTC({ currentUser, connected = true, iceServers, ringTimeo
 
     if (bytes <= MAX_INLINE_BYTES) {
       publishEvent(call.channelName, event, payload).catch(err => {
-        console.warn(`[WebRTC] signal "${event}" failed:`, err);
+        if (import.meta.env.DEV) console.warn(`[WebRTC] signal "${event}" failed:`, err);
       });
       return true;
     }
@@ -296,7 +296,7 @@ export function useWebRTC({ currentUser, connected = true, iceServers, ringTimeo
         index,
         total,
         part: json.slice(index * CHUNK_CHARS, (index + 1) * CHUNK_CHARS),
-      }).catch(err => console.warn('[WebRTC] chunk publish failed:', err));
+      }).catch(err => { if (import.meta.env.DEV) console.warn('[WebRTC] chunk publish failed:', err); });
     }
     return true;
   }
@@ -610,7 +610,7 @@ export function useWebRTC({ currentUser, connected = true, iceServers, ringTimeo
         try {
           unsubscribeFromWebRTC(me.id, call.peerId);
         } catch (err) {
-          console.warn('[WebRTC] unsubscribe error:', err);
+          if (import.meta.env.DEV) console.warn('[WebRTC] unsubscribe error:', err);
         }
       }
     }
@@ -651,7 +651,7 @@ export function useWebRTC({ currentUser, connected = true, iceServers, ringTimeo
       await waitForSubscription(name, 8000);
       await publishEvent(name, event, { callId, from: me.id, ...data });
     } catch (err) {
-      console.warn('[WebRTC] one-shot signal failed:', err);
+      if (import.meta.env.DEV) console.warn('[WebRTC] one-shot signal failed:', err);
     } finally {
       setTimeout(() => {
         if (callRef.current?.peerId !== String(peerId)) {
@@ -860,7 +860,7 @@ export function useWebRTC({ currentUser, connected = true, iceServers, ringTimeo
     const pc = pcRef.current;
     if (!pc || !cameraStreamRef.current) return;
     if (isScreenSharingDuringCallRef.current) {
-      console.warn('[WebRTC] Cannot toggle camera while screen sharing');
+      if (import.meta.env.DEV) console.warn('[WebRTC] Cannot toggle camera while screen sharing');
       return;
     }
 
@@ -1051,7 +1051,7 @@ export function useWebRTC({ currentUser, connected = true, iceServers, ringTimeo
         role: 'callee',
       });
     } catch (err) {
-      console.warn('[WebRTC] incoming call error:', err);
+      if (import.meta.env.DEV) console.warn('[WebRTC] incoming call error:', err);
       return;
     }
 
@@ -1242,7 +1242,7 @@ export function useWebRTC({ currentUser, connected = true, iceServers, ringTimeo
     try {
       payload = JSON.parse(buf.parts.join(''));
     } catch {
-      console.warn('[WebRTC] invalid chunked payload');
+      if (import.meta.env.DEV) console.warn('[WebRTC] invalid chunked payload');
       return;
     }
     actionsRef.current[handlerName]?.(payload);
@@ -1341,7 +1341,7 @@ export function useWebRTC({ currentUser, connected = true, iceServers, ringTimeo
       subscribeToNotifications(userId);
       channelName = getNotificationChannelName(userId);
     } catch (err) {
-      console.warn('[WebRTC] notifications subscribe error:', err);
+      if (import.meta.env.DEV) console.warn('[WebRTC] notifications subscribe error:', err);
       return undefined;
     }
 

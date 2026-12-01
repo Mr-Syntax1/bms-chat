@@ -149,22 +149,28 @@ export default function MessageList({ messages, currentUsername, onDeleteMessage
     dateObserverRef.current?.observe(el);
   }, []);
 
+  const scrollRafRef = useRef(null);
   const handleScroll = useCallback(() => {
-    const el = containerRef.current;
-    if (!el) return;
-    const threshold = 80;
-    const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < threshold;
-    setIsAtBottom(atBottom);
-    setShowScrollButton(!atBottom);
-    if (atBottom) {
-      setIsFloatingVisible(false);
-      if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current);
-    }
+    if (scrollRafRef.current) return;
+    scrollRafRef.current = requestAnimationFrame(() => {
+      scrollRafRef.current = null;
+      const el = containerRef.current;
+      if (!el) return;
+      const threshold = 80;
+      const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < threshold;
+      setIsAtBottom(atBottom);
+      setShowScrollButton(!atBottom);
+      if (atBottom) {
+        setIsFloatingVisible(false);
+        if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current);
+      }
+    });
   }, []);
 
   useEffect(() => {
     return () => {
       if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current);
+      if (scrollRafRef.current) cancelAnimationFrame(scrollRafRef.current);
       dateObserverRef.current?.disconnect();
       dateObserverRef.current = null;
     };

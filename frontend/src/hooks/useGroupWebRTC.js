@@ -318,7 +318,7 @@ export function useGroupWebRTC({ currentUser, connected = false, currentRoom = n
 
     if (bytes <= MAX_INLINE_BYTES) {
       publishEvent(call.channelName, event, payload).catch((err) => {
-        console.warn(`[GroupWebRTC] signal "${event}" failed:`, err);
+        if (import.meta.env.DEV) console.warn(`[GroupWebRTC] signal "${event}" failed:`, err);
       });
       return true;
     }
@@ -335,7 +335,7 @@ export function useGroupWebRTC({ currentUser, connected = false, currentRoom = n
         index,
         total,
         part: json.slice(index * CHUNK_CHARS, (index + 1) * CHUNK_CHARS),
-      }).catch((err) => console.warn('[GroupWebRTC] chunk publish failed:', err));
+      }).catch((err) => { if (import.meta.env.DEV) console.warn('[GroupWebRTC] chunk publish failed:', err); });
     }
     return true;
   }
@@ -536,7 +536,7 @@ export function useGroupWebRTC({ currentUser, connected = false, currentRoom = n
         applyLocalTracks(pc);
       }
     } catch (err) {
-      console.warn('[GroupWebRTC] transceiver setup failed:', err?.message);
+      if (import.meta.env.DEV) console.warn('[GroupWebRTC] transceiver setup failed:', err?.message);
     }
 
     pc.onicecandidate = (event) => {
@@ -614,7 +614,7 @@ export function useGroupWebRTC({ currentUser, connected = false, currentRoom = n
       if (callRef.current?.callId !== call.callId) return;
       sendSignal('group-offer', peerId, { sdp: entry.pc.localDescription });
     } catch (err) {
-      console.warn('[GroupWebRTC] offer failed:', err?.message);
+      if (import.meta.env.DEV) console.warn('[GroupWebRTC] offer failed:', err?.message);
     }
   }
 
@@ -780,7 +780,7 @@ export function useGroupWebRTC({ currentUser, connected = false, currentRoom = n
         const fn = actionsRef.current?.[handlerName];
         if (!fn) return;
         Promise.resolve(fn(message.data)).catch((err) => {
-          console.warn('[GroupWebRTC] handler error:', err);
+          if (import.meta.env.DEV) console.warn('[GroupWebRTC] handler error:', err);
         });
       };
       channel.subscribe(event, handler);
@@ -841,7 +841,7 @@ export function useGroupWebRTC({ currentUser, connected = false, currentRoom = n
         avatarIndex: me?.avatarIndex ?? null,
       });
     } catch (err) {
-      console.warn('[GroupWebRTC] presence enter failed:', err?.message);
+      if (import.meta.env.DEV) console.warn('[GroupWebRTC] presence enter failed:', err?.message);
     }
   }
 
@@ -1142,7 +1142,7 @@ export function useGroupWebRTC({ currentUser, connected = false, currentRoom = n
     publishMediaState();
     actionsRef.current.refreshActiveRoomCall?.();
     if (me.localeCompare(id) < 0) {
-      sendOffer(id).catch((err) => console.warn('[GroupWebRTC] offer on join failed:', err));
+      sendOffer(id).catch((err) => { if (import.meta.env.DEV) console.warn('[GroupWebRTC] offer on join failed:', err); });
     }
   }
 
@@ -1292,7 +1292,7 @@ export function useGroupWebRTC({ currentUser, connected = false, currentRoom = n
     try {
       payload = JSON.parse(buffer.parts.join(''));
     } catch {
-      console.warn('[GroupWebRTC] invalid chunked payload');
+      if (import.meta.env.DEV) console.warn('[GroupWebRTC] invalid chunked payload');
       return;
     }
     actionsRef.current[handlerName]?.(payload);

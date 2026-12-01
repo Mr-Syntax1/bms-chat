@@ -139,3 +139,11 @@
 - Canopy buffer uploads: 60/s → 20/s per component.
 - `backdrop-filter` compositing on in-canvas HTML labels eliminated (largest
   single per-frame GPU cost).
+
+
+## Quick Wins (console guard + scroll throttle + mobile sidebar mount)
+
+- Task 1: Guarded `console.log/warn` in `frontend/src` with `import.meta.env.DEV` (App.jsx, hooks/useChat.js, hooks/useGroupWebRTC.js, hooks/useWebRTC.js). `console.error` kept unguarded for debugging.
+- Task 2: `MessageList.jsx` `handleScroll` throttled with `requestAnimationFrame` + rAF cleanup on unmount; scroll state updates now run at most once per frame.
+- Task 3: Mobile sidebar in `Chat.jsx` already conditionally mounts `{sidebar && ...<RoomList/>...}` so RoomList unmounts when closed; no OnlineUsersList component present. No visual changes.
+- Verified: `npm run build` (frontend) passes.
