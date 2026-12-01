@@ -56,7 +56,7 @@ export default function CampsiteBrowser({ open, onClose, onJoin, currentRoomId }
               type="button"
               onClick={onClose}
               aria-label="بستن"
-              className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/12 text-[#f5ebdd]/70 hover:bg-white/10 hover:text-[#f5ebdd]"
+              className="flex h-7 w-7 items-center justify-center cursor-pointer rounded-lg border border-white/12 text-[#f5ebdd]/70 hover:bg-white/10 hover:text-[#f5ebdd]"
             >
               <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
