@@ -149,7 +149,9 @@ function buildSpawns(tier) {
 // قلب‌های نوازش: سه اسپرایت ساده که بالای سر بالا می‌روند
 function Hearts({ visible }) {
   const ref = useRef(null);
+  const frameRef = useRef(0);
   useFrame(({ clock }) => {
+    if (++frameRef.current % 2 !== 0) return;
     const group = ref.current;
     if (!group) return;
     group.visible = Boolean(visible());

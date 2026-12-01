@@ -92,8 +92,10 @@ export default function ForageItems() {
   const list = useMemo(() => getForageList(), []);
   const groupRefs = useRef([]);
   const glowRefs = useRef([]);
+  const frameRef = useRef(0);
 
   useFrame(({ clock }) => {
+    if (++frameRef.current % 2 !== 0) return;
     const t = clock.elapsedTime;
     const { picked } = forageWorld;
     for (let i = 0; i < list.length; i += 1) {

@@ -68,6 +68,7 @@ const _color = new THREE.Color();
 
 function TypeMesh({ type, list, indices, geometry, extra }) {
   const meshRef = useRef(null);
+  const frameRef = useRef(0);
 
   // رنگ هر instance یک‌بار قبل از اولین فریم ست می‌شود (program با instanceColor کامپایل شود)
   useLayoutEffect(() => {
@@ -81,6 +82,7 @@ function TypeMesh({ type, list, indices, geometry, extra }) {
   }, [indices, list]);
 
   useFrame(({ clock }) => {
+    if (++frameRef.current % 2 !== 0) return;
     const mesh = meshRef.current;
     if (!mesh) return;
 

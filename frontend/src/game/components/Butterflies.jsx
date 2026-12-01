@@ -44,6 +44,7 @@ export default function Butterflies({ count = BUTTERFLY_SPLIT.ambient }) {
   const preset = useQualityPreset();
   const meshRef = useRef(null);
   const materialRef = useRef(null);
+  const frameRef = useRef(0);
 
   // سقف جهانی: مجموع پروانه‌ها (این سیستم + Bugs) هرگز از ۱۲ بیشتر نمی‌شود.
   // سهم این سیستم = BUTTERFLY_SPLIT.ambient (۸).
@@ -133,6 +134,7 @@ export default function Butterflies({ count = BUTTERFLY_SPLIT.ambient }) {
   }, [geometry, phaseBuffer, colorAttr]);
 
   useFrame(({ clock }) => {
+    if (++frameRef.current % 2 !== 0) return;
     // با خاموش بودن انیمیشن محیط، زمان شیدر جلو نمی‌رود (پروانه‌ها ثابت می‌مانند)
     if (materialRef.current && preset.envAnimation) {
       materialRef.current.uniforms.uTime.value = clock.elapsedTime;

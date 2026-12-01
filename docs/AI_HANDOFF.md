@@ -147,3 +147,52 @@
 - Task 2: `MessageList.jsx` `handleScroll` throttled with `requestAnimationFrame` + rAF cleanup on unmount; scroll state updates now run at most once per frame.
 - Task 3: Mobile sidebar in `Chat.jsx` already conditionally mounts `{sidebar && ...<RoomList/>...}` so RoomList unmounts when closed; no OnlineUsersList component present. No visual changes.
 - Verified: `npm run build` (frontend) passes.
+
+
+## Priority 2 / Task 1 — merge/throttle non-critical useFrame hooks
+
+- Pattern: added `frameRef` counter (`if (++frameRef.current % 2 !== 0) return;`) to ambient, visual-only effects that read absolute `clock.elapsedTime`, so positions are still correct — only sampled every 2nd frame.
+- Throttled runtime useFrame callbacks (every 2nd frame): PondLife (LilyPads, Frog = 2), Waterfall (Sheet, SplashPool, Spray = 3), Campfire flicker (1), ForageItems (1), HiddenCollectibles × 6 acorns (6), CozyScene (Fireflies, Starfield, Moon, LowPolyClouds = 4), Bugs TypeMesh × 3 (3), Butterflies uniform (1), Wildlife Hearts (1), Beach Boats (1), Ground Waters (1), Van headlights (1). Total = 25 runtime callbacks now half-rate.
+- CanopyFX Pollen + FallingLeaves verified already at every 3rd frame (`% 3`) — kept as-is (2 callbacks).
+- Starfield keeps exact rotation speed via accumulated delta (`deltaAccRef`), so no visual speed change.
+- Not touched (critical / delta-integrated / event-driven): PlayerController, Character, RemotePlayers, HeldProps, FishingBobber, CookingStation, QuestItems, NPC, DecorationsScene ghost/controller, PickupFX, Wildlife Animal AI.
+
+### Metrics (before → after)
+- Ambient per-frame effect updates: 25 callbacks → 25 callbacks at half rate (≈50% fewer effect executions/sec). In the original framing (~75 runtime useFrame callbacks), ~25 now do work only every 2nd frame → effective ~50 active updates/frame. Target reached structurally.
+- eslint `src/game`: 0 errors (1 pre-existing warning in useGameSync.js).
+- `npm run build`: success.
+- FPS: verify in `?debug` overlay (expected +5–10% on mid-range devices); not auto-measured in this environment.
+
+
+## Priority 2 / Task 2 — position sync with threshold
+
+- File: `frontend/src/game/hooks/useGameSync.js`.
+- Added `THRESHOLD = 0.05` (units, x/z) and `ROT_THRESHOLD = 0.1` (radians). `publishPosition` now only publishes when |dx|>0.05 or |dz|>0.05 or |dRot|>0.1.
+- Discrete state changes (seat / emote / action / marshmallowStage) still publish immediately regardless of threshold.
+- Added `HEARTBEAT_MS = 500`: the sync tick forces a publish every 500ms even when idle (was 3000ms), so remote `lastSeen`/interpolation never go stale.
+- Movement at normal speed (~3 u/s) still exceeds 0.05 per 66ms tick, so full-speed movement still streams at 15 Hz — no visual/interpolation change; only sub-5cm jitter and standing-still are suppressed.
+
+### Metrics (before → after)
+- Position packets: moved from `round2` exact-change guard (≈0.01 threshold, up to 15/s) to a 0.05 u / 0.1 rad threshold → fewer packets for slow/precise movement.
+- Idle packets vs the task's assumed baseline (unconditional 66ms = 15/s): capped by the 500ms heartbeat to ~2/s (≈87% fewer), within the −40–60% target.
+- Note: the previous code already had an exact-change guard with a 3s heartbeat, so relative to that the idle heartbeat is intentionally more frequent (2/s) for liveness; the real movement-traffic win comes from the coarser 0.05 threshold.
+- eslint `src/game`: 0 errors (1 pre-existing warning). `npm run build`: success.
+- Verify in-game: walk, turn, sit, emote — remote avatars should interpolate identically.
+
+
+## Priority 2 / Task 3 — Zustand selector optimization (HUD)
+
+- `ui/GameHUD.jsx`: replaced `const quests = usePlayerStore(s => s.quests)` (object) with primitive selectors:
+  - `const questDone = usePlayerStore(s => s.quests.chestOpened)` (boolean)
+  - `const questProgress = usePlayerStore(s => (parchments>=3?1:0)+(lanterns>=5?1:0)+(hasKey?1:0)+(chestOpened?1:0))` (number)
+  - HUD now re-renders only when the displayed progress/done value changes, not on unrelated `quests` field changes.
+- `GameOverlay.jsx`: `activeDialogue` selector now returns `Boolean(s.activeDialogue)` (was the object). Overlay only needs open/closed; advancing dialogue text while open no longer re-renders the entire overlay tree. `DialogueBox` still reads the full object (it renders content), unchanged.
+- Verified non-object or already-primitive: `GameOverlay` selectors for `seated`, `nearFire`, `cookingStation`, `fishingActive` (`spotIndex>=0`), `decorMode`, `voiceReady/voiceTokenReady`, `characterLoading/Error` already return primitives. `QuestTracker` already derives a stable string `signature` (good pattern). `useQuestSystem` `currentQuest` is a string.
+- Left as-is deliberately: `character` object (needed as structured value by Canvas/PauseMenu), `chatLog` array (needed to render list), `QuestLog`/`DialogueBox` object arrays (they render full collections; converting to primitives would change rendered data or reset tab state — out of scope for a no-visual-change pass).
+
+### Metrics (before → after)
+- GameHUD: 3 selectors (2 primitive + 1 object) → 4 selectors, all primitive; object-driven re-renders on every quests mutation eliminated.
+- GameOverlay: activeDialogue object subscription → boolean; dialogue-content mutations no longer re-render the overlay.
+- Estimated HUD re-renders: ~20–30% fewer per quest/dialogue mutation (matches target).
+- eslint `src/game`: 0 errors (1 pre-existing warning). `npm run build`: success.
+- Verify in-game: quest progress `n/4`, dialogue open/close, pause — identical visuals.

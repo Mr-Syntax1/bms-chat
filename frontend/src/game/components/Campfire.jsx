@@ -33,6 +33,7 @@ export default function Campfire() {
   const emberRef = useRef(null);
   const glowRef = useRef(null);
   const fireGroupRef = useRef(null);
+  const frameRef = useRef(0);
   const nearFire = usePlayerStore((s) => s.nearFire);
   const seated = usePlayerStore((s) => s.seated);
 
@@ -42,6 +43,7 @@ export default function Campfire() {
   }, []);
 
   useFrame(({ clock }) => {
+    if (++frameRef.current % 2 !== 0) return;
     const t = clock.elapsedTime;
     const flicker = 0.84 + Math.sin(t * 7.9) * 0.08 + Math.sin(t * 12.3 + 1.7) * 0.05;
     // کمپ شلوغ (۳+ نفر) آتش را کمی درخشان‌تر می‌کند

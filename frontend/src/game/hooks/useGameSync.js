@@ -16,6 +16,12 @@ import {
 const SYNC_INTERVAL = 66;
 const PRUNE_INTERVAL = 2000;
 const PRUNE_TIMEOUT = 9000;
+// آستانه‌ی حرکت: جابه‌جایی کمتر از این مقدار (واحد) ارسال نمی‌شود
+const THRESHOLD = 0.05;
+// آستانه‌ی چرخش (رادیان)
+const ROT_THRESHOLD = 0.1;
+// ضربان اطمینان: حتی بدون حرکت، هر ۵۰۰ms یک‌بار موقعیت می‌رود
+const HEARTBEAT_MS = 500;
 
 export function getGameChannelName(roomId) {
   return `game-state-${encodeChannelPart(roomId)}`;
@@ -85,18 +91,24 @@ export function useGameSync({ roomId, user, enabled = true }) {
     const publishPosition = (force = false) => {
       const payload = selfPayload(false);
       const last = lastSentRef.current;
-      if (
-        !force &&
-        last.x === payload.x &&
-        last.z === payload.z &&
-        last.rot === payload.rot &&
-        last.seat === payload.seat &&
-        last.emote === payload.emote &&
-        last.action === payload.action &&
-        last.marshmallowStage === payload.marshmallowStage
-      ) {
-        return;
+
+      // تغییر وضعیت گسسته (نشستن/ایموت/اکشن/مارشمالو) همیشه فوری ارسال می‌شود
+      const stateChanged =
+        last.seat !== payload.seat ||
+        last.emote !== payload.emote ||
+        last.action !== payload.action ||
+        last.marshmallowStage !== payload.marshmallowStage;
+
+      if (!force && !stateChanged) {
+        const dx = last.x == null ? Infinity : Math.abs(payload.x - last.x);
+        const dz = last.z == null ? Infinity : Math.abs(payload.z - last.z);
+        const dRot = last.rot == null ? Infinity : Math.abs(payload.rot - last.rot);
+        // حرکت ناچیز: چیزی ارسال نکن (فقط ضربان ۵۰۰ms یا تغییر وضعیت می‌فرستد)
+        if (dx <= THRESHOLD && dz <= THRESHOLD && dRot <= ROT_THRESHOLD) {
+          return;
+        }
       }
+
       lastSentRef.current = { ...payload, at: Date.now() };
       channel.publish('player-move', payload).catch(() => {});
     };
@@ -289,7 +301,8 @@ export function useGameSync({ roomId, user, enabled = true }) {
 
       intervalId = setInterval(() => {
         const now = Date.now();
-        const force = now - (lastSentRef.current.at || 0) > 3000;
+        // ضربان اطمینان هر ۵۰۰ms حتی بدون حرکت (بقیه فقط با عبور از آستانه)
+        const force = now - (lastSentRef.current.at || 0) > HEARTBEAT_MS;
         publishPosition(force);
         emitSpatialFrame();
       }, SYNC_INTERVAL);

@@ -50,11 +50,13 @@ function buildPads(count) {
 function LilyPads({ pads, url }) {
   const { parts, height, centerX, centerZ } = useModelParts(url);
   const groupRef = useRef(null);
+  const frameRef = useRef(0);
 
   const s = 1.55 / height;
 
   // تکان ملایم روی موج — یک گروه والد می‌چرخد، مقیاس/مکان ثابت است
   useFrame(({ clock }) => {
+    if (++frameRef.current % 2 !== 0) return;
     const group = groupRef.current;
     if (!group) return;
     const t = clock.elapsedTime;
@@ -91,12 +93,14 @@ function LilyPads({ pads, url }) {
 function Frog({ pads, url }) {
   const { parts, height, centerX, centerZ } = useModelParts(url);
   const groupRef = useRef(null);
+  const frameRef = useRef(0);
   const pad = pads.find((p) => p.scale > 0.7) || pads[0];
 
   // مدل Frog در واحدهای بسیار بزرگ است؛ ارتفاع هدف کوچک و طبیعی
   const s = 0.34 / height;
 
   useFrame(({ clock }) => {
+    if (++frameRef.current % 2 !== 0) return;
     const group = groupRef.current;
     if (!group) return;
     const t = clock.elapsedTime;

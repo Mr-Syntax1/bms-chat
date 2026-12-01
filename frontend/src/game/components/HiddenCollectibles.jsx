@@ -16,6 +16,7 @@ function GoldenAcorn({ index, spot }) {
   const collected = usePlayerStore((s) => s.goldenAcorns.includes(index));
   const groupRef = useRef(null);
   const spinRef = useRef(null);
+  const frameRef = useRef(0);
   const groundY = getGroundHeight(spot.x, spot.z);
 
   // ثبت به‌عنوان آیتم تعاملی (E)
@@ -38,6 +39,7 @@ function GoldenAcorn({ index, spot }) {
   }, [index, spot.x, spot.z]);
 
   useFrame(({ clock }) => {
+    if (++frameRef.current % 2 !== 0) return;
     if (!spinRef.current || collected) return;
     spinRef.current.rotation.y = clock.elapsedTime * 1.1;
     spinRef.current.position.y = 0.55 + Math.sin(clock.elapsedTime * 1.8 + index) * 0.08;

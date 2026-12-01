@@ -155,8 +155,10 @@ function Lighthouse() {
 // قایق‌ها کنار اسکله با تکان ملایم روی آب
 function Boats() {
   const refs = useRef([]);
+  const frameRef = useRef(0);
 
   useFrame(({ clock }) => {
+    if (++frameRef.current % 2 !== 0) return;
     const t = clock.elapsedTime;
     refs.current.forEach((group, i) => {
       if (!group) return;

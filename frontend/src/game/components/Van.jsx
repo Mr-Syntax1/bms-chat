@@ -37,7 +37,9 @@ export default function Van() {
   }, []);
 
   // تپش ملایم چراغ‌ها وقتی روشن‌اند
+  const frameRef = useRef(0);
   useFrame(({ clock }) => {
+    if (++frameRef.current % 2 !== 0) return;
     if (!headlights) return;
     const pulse = 1 + Math.sin(clock.elapsedTime * 3.1) * 0.05;
     if (headlightLeft.current) headlightLeft.current.intensity = 30 * pulse;

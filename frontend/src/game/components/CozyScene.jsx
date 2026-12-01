@@ -36,6 +36,7 @@ const FIREFLY_MAX = FIREFLY_SPLIT.ambient;
 function Fireflies({ count }) {
   const total = Math.min(FIREFLY_MAX, Math.max(0, count));
   const meshRef = useRef(null);
+  const frameRef = useRef(0);
 
   const seeds = useMemo(
     () =>
@@ -55,6 +56,7 @@ function Fireflies({ count }) {
   const dummy = useMemo(() => new THREE.Object3D(), []);
 
   useFrame(({ clock }) => {
+    if (++frameRef.current % 2 !== 0) return;
     const mesh = meshRef.current;
     if (!mesh || !seeds.length) return;
     const t = clock.elapsedTime;
@@ -129,6 +131,8 @@ function NightSky() {
 // ستاره‌های اضافی: هندسه‌ی Points سبک با چرخش آرام (بدون shader پروفریم)
 function Starfield({ count = 2000, animate = true }) {
   const ref = useRef(null);
+  const frameRef = useRef(0);
+  const deltaAccRef = useRef(0);
 
   const positions = useMemo(() => {
     const arr = new Float32Array(count * 3);
@@ -152,7 +156,10 @@ function Starfield({ count = 2000, animate = true }) {
   }, [count]);
 
   useFrame((_, delta) => {
-    if (animate && ref.current) ref.current.rotation.y += delta * 0.008;
+    deltaAccRef.current += delta;
+    if (++frameRef.current % 2 !== 0) return;
+    if (animate && ref.current) ref.current.rotation.y += deltaAccRef.current * 0.008;
+    deltaAccRef.current = 0;
   });
 
   return (
@@ -175,9 +182,11 @@ function Starfield({ count = 2000, animate = true }) {
 // ماه: کره‌ی درخشان با هاله‌ی نرم (نور واقعی از DirectionalLight می‌آید)
 function Moon() {
   const haloRef = useRef(null);
+  const frameRef = useRef(0);
 
   // هاله نبض بسیار آرام دارد تا ماه «زنده» به نظر برسد
   useFrame(({ clock }) => {
+    if (++frameRef.current % 2 !== 0) return;
     const t = clock.elapsedTime;
     if (haloRef.current) {
       const s = 1 + Math.sin(t * 0.35) * 0.012;
@@ -209,6 +218,7 @@ function Moon() {
 // ابرهای ساده
 function LowPolyClouds({ animate = true }) {
   const groupRef = useRef(null);
+  const frameRef = useRef(0);
 
   const clouds = useMemo(
     () => [
@@ -220,6 +230,7 @@ function LowPolyClouds({ animate = true }) {
   );
 
   useFrame(({ clock }) => {
+    if (++frameRef.current % 2 !== 0) return;
     const group = groupRef.current;
     if (!group || !animate) return;
     group.children.forEach((cloud, i) => {

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
@@ -346,8 +346,10 @@ function Waters({ animate }) {
   const ocean = useMemo(() => buildOceanGeometry(), []);
   const pond = useMemo(() => buildPondGeometry(), []);
   const river = useMemo(() => buildRiverGeometry(), []);
+  const frameRef = useRef(0);
 
   useFrame(({ clock }) => {
+    if (++frameRef.current % 2 !== 0) return;
     const t = animate ? clock.elapsedTime : 0;
     WATER_UNIFORMS.uTime.value = t;
     OCEAN_UNIFORMS.uTime.value = t;

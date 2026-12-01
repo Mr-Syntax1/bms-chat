@@ -73,7 +73,9 @@ const FALL_UNIFORMS = {
 };
 
 function WaterfallSheet({ animate }) {
+  const frameRef = useRef(0);
   useFrame(({ clock }) => {
+    if (++frameRef.current % 2 !== 0) return;
     FALL_UNIFORMS.uTime.value = animate ? clock.elapsedTime : 0;
   });
 
@@ -112,6 +114,7 @@ function WaterfallSheet({ animate }) {
 // استخر فوم پایین آبشار — چند حلقه‌ی شفاف با پالس
 function SplashPool({ animate }) {
   const refs = useRef([]);
+  const frameRef = useRef(0);
 
   const rings = useMemo(
     () =>
@@ -123,6 +126,7 @@ function SplashPool({ animate }) {
   );
 
   useFrame(({ clock }) => {
+    if (++frameRef.current % 2 !== 0) return;
     if (!animate) return;
     const t = clock.elapsedTime;
     refs.current.forEach((mesh, i) => {
@@ -180,11 +184,13 @@ function buildSprayData(count) {
 
 function SprayParticles({ count }) {
   const meshRef = useRef(null);
+  const frameRef = useRef(0);
   const data = useMemo(() => buildSprayData(count), [count]);
 
   const dummy = useMemo(() => new THREE.Object3D(), []);
 
   useFrame(({ clock }) => {
+    if (++frameRef.current % 2 !== 0) return;
     const mesh = meshRef.current;
     if (!mesh || !data.length) return;
     const t = clock.elapsedTime;

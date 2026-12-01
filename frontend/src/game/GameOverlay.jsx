@@ -179,7 +179,9 @@ export default function GameOverlay({ roomId, user, onClose }) {
   const cookingStation = usePlayerStore((s) => s.cookingStation);
   const fishingActive = usePlayerStore((s) => s.fishingState.spotIndex >= 0);
   const decorMode = usePlayerStore((s) => s.decorMode);
-  const activeDialogue = usePlayerStore((s) => s.activeDialogue);
+  // فقط «باز/بسته» بودن دیالوگ برای overlay مهم است؛ با انتخابگر boolean
+  // تغییر متن/گزینه‌های دیالوگ باعث re-render کل overlay نمی‌شود.
+  const activeDialogue = usePlayerStore((s) => Boolean(s.activeDialogue));
 
   const [entered, setEntered] = useState(false);
   // انتخابگر کاراکتر همیشه پیش از ورود نمایش داده می‌شود؛ انتخاب قبلی پیش‌فرض است.

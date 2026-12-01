@@ -41,12 +41,19 @@ function Avatar({ username }) {
 export default function GameHUD({ user, roomId, micEnabled, toggleMic, connected, onOpenSettings, onOpenLog, onOpenWardrobe }) {
   const peerCount = usePlayerStore((s) => s.peerCount);
   const syncStatus = usePlayerStore((s) => s.syncStatus);
-  const quests = usePlayerStore((s) => s.quests);
+  // انتخابگرهای اولیه (primitive) تا HUD فقط با تغییر مقدارِ نمایش‌داده‌شده
+  // رندر شود، نه با هر تغییرِ شیء quests.
+  const questDone = usePlayerStore((s) => s.quests.chestOpened);
+  const questProgress = usePlayerStore(
+    (s) =>
+      (s.quests.parchments >= 3 ? 1 : 0) +
+      (s.quests.lanterns >= 5 ? 1 : 0) +
+      (s.quests.hasKey ? 1 : 0) +
+      (s.quests.chestOpened ? 1 : 0)
+  );
 
   const online = syncStatus === 'connected';
   const total = Math.max(peerCount, 1);
-  const questDone = quests.chestOpened;
-  const questProgress = [quests.parchments >= 3, quests.lanterns >= 5, quests.hasKey, quests.chestOpened].filter(Boolean).length;
 
   return (
     <GlassPanel className="pointer-events-auto w-[232px] overflow-hidden">
