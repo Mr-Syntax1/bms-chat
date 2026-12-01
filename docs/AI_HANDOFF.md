@@ -333,3 +333,29 @@
 - Verified: `npx eslint` on the three modified files → 0 problems;
   `npm run build` → success (index 545.32 KB, unchanged behaviour otherwise).
 
+
+## Three UX Improvements / Task 1 — Reply flash animation
+
+- `frontend/src/index.css`: new `@keyframes reply-flash` (`rgba(255,255,255,.8)`
+  → `rgba(255,255,255,0)`) and `.reply-flash-overlay` (`1s ease-out forwards`).
+- `frontend/src/components/MessageBubble.jsx`:
+  - New `flashSignal` prop (nonce). When it changes to a truthy value the bubble
+    renders an absolutely-positioned `span.reply-flash-overlay` covering the full
+    width of the bubble (`inset-0`, `rounded-[inherit]`, `pointer-events-none`).
+  - Keyed by the nonce so repeat replies on the same bubble restart the animation
+    instead of being ignored by the browser.
+  - Overlay is a sibling of the bubble content, so text/time/reaction layout is
+    untouched; `overflow-hidden` on the bubble clips it to the rounded corners.
+- `frontend/src/components/MessageList.jsx`:
+  - New `flashState` (`{ id, n } | null`); a `useEffect` clears it after 1000 ms
+    (timer cleanup on unmount, no refs read during render).
+  - `handleReply(msg)` calls `triggerFlash(msg.id || msg._id)` before delegating
+    to `onReply`, so the flash happens at the moment reply is picked from the
+    menu — independent of whether the reply is later sent or cancelled.
+  - `MessageBubble` receives `flashSignal={flashState?.id === item.id ? flashState.n : 0}`.
+- Works for both sent and received bubbles (overlay is colour-agnostic white);
+  1 s duration, `ease-out`, ends transparent so normal rendering resumes.
+- Verified: `npx eslint` on the touched JSX files → 0 problems;
+  `npm run build` → success (index 545.72 KB, CSS 177.08 KB).
+
+

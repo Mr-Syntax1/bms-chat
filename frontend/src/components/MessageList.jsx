@@ -91,9 +91,24 @@ export default function MessageList({ messages, currentUsername, onDeleteMessage
     }
   }, []);
 
+  // فلش سفید روی پیام هدف هنگام پاسخ (مشابه تلگرام)
+  const [flashState, setFlashState] = useState(null);
+
+  useEffect(() => {
+    if (!flashState) return undefined;
+    const timer = setTimeout(() => setFlashState(null), 1000);
+    return () => clearTimeout(timer);
+  }, [flashState]);
+
+  const triggerFlash = useCallback((id) => {
+    if (!id) return;
+    setFlashState((prev) => ({ id, n: (prev?.n ?? 0) + 1 }));
+  }, []);
+
   const handleReply = useCallback((msg) => {
+    triggerFlash(msg?.id || msg?._id);
     onReply?.(msg);
-  }, [onReply]);
+  }, [onReply, triggerFlash]);
 
   const handleReact = useCallback((msg, emoji) => {
     onReactToMessage?.(msg.id, emoji);
@@ -314,6 +329,7 @@ export default function MessageList({ messages, currentUsername, onDeleteMessage
                 onOpenContextMenu={openContextMenu}
                 onReact={onReactToMessage}
                 editSignal={editSignalId?.id === item.id ? editSignalId.n : 0}
+                flashSignal={flashState?.id === item.id ? flashState.n : 0}
               />
             </div>
           );

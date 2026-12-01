@@ -114,7 +114,7 @@ function DoubleCheckIcon() {
   );
 }
 
-function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMenu, onReact, currentUserId, editSignal }) {
+function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMenu, onReact, currentUserId, editSignal, flashSignal }) {
   const navigate = useNavigate();
   const isSystem = msg.type === 'system';
   const isFile = msg.type === 'file';
@@ -199,6 +199,9 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
       setEditText(msg.text || '');
     }
   }
+
+  // فلش پاسخ — overlay سفید کل عرض حباب؛ با تغییر nonce دوباره از ابتدا اجرا می‌شود
+  const flashActive = Boolean(flashSignal);
 
   const handleSaveEdit = useCallback(async () => {
     if (!editText.trim()) return;
@@ -353,6 +356,13 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
             }
           `}
         >
+          {flashActive && (
+            <span
+              key={flashSignal}
+              aria-hidden="true"
+              className="reply-flash-overlay pointer-events-none absolute inset-0 rounded-[inherit]"
+            />
+          )}
           {msg.replyPreview && (
             <div className={`mb-2 px-2.5 py-1.5 rounded-lg border-r-2 text-xs ${isMine
               ? 'bg-white/10 border-white/60 text-white/80'
