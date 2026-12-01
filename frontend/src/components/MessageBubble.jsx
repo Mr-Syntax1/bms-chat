@@ -358,49 +358,51 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
             </time>
             {isMine && (
               displayStatus === 'sending' ? <ClockIcon /> :
-              isRead ? <DoubleCheckIcon /> : <SingleCheckIcon isRead={false} />
+                isRead ? <DoubleCheckIcon /> : <SingleCheckIcon isRead={false} />
             )}
           </div>
         </div>
       </div>
 
-      {/* 🆕 Lightbox شیشه‌ای — بدون Fullscreen API، روی همه‌ی پلتفرم‌ها کار می‌کند */}
+      {/*  Lightbox شیشه‌ای — toolbar با fixed پایین viewport */}
       {lightboxSrc && (
-        <div
-          id="lightbox-root"
-          className="fixed inset-0 z-[9999] bg-black/40 backdrop-blur-xl flex items-center justify-center animate-fade-in"
-          onClick={() => setLightboxSrc(null)}
-          onMouseDown={onMouseDown}
-          onMouseMove={onMouseMove}
-          onMouseUp={onMouseUp}
-          onMouseLeave={onMouseUp}
-          onTouchStart={onTouchStart}
-          onTouchMove={onTouchMove}
-          onTouchEnd={onTouchEnd}
-        >
-          <img
-            src={lightboxSrc}
-            alt={lightboxAlt}
-            className="max-w-[92vw] max-h-[78vh] sm:max-h-[80vh] object-contain rounded-2xl shadow-2xl select-none"
-            style={{
-              transform: `translate(${position.x}px, ${position.y}px) scale(${zoom})`,
-              transition: isDragging ? 'none' : 'transform 0.2s ease-out',
-              cursor: zoom > 1 ? (isDragging ? 'grabbing' : 'grab') : 'zoom-in',
-              touchAction: 'none',
-            }}
-            onClick={(e) => e.stopPropagation()}
-            onDoubleClick={(e) => { e.stopPropagation(); handleReset(); }}
-            draggable={false}
-          />
-
-          {/* Toolbar پایین — شیشه‌ای سیاه/سفید */}
+        <>
           <div
-            className="absolute bottom-5 left-1/2 -translate-x-1/2 flex items-center gap-0.5 bg-black/60 backdrop-blur-md border border-white/10 rounded-2xl px-1.5 py-1.5 shadow-2xl"
+            id="lightbox-root"
+            className="fixed inset-0 z-[9999] bg-black/40 backdrop-blur-xl flex items-center justify-center animate-fade-in"
+            onClick={() => setLightboxSrc(null)}
+            onMouseDown={onMouseDown}
+            onMouseMove={onMouseMove}
+            onMouseUp={onMouseUp}
+            onMouseLeave={onMouseUp}
+            onTouchStart={onTouchStart}
+            onTouchMove={onTouchMove}
+            onTouchEnd={onTouchEnd}
+          >
+            <img
+              src={lightboxSrc}
+              alt={lightboxAlt}
+              className="max-w-[92vw] max-h-[78vh] object-contain rounded-2xl shadow-2xl select-none"
+              style={{
+                transform: `translate(${position.x}px, ${position.y}px) scale(${zoom})`,
+                transition: isDragging ? 'none' : 'transform 0.2s ease-out',
+                cursor: zoom > 1 ? (isDragging ? 'grabbing' : 'grab') : 'zoom-in',
+                touchAction: 'none',
+              }}
+              onClick={(e) => e.stopPropagation()}
+              onDoubleClick={(e) => { e.stopPropagation(); handleReset(); }}
+              draggable={false}
+            />
+          </div>
+
+          {/* Toolbar — خواهرِ container، با fixed پایینِ قطعی viewport */}
+          <div
+            className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[10000] flex items-center gap-0.5 bg-black/60 backdrop-blur-md border border-white/10 rounded-2xl px-1.5 py-1.5 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <button
               onClick={handleZoomOut}
-              className="p-2.5 text-white/80 hover:text-white hover:bg-white/10 rounded-xl transition-all"
+              className="cursor-pointer p-2.5 text-white/80 hover:text-white hover:bg-white/10 rounded-xl transition-all"
               title="کوچک‌نمایی (-)"
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
@@ -410,7 +412,7 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
 
             <button
               onClick={handleReset}
-              className="px-3 py-1.5 text-xs font-medium text-white/70 hover:text-white hover:bg-white/10 rounded-lg transition-all min-w-[56px]"
+              className="cursor-pointer px-3 py-1.5 text-xs font-medium text-white/70 hover:text-white hover:bg-white/10 rounded-lg transition-all min-w-[56px]"
               title="بازنشانی (0)"
             >
               {Math.round(zoom * 100)}%
@@ -418,7 +420,7 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
 
             <button
               onClick={handleZoomIn}
-              className="p-2.5 text-white/80 hover:text-white hover:bg-white/10 rounded-xl transition-all"
+              className="cursor-pointer p-2.5 text-white/80 hover:text-white hover:bg-white/10 rounded-xl transition-all"
               title="بزرگ‌نمایی (+)"
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
@@ -430,7 +432,7 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
 
             <button
               onClick={handleDownload}
-              className="p-2.5 text-white/80 hover:text-white hover:bg-white/10 rounded-xl transition-all"
+              className="cursor-pointer p-2.5 text-white/80 hover:text-white hover:bg-white/10 rounded-xl transition-all"
               title="دانلود"
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
@@ -440,7 +442,7 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
 
             <button
               onClick={() => setLightboxSrc(null)}
-              className="p-2.5 text-white/80 hover:text-red-400 hover:bg-red-500/10 rounded-xl transition-all"
+              className="cursor-pointer p-2.5 text-white/80 hover:text-red-400 hover:bg-red-500/10 rounded-xl transition-all"
               title="بستن (Esc)"
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
@@ -448,7 +450,7 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
               </svg>
             </button>
           </div>
-        </div>
+        </>
       )}
     </div>
   );
