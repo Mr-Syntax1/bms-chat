@@ -132,19 +132,39 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
 
   const [lightboxSrc, setLightboxSrc] = useState(null);
   const [lightboxAlt, setLightboxAlt] = useState('');
+  const [lightboxFullscreen, setLightboxFullscreen] = useState(false);
+  const lightboxRef = useRef(null);
 
   useEffect(() => {
     if (!lightboxSrc) return;
     const handleKey = (e) => {
-      if (e.key === 'Escape') setLightboxSrc(null);
+      if (e.key === 'Escape') {
+        if (document.fullscreenElement) {
+          document.exitFullscreen?.().catch(() => {});
+          return;
+        }
+        setLightboxSrc(null);
+      }
+    };
+    const handleFullscreen = () => {
+      const active = document.fullscreenElement === lightboxRef.current;
+      setLightboxFullscreen(active);
+      if (!active && !document.fullscreenElement) {
+        // keep lightbox open; user exited fullscreen only
+      }
     };
     document.addEventListener('keydown', handleKey);
+    document.addEventListener('fullscreenchange', handleFullscreen);
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
     return () => {
       document.removeEventListener('keydown', handleKey);
+      document.removeEventListener('fullscreenchange', handleFullscreen);
       document.body.style.overflow = prevOverflow;
+      if (document.fullscreenElement === lightboxRef.current) {
+        document.exitFullscreen?.().catch(() => {});
+      }
     };
   }, [lightboxSrc]);
 
@@ -186,6 +206,20 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
   const handleImageClick = ({ src, alt }) => {
     setLightboxSrc(src);
     setLightboxAlt(alt);
+  };
+
+  const toggleLightboxFullscreen = async () => {
+    const el = lightboxRef.current;
+    if (!el) return;
+    try {
+      if (document.fullscreenElement === el) {
+        await document.exitFullscreen?.();
+      } else {
+        await el.requestFullscreen?.();
+      }
+    } catch {
+      /* ignore */
+    }
   };
 
   if (isSystem) {
@@ -305,6 +339,7 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
 
       {lightboxSrc && (
         <div
+          ref={lightboxRef}
           className="fixed inset-0 z-[9999] bg-black/90 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in"
           onClick={() => setLightboxSrc(null)}
         >
@@ -315,15 +350,33 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
               className="max-w-full max-h-[90vh] object-contain rounded-xl shadow-2xl animate-scale-in"
               onClick={(e) => e.stopPropagation()}
             />
-            <button
-              onClick={() => setLightboxSrc(null)}
-              className="absolute top-4 right-4 p-2 bg-gray-600/40 hover:bg-gray-600/60 rounded-full text-white transition-colors cursor-pointer"
-              aria-label="بستن تصویر"
-            >
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
+            <div className="absolute top-4 right-4 flex items-center gap-2">
+              <button
+                onClick={(e) => { e.stopPropagation(); toggleLightboxFullscreen(); }}
+                className="p-2 bg-gray-600/40 hover:bg-gray-600/60 rounded-full text-white transition-colors cursor-pointer"
+                aria-label={lightboxFullscreen ? 'خروج از تمام‌صفحه' : 'تمام‌صفحه'}
+                title={lightboxFullscreen ? 'خروج از تمام‌صفحه' : 'تمام‌صفحه'}
+              >
+                {lightboxFullscreen ? (
+                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 9V4.5M9 9H4.5M9 9 3.75 3.75M15 9h4.5M15 9V4.5M15 9l5.25-5.25M9 15v4.5M9 15H4.5M9 15l-5.25 5.25M15 15h4.5M15 15v4.5m0-4.5 5.25 5.25" />
+                  </svg>
+                ) : (
+                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25v-4.5m0 4.5h-4.5m4.5 0L15 15M3.75 20.25h4.5m-4.5 0v-4.5m0 4.5L9 15" />
+                  </svg>
+                )}
+              </button>
+              <button
+                onClick={(e) => { e.stopPropagation(); setLightboxSrc(null); }}
+                className="p-2 bg-gray-600/40 hover:bg-gray-600/60 rounded-full text-white transition-colors cursor-pointer"
+                aria-label="بستن تصویر"
+              >
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
           </div>
         </div>
       )}
