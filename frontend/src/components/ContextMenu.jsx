@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import EmojiPicker from './EmojiPicker';
 
 const VIEWPORT_MARGIN = 10;
 const GAP = 2;
@@ -46,7 +47,15 @@ export default function ContextMenu({
   const menuRef = useRef(null);
   const panelRef = useRef(null);
   const [isVisible, setIsVisible] = useState(false);
+  const [openPickerFor, setOpenPickerFor] = useState(null);
   const isOpen = x !== null && y !== null && Boolean(items?.length);
+
+  // بستن پنل ایموجی هنگام بسته‌شدن منو
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
+  if (isOpen !== prevIsOpen) {
+    setPrevIsOpen(isOpen);
+    if (!isOpen) setOpenPickerFor(null);
+  }
   const [position, setPosition] = useState(() =>
     isOpen ? computePosition(x, y, FALLBACK_WIDTH, FALLBACK_HEIGHT, anchor) : { left: 0, top: 0 }
   );
@@ -58,7 +67,7 @@ export default function ContextMenu({
     const menuWidth = panel?.offsetWidth || FALLBACK_WIDTH;
     const menuHeight = panel?.offsetHeight || FALLBACK_HEIGHT;
     setPosition(computePosition(x, y, menuWidth, menuHeight, anchor));
-  }, [isOpen, x, y, anchor, items]);
+  }, [isOpen, x, y, anchor, items, openPickerFor]);
 
   // 👈 فقط برای انیمیشن ورود (بدون setState در useEffect)
   useEffect(() => {
@@ -78,7 +87,12 @@ export default function ContextMenu({
       }
     };
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape') onClose?.();
+      if (e.key !== 'Escape') return;
+      if (openPickerFor) {
+        setOpenPickerFor(null);
+        return;
+      }
+      onClose?.();
     };
 
     document.addEventListener('mousedown', handleClickOutside);
@@ -87,7 +101,7 @@ export default function ContextMenu({
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, openPickerFor]);
 
   // اگر آیتمی وجود نداشت، منو را رندر نکن
   if (!isOpen) return null;
@@ -112,23 +126,54 @@ export default function ContextMenu({
       >
         {items.map((item, index) => {
           if (item.type === 'reactions') {
+            const pickerKey = `reactions-${index}`;
+            const pickerOpen = openPickerFor === pickerKey;
             return (
-              <div key={`reactions-${index}`} className="flex items-center justify-between gap-0.5 px-1.5 py-2">
-                {item.emojis.map((emoji) => (
-                  <button
-                    key={emoji}
-                    onClick={() => {
+              <div key={pickerKey}>
+                <div className="flex items-center justify-between gap-0.5 px-1.5 py-2">
+                  {item.emojis.map((emoji) => (
+                    <button
+                      key={emoji}
+                      onClick={() => {
+                        item.onSelect?.(emoji);
+                        onClose?.();
+                      }}
+                      className="text-xl leading-none w-8 h-8 grid place-items-center rounded-lg hover:bg-white/10 active:scale-90 transition-all cursor-pointer"
+                      role="menuitem"
+                      tabIndex={-1}
+                      aria-label={`واکنش ${emoji}`}
+                    >
+                      {emoji}
+                    </button>
+                  ))}
+                  {Array.isArray(item.moreEmojis) && item.moreEmojis.length > 0 && (
+                    <button
+                      onClick={() => setOpenPickerFor((prev) => (prev === pickerKey ? null : pickerKey))}
+                      className={`text-lg leading-none w-8 h-8 grid place-items-center rounded-lg transition-all cursor-pointer active:scale-90 ${pickerOpen ? 'bg-surface-700 text-white' : 'text-surface-300 hover:bg-white/10'
+                        }`}
+                      role="menuitem"
+                      tabIndex={-1}
+                      aria-haspopup="true"
+                      aria-expanded={pickerOpen}
+                      aria-label="ایموجی‌های بیشتر"
+                    >
+                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 5v14M5 12h14" />
+                      </svg>
+                    </button>
+                  )}
+                </div>
+                {pickerOpen && (
+                  <EmojiPicker
+                    emojis={item.moreEmojis}
+                    onSelect={(emoji) => {
                       item.onSelect?.(emoji);
+                      setOpenPickerFor(null);
                       onClose?.();
                     }}
-                    className="text-xl leading-none w-8 h-8 grid place-items-center rounded-lg hover:bg-white/10 active:scale-90 transition-all cursor-pointer"
-                    role="menuitem"
-                    tabIndex={-1}
-                    aria-label={`واکنش ${emoji}`}
-                  >
-                    {emoji}
-                  </button>
-                ))}
+                    onClose={() => setOpenPickerFor(null)}
+                  />
+                )}
               </div>
             );
           }

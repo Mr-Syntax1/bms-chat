@@ -359,3 +359,41 @@
   `npm run build` → success (index 545.72 KB, CSS 177.08 KB).
 
 
+## Three UX Improvements / Task 3 — emoji reactions UI
+
+- 3.1 Quick reactions: unchanged 6-emoji strip (`QUICK_REACTIONS`) rendered by
+  `ContextMenu`'s `type: 'reactions'` item.
+- 3.2 "More" button: `lib/bubbleMenuIcons.jsx` now also exports `FULL_REACTIONS`
+  (24 emojis = 8 × 3 grid, includes the original 6 + duplicates kept as the spec
+  lists them). `MessageList.jsx` passes `moreEmojis: FULL_REACTIONS` on the
+  reactions item. `ContextMenu.jsx` renders a `+` button at the end of the strip
+  that toggles the picker (`openPickerFor` state, one picker at a time).
+- 3.3 `components/EmojiPicker.jsx` (new): 8-column CSS grid, dark
+  `bg-surface-800` panel with `border-surface-700`, hover/cell styles, click to
+  react + close. Keyboard navigable: Arrow keys move focus in the grid
+  (`±1`, `±8`), Home/End, Enter/Space selects, Escape closes the picker only.
+  Auto-focuses the panel on mount.
+- 3.4 Reaction display: already implemented in `MessageBubble.jsx` (badges
+  below the bubble, `emoji + count`, highlighted via `bg-primary-500/20` when
+  `currentUserId` is in `r.userIds`, horizontal wrap, click toggles).
+- 3.5 Notes:
+  - Menu height changed when the picker opens → `useLayoutEffect` re-measures
+    (`openPickerFor` added to deps) so the menu re-positions and never clips.
+  - Escape is two-stage: closes picker first, then the menu
+    (document-level handler short-circuits while a picker is open).
+  - Picker resets when the menu closes (derived-state pattern, no setState in
+    effect → passes `react-hooks/set-state-in-effect`).
+  - Reactions remain local/optimistic via the existing `onReactToMessage`; the
+    backend `POST /api/messages/react` path from the previous sprint is reused
+    for the new emojis without changes.
+- `src/index.css`: `@keyframes emoji-picker-slide-up` (0.2s ease-out),
+  `.emoji-picker-panel` (surface-800 bg, surface-700 border, 12px radius),
+  `.emoji-picker-cell` (emoji font stack + `touch-action: manipulation`).
+- Verified: `npx eslint` on EmojiPicker/ContextMenu/MessageList/MessageBubble/
+  bubbleMenuIcons → 0 problems. Full `npx eslint src` → same 17 pre-existing
+  errors / 4 warnings as before (CallModal, ChatInput, Login, Register,
+  VoiceMessage, useWebRTC, Profile, Settings — untouched). `npm run build` →
+  success (index 545.72 → 548.14 KB, CSS 177.08 → 177.75 KB).
+
+
+

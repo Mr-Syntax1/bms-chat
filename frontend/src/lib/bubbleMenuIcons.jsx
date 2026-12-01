@@ -17,3 +17,9 @@ export const BUBBLE_MENU_ICONS = {
 };
 
 export const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🔥'];
+
+export const FULL_REACTIONS = [
+  '👍', '❤️', '😂', '😮', '😢', '🔥', '🗿', '❤️‍🔥',
+  '🙏', '😭', '💔', '🥰', '👌', '🎃', '🎉', '🫥',
+  '👻', '💸', '😍', '🤔', '🙈', '💯', '🤝', '👏',
+];

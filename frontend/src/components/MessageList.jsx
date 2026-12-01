@@ -1,7 +1,7 @@
 import { useEffect, useRef, useCallback, useState, useMemo } from 'react';
 import { sileo } from 'sileo';
 import MessageBubble from './MessageBubble';
-import { BUBBLE_MENU_ICONS, QUICK_REACTIONS } from '../lib/bubbleMenuIcons.jsx';
+import { BUBBLE_MENU_ICONS, QUICK_REACTIONS, FULL_REACTIONS } from '../lib/bubbleMenuIcons.jsx';
 import ContextMenu from './ContextMenu';
 import { animateWillChange, clearWillChange } from '../lib/willChange';
 
@@ -123,7 +123,7 @@ export default function MessageList({ messages, currentUsername, onDeleteMessage
     const items = [
       { label: 'کپی پیام', icon: BUBBLE_MENU_ICONS.copy, onClick: () => handleCopy(msg) },
       { label: 'پاسخ', icon: BUBBLE_MENU_ICONS.reply, onClick: () => handleReply(msg) },
-      { type: 'reactions', emojis: QUICK_REACTIONS, onSelect: (emoji) => handleReact(msg, emoji) },
+      { type: 'reactions', emojis: QUICK_REACTIONS, moreEmojis: FULL_REACTIONS, onSelect: (emoji) => handleReact(msg, emoji) },
       { label: 'حذف برای من', icon: BUBBLE_MENU_ICONS.delete, danger: true, onClick: () => onDeleteMessage?.(id, false) },
     ];
     if (mine) {
