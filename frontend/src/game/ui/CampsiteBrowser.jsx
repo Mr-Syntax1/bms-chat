@@ -38,7 +38,7 @@ export default function CampsiteBrowser({ open, onClose, onJoin, currentRoomId }
         type="button"
         aria-label="بستن"
         onClick={onClose}
-        className="fixed inset-0 cursor-pointer z-[102] cursor-default bg-black/50 backdrop-blur-[2px] cozy-fade-in"
+        className="fixed inset-0 cursor-pointer z-[102] bg-black/50 backdrop-blur-[2px] cozy-fade-in"
       />
 
       <div className="fixed left-1/2 top-1/2 z-[103] w-[340px] max-w-[92vw] -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-white/12 bg-[#171426]/96 p-4 backdrop-blur-xl cozy-pop-in">
