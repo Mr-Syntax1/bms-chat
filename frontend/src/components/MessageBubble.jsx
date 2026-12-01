@@ -215,14 +215,15 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
     e.preventDefault();
     if (isSystem) return;
     const rect = bubbleRef.current?.getBoundingClientRect();
-    const menuWidth = 180;
     let x = e.clientX;
     let y = e.clientY;
+    let anchor = null;
     if (rect) {
-      x = isMine ? rect.right - menuWidth : rect.left;
+      x = isMine ? rect.right - 180 : rect.left;
       y = rect.bottom + 2;
+      anchor = { top: rect.top, bottom: rect.bottom, left: rect.left, right: rect.right };
     }
-    onOpenContextMenu?.(msg.id, x, y);
+    onOpenContextMenu?.(msg.id, x, y, anchor);
   }, [isSystem, isMine, msg.id, onOpenContextMenu]);
 
   const handleImageClick = ({ src, alt }) => {

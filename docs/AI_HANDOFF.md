@@ -307,3 +307,29 @@
 - Verified: `npx eslint src` → only pre-existing issues (same 17 errors / 4
   warnings as before this sprint, all in untouched files); `npm run build` →
   success; `node --check` on the three backend files → OK.
+
+
+## Three UX Improvements / Task 2 — dynamic ContextMenu positioning
+
+- `frontend/src/components/ContextMenu.jsx`:
+  - Menu position is now computed from the panel's REAL measured size
+    (`offsetWidth`/`offsetHeight` via `useLayoutEffect` on `panelRef`), not an
+    estimate — so the true height of the reactions strip + conditional
+    edit/delete items is respected. Fallback constants (200×260) used on the
+    first paint only.
+  - New `computePosition(x, y, w, h, anchor)` helper: clamps X to
+    `[10, innerWidth - w - 10]`; if the menu does not fit below the cursor and
+    there is room above the bubble (`anchor.top`), it flips ABOVE the anchor;
+    otherwise it flips above the cursor. Final Y is clamped to
+    `[10, innerHeight - h - 10]`. `VIEWPORT_MARGIN = 10`, `GAP = 2`.
+  - New optional `anchor` prop (`{ top, bottom, left, right }`) so the flip uses
+    the message bubble edge instead of the click point.
+- `MessageBubble.jsx`: `handleContextMenu` now also passes the bubble's
+  bounding rect as `anchor` (4th arg) to `onOpenContextMenu`.
+- `MessageList.jsx`: `openContextMenu(messageId, x, y, anchor)` stores `anchor` in
+  `contextMenu` state and forwards it to `<ContextMenu anchor={...} />`.
+- No API break: `anchor` is optional and defaults to `null` (old caller behaviour
+  preserved); items API, close-on-outside-click and Escape unchanged.
+- Verified: `npx eslint` on the three modified files → 0 problems;
+  `npm run build` → success (index 545.32 KB, unchanged behaviour otherwise).
+

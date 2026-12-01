@@ -1,17 +1,64 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+
+const VIEWPORT_MARGIN = 10;
+const GAP = 2;
+const FALLBACK_WIDTH = 200;
+const FALLBACK_HEIGHT = 260;
+
+function computePosition(x, y, menuWidth, menuHeight, anchor) {
+  const viewportWidth = window.innerWidth;
+  const viewportHeight = window.innerHeight;
+
+  let left = x;
+  if (left + menuWidth > viewportWidth - VIEWPORT_MARGIN) {
+    left = viewportWidth - menuWidth - VIEWPORT_MARGIN;
+  }
+  if (left < VIEWPORT_MARGIN) left = VIEWPORT_MARGIN;
+
+  let top = y;
+  const spaceBelow = viewportHeight - y - VIEWPORT_MARGIN;
+  const spaceAbove = (anchor ? anchor.top : y) - VIEWPORT_MARGIN;
+
+  if (menuHeight > spaceBelow && spaceAbove >= menuHeight) {
+    top = (anchor ? anchor.top : y) - menuHeight - GAP;
+  } else if (menuHeight > spaceBelow && !anchor) {
+    top = y - menuHeight - GAP;
+  }
+
+  if (top + menuHeight > viewportHeight - VIEWPORT_MARGIN) {
+    top = viewportHeight - menuHeight - VIEWPORT_MARGIN;
+  }
+  if (top < VIEWPORT_MARGIN) top = VIEWPORT_MARGIN;
+
+  return { left, top };
+}
 
 export default function ContextMenu({ 
   x, 
   y, 
+  anchor = null,
   items, 
   onClose, 
   children,
   className = ''
 }) {
   const menuRef = useRef(null);
+  const panelRef = useRef(null);
   const [isVisible, setIsVisible] = useState(false);
   const isOpen = x !== null && y !== null && Boolean(items?.length);
+  const [position, setPosition] = useState(() =>
+    isOpen ? computePosition(x, y, FALLBACK_WIDTH, FALLBACK_HEIGHT, anchor) : { left: 0, top: 0 }
+  );
+
+  // محاسبه موقعیت بر اساس اندازه واقعی منو — قبل از paint، بدون پرش
+  useLayoutEffect(() => {
+    if (!isOpen) return;
+    const panel = panelRef.current;
+    const menuWidth = panel?.offsetWidth || FALLBACK_WIDTH;
+    const menuHeight = panel?.offsetHeight || FALLBACK_HEIGHT;
+    setPosition(computePosition(x, y, menuWidth, menuHeight, anchor));
+  }, [isOpen, x, y, anchor, items]);
 
   // 👈 فقط برای انیمیشن ورود (بدون setState در useEffect)
   useEffect(() => {
@@ -45,23 +92,16 @@ export default function ContextMenu({
   // اگر آیتمی وجود نداشت، منو را رندر نکن
   if (!isOpen) return null;
 
-  const menuWidth = 180;
-  const menuHeight = items.length * 36 + 8;
-  const viewportWidth = window.innerWidth;
-  const viewportHeight = window.innerHeight;
-  // محاسبه موقعیت برای اینکه منو از صفحه بیرون نزند
-  const posX = Math.max(10, Math.min(x, viewportWidth - menuWidth - 10));
-  const posY = Math.max(10, Math.min(y, viewportHeight - menuHeight - 10));
-
   return createPortal(
     <div
       ref={menuRef}
       className={`context-menu-fixed fixed z-[100] pointer-events-auto ${className}`}
-      style={{ left: posX, top: posY }}
+      style={{ left: position.left, top: position.top }}
       role="menu"
       aria-orientation="vertical"
     >
       <div 
+        ref={panelRef}
         className={`
           bg-surface-800/95 backdrop-blur-md rounded-xl border border-white/10 shadow-2xl p-1 min-w-[180px]
           context-menu-animating

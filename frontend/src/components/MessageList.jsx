@@ -75,8 +75,8 @@ export default function MessageList({ messages, currentUsername, onDeleteMessage
   const [contextMenu, setContextMenu] = useState(null);
   const [editSignalId, setEditSignalId] = useState(null);
 
-  const openContextMenu = useCallback((messageId, x, y) => {
-    setContextMenu({ messageId, x, y });
+  const openContextMenu = useCallback((messageId, x, y, anchor) => {
+    setContextMenu({ messageId, x, y, anchor });
   }, []);
   const closeContextMenu = useCallback(() => setContextMenu(null), []);
 
@@ -84,9 +84,10 @@ export default function MessageList({ messages, currentUsername, onDeleteMessage
     const text = msg?.text ?? '';
     try {
       await navigator.clipboard.writeText(text);
-      sileo.success({ title: 'پیام کپی شد' });
+      sileo.success({ title: 'پیام کپی شد', duration: 1200 });
+
     } catch {
-      sileo.error({ title: 'کپی ناموفق بود' });
+      sileo.error({ title: 'کپی ناموفق بود', duration: 1500 });
     }
   }, []);
 
@@ -261,8 +262,8 @@ export default function MessageList({ messages, currentUsername, onDeleteMessage
         onTransitionStart={animateWillChange}
         onTransitionEnd={clearWillChange}
         className={`date-floating-badge absolute top-3 left-1/2 ml-1 -translate-x-1/2 z-20 transition-all duration-300 pointer-events-none ${isFloatingVisible
-        ? 'opacity-100 -translate-y-0'
-        : 'opacity-0 -translate-y-2'}`}>
+          ? 'opacity-100 -translate-y-0'
+          : 'opacity-0 -translate-y-2'}`}>
 
         <div className="px-4 py-1.5 rounded-full bg-surface-800/90 backdrop-blur-md border border-white/10 shadow-lg text-xs font-medium text-surface-200 whitespace-nowrap">
           {floatingDate}
@@ -342,6 +343,7 @@ export default function MessageList({ messages, currentUsername, onDeleteMessage
       <ContextMenu
         x={contextMenu?.x ?? null}
         y={contextMenu?.y ?? null}
+        anchor={contextMenu?.anchor ?? null}
         items={menuItems}
         onClose={closeContextMenu}
       />
