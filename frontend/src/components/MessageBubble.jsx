@@ -89,7 +89,6 @@ function FilePreview({ msg, isMine, onImageClick }) {
   );
 }
 
-// --- آیکون‌های وضعیت پیام ---
 function ClockIcon() {
   return (
     <svg className="w-4 h-4 text-primary-100/60" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -119,10 +118,7 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
   const isSystem = msg.type === 'system';
   const isFile = msg.type === 'file';
 
-  // منطق خوانده شدن: اگر وضعیت read باشد یا در readBy باشد
   const isRead = msg.status === 'read' || (isMine && msg.readBy?.some(id => id !== msg.senderId));
-  
-  // تعیین وضعیت نهایی برای نمایش آیکون
   const displayStatus = msg.status || (isRead ? 'read' : 'sent');
 
   const [editing, setEditing] = useState(false);
@@ -132,11 +128,23 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
 
   const [lightboxSrc, setLightboxSrc] = useState(null);
   const [lightboxAlt, setLightboxAlt] = useState('');
-  const [lightboxFullscreen, setLightboxFullscreen] = useState(false);
   const lightboxRef = useRef(null);
+
+  // 🆕 Zoom & Pan state
+  const [zoom, setZoom] = useState(1);
+  const [position, setPosition] = useState({ x: 0, y: 0 });
+  const [isDragging, setIsDragging] = useState(false);
+  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
 
   useEffect(() => {
     if (!lightboxSrc) return;
+
+    // 🆕 Auto fullscreen on open
+    const el = lightboxRef.current;
+    if (el) {
+      el.requestFullscreen?.().catch(() => {});
+    }
+
     const handleKey = (e) => {
       if (e.key === 'Escape') {
         if (document.fullscreenElement) {
@@ -145,12 +153,14 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
         }
         setLightboxSrc(null);
       }
+      if (e.key === '+' || e.key === '=') setZoom(z => Math.min(z + 0.25, 5));
+      if (e.key === '-') setZoom(z => Math.max(z - 0.25, 0.25));
+      if (e.key === '0') { setZoom(1); setPosition({ x: 0, y: 0 }); }
     };
     const handleFullscreen = () => {
       const active = document.fullscreenElement === lightboxRef.current;
-      setLightboxFullscreen(active);
       if (!active && !document.fullscreenElement) {
-        // keep lightbox open; user exited fullscreen only
+        setLightboxSrc(null);
       }
     };
     document.addEventListener('keydown', handleKey);
@@ -191,7 +201,6 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
   const handleContextMenu = useCallback((e) => {
     e.preventDefault();
     if (isSystem) return;
-
     const rect = bubbleRef.current?.getBoundingClientRect();
     const menuWidth = 180;
     let x = e.clientX;
@@ -206,20 +215,50 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
   const handleImageClick = ({ src, alt }) => {
     setLightboxSrc(src);
     setLightboxAlt(alt);
+    setZoom(1);
+    setPosition({ x: 0, y: 0 });
   };
 
-  const toggleLightboxFullscreen = async () => {
-    const el = lightboxRef.current;
-    if (!el) return;
+  // 🆕 Download handler
+  const handleDownload = async () => {
+    if (!lightboxSrc) return;
     try {
-      if (document.fullscreenElement === el) {
-        await document.exitFullscreen?.();
-      } else {
-        await el.requestFullscreen?.();
-      }
+      const res = await fetch(lightboxSrc);
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = lightboxAlt || 'image';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
     } catch {
-      /* ignore */
+      window.open(lightboxSrc, '_blank');
     }
+  };
+
+  const handleZoomIn = () => setZoom(z => Math.min(z + 0.25, 5));
+  const handleZoomOut = () => setZoom(z => Math.max(z - 0.25, 0.25));
+  const handleReset = () => { setZoom(1); setPosition({ x: 0, y: 0 }); };
+
+  const handleMouseDown = (e) => {
+    if (zoom <= 1) return;
+    setIsDragging(true);
+    setDragStart({ x: e.clientX - position.x, y: e.clientY - position.y });
+  };
+  const handleMouseMove = (e) => {
+    if (!isDragging) return;
+    setPosition({ x: e.clientX - dragStart.x, y: e.clientY - dragStart.y });
+  };
+  const handleMouseUp = () => setIsDragging(false);
+
+  const handleWheel = (e) => {
+    e.preventDefault();
+    setZoom(z => {
+      const delta = e.deltaY > 0 ? -0.1 : 0.1;
+      return Math.max(0.25, Math.min(5, z + delta));
+    });
   };
 
   if (isSystem) {
@@ -322,13 +361,10 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
             <p className="whitespace-pre-wrap wrap-break-word">{msg.text}</p>
           )}
 
-          {/* بخش زمان و وضعیت (ساعت / تیک) */}
           <div className="flex items-center justify-end gap-1 mt-1.5 select-none">
             <time className={`text-[10px] ${displayStatus === 'sending' ? 'text-primary-100/60' : (isMine ? 'text-primary-100/80' : 'text-surface-500')}`}>
               {time}
             </time>
-
-            {/* منطق نمایش آیکون وضعیت فقط برای پیام‌های ارسالی */}
             {isMine && (
               displayStatus === 'sending' ? <ClockIcon /> :
               isRead ? <DoubleCheckIcon /> : <SingleCheckIcon isRead={false} />
@@ -337,46 +373,86 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
         </div>
       </div>
 
+      {/* 🆕 Professional Lightbox with Toolbar */}
       {lightboxSrc && (
         <div
           ref={lightboxRef}
-          className="fixed inset-0 z-[9999] bg-black/90 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in"
-          onClick={() => setLightboxSrc(null)}
+          className="fixed inset-0 z-[9999] bg-black/50 flex items-center justify-center animate-fade-in"
+          onMouseDown={handleMouseDown}
+          onMouseMove={handleMouseMove}
+          onMouseUp={handleMouseUp}
+          onMouseLeave={handleMouseUp}
+          onWheel={handleWheel}
         >
-          <div className="relative max-w-full max-h-full">
-            <img
-              src={lightboxSrc}
-              alt={lightboxAlt}
-              className="max-w-full max-h-[90vh] object-contain rounded-xl shadow-2xl animate-scale-in"
-              onClick={(e) => e.stopPropagation()}
-            />
-            <div className="absolute top-4 right-4 flex items-center gap-2">
-              <button
-                onClick={(e) => { e.stopPropagation(); toggleLightboxFullscreen(); }}
-                className="p-2 bg-gray-600/40 hover:bg-gray-600/60 rounded-full text-white transition-colors cursor-pointer"
-                aria-label={lightboxFullscreen ? 'خروج از تمام‌صفحه' : 'تمام‌صفحه'}
-                title={lightboxFullscreen ? 'خروج از تمام‌صفحه' : 'تمام‌صفحه'}
-              >
-                {lightboxFullscreen ? (
-                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 9V4.5M9 9H4.5M9 9 3.75 3.75M15 9h4.5M15 9V4.5M15 9l5.25-5.25M9 15v4.5M9 15H4.5M9 15l-5.25 5.25M15 15h4.5M15 15v4.5m0-4.5 5.25 5.25" />
-                  </svg>
-                ) : (
-                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25v-4.5m0 4.5h-4.5m4.5 0L15 15M3.75 20.25h4.5m-4.5 0v-4.5m0 4.5L9 15" />
-                  </svg>
-                )}
-              </button>
-              <button
-                onClick={(e) => { e.stopPropagation(); setLightboxSrc(null); }}
-                className="p-2 bg-gray-600/40 hover:bg-gray-600/60 rounded-full text-white transition-colors cursor-pointer"
-                aria-label="بستن تصویر"
-              >
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
+          <img
+            src={lightboxSrc}
+            alt={lightboxAlt}
+            className="max-w-[90vw] max-h-[80vh] object-contain rounded-xl shadow-2xl transition-transform duration-200 select-none"
+            style={{
+              transform: `translate(${position.x}px, ${position.y}px) scale(${zoom})`,
+              cursor: zoom > 1 ? (isDragging ? 'grabbing' : 'grab') : 'zoom-in',
+            }}
+            onClick={(e) => e.stopPropagation()}
+            draggable={false}
+          />
+
+          {/* 🆕 Bottom Toolbar - Black & White UI */}
+          <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-1 bg-black/70 backdrop-blur-md border border-white/10 rounded-2xl px-2 py-2 shadow-2xl">
+            {/* Zoom Out */}
+            <button
+              onClick={handleZoomOut}
+              className="p-2.5 text-white/80 hover:text-white hover:bg-white/10 rounded-xl transition-all"
+              title="کوچک‌نمایی (-)"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M5 12h14" />
+              </svg>
+            </button>
+
+            {/* Zoom Level */}
+            <button
+              onClick={handleReset}
+              className="px-3 py-1.5 text-xs font-medium text-white/70 hover:text-white hover:bg-white/10 rounded-lg transition-all min-w-[60px]"
+              title="بازنشانی (0)"
+            >
+              {Math.round(zoom * 100)}%
+            </button>
+
+            {/* Zoom In */}
+            <button
+              onClick={handleZoomIn}
+              className="p-2.5 text-white/80 hover:text-white hover:bg-white/10 rounded-xl transition-all"
+              title="بزرگ‌نمایی (+)"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 5v14M5 12h14" />
+              </svg>
+            </button>
+
+            {/* Divider */}
+            <div className="w-px h-6 bg-white/20 mx-1" />
+
+            {/* Download */}
+            <button
+              onClick={handleDownload}
+              className="p-2.5 text-white/80 hover:text-white hover:bg-white/10 rounded-xl transition-all"
+              title="دانلود"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+            </button>
+
+            {/* Close */}
+            <button
+              onClick={() => setLightboxSrc(null)}
+              className="p-2.5 text-white/80 hover:text-red-400 hover:bg-red-500/10 rounded-xl transition-all"
+              title="بستن (Esc)"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
           </div>
         </div>
       )}
