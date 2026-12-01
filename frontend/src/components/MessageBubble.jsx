@@ -1,4 +1,5 @@
 import { memo, useState, useRef, useCallback, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import Avatar from './Avatar';
 import { useNavigate } from 'react-router-dom';
 import VoiceMessage from './VoiceMessage';
@@ -128,6 +129,7 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
 
   const [lightboxSrc, setLightboxSrc] = useState(null);
   const [lightboxAlt, setLightboxAlt] = useState('');
+  const lightboxRef = useRef(null);
 
   const [zoom, setZoom] = useState(1);
   const [position, setPosition] = useState({ x: 0, y: 0 });
@@ -155,7 +157,7 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
   // Wheel zoom با passive:false (برای preventDefault صحیح)
   useEffect(() => {
     if (!lightboxSrc) return;
-    const el = document.getElementById('lightbox-root');
+    const el = lightboxRef.current;
     if (!el) return;
     const onWheel = (e) => {
       e.preventDefault();
@@ -364,13 +366,15 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
         </div>
       </div>
 
-      {/*  Lightbox شیشه‌ای — toolbar با fixed پایین viewport */}
-      {lightboxSrc && (
+      {/*  Lightbox شیشه‌ای — با Portal به body رندر می‌شود تا از containment
+          ردیف‌های پیام (content-visibility) و transform والد آزاد بماند و
+          واقعاً کل viewport را بپوشاند. */}
+      {lightboxSrc && createPortal(
         <>
           <div
-            id="lightbox-root"
+            ref={lightboxRef}
             className="fixed inset-0 z-[9999] bg-black/40 backdrop-blur-xl flex items-center justify-center animate-fade-in"
-            onClick={() => setLightboxSrc(null)}
+            onClick={(e) => { if (e.target === e.currentTarget) setLightboxSrc(null); }}
             onMouseDown={onMouseDown}
             onMouseMove={onMouseMove}
             onMouseUp={onMouseUp}
@@ -450,7 +454,8 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
               </svg>
             </button>
           </div>
-        </>
+        </>,
+        document.body
       )}
     </div>
   );
