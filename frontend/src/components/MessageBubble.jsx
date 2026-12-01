@@ -128,54 +128,41 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
 
   const [lightboxSrc, setLightboxSrc] = useState(null);
   const [lightboxAlt, setLightboxAlt] = useState('');
-  const lightboxRef = useRef(null);
 
-  // 🆕 Zoom & Pan state
   const [zoom, setZoom] = useState(1);
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
-  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
+  const dragStart = useRef({ x: 0, y: 0 });
 
+  // Esc + keyboard zoom (بدون Fullscreen API)
   useEffect(() => {
     if (!lightboxSrc) return;
-
-    // 🆕 Auto fullscreen on open
-    const el = lightboxRef.current;
-    if (el) {
-      el.requestFullscreen?.().catch(() => {});
-    }
-
     const handleKey = (e) => {
-      if (e.key === 'Escape') {
-        if (document.fullscreenElement) {
-          document.exitFullscreen?.().catch(() => {});
-          return;
-        }
-        setLightboxSrc(null);
-      }
+      if (e.key === 'Escape') setLightboxSrc(null);
       if (e.key === '+' || e.key === '=') setZoom(z => Math.min(z + 0.25, 5));
       if (e.key === '-') setZoom(z => Math.max(z - 0.25, 0.25));
       if (e.key === '0') { setZoom(1); setPosition({ x: 0, y: 0 }); }
     };
-    const handleFullscreen = () => {
-      const active = document.fullscreenElement === lightboxRef.current;
-      if (!active && !document.fullscreenElement) {
-        setLightboxSrc(null);
-      }
-    };
     document.addEventListener('keydown', handleKey);
-    document.addEventListener('fullscreenchange', handleFullscreen);
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-
     return () => {
       document.removeEventListener('keydown', handleKey);
-      document.removeEventListener('fullscreenchange', handleFullscreen);
       document.body.style.overflow = prevOverflow;
-      if (document.fullscreenElement === lightboxRef.current) {
-        document.exitFullscreen?.().catch(() => {});
-      }
     };
+  }, [lightboxSrc]);
+
+  // Wheel zoom با passive:false (برای preventDefault صحیح)
+  useEffect(() => {
+    if (!lightboxSrc) return;
+    const el = document.getElementById('lightbox-root');
+    if (!el) return;
+    const onWheel = (e) => {
+      e.preventDefault();
+      setZoom(z => Math.max(0.25, Math.min(5, z + (e.deltaY > 0 ? -0.1 : 0.1))));
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
   }, [lightboxSrc]);
 
   const [prevEditSignal, setPrevEditSignal] = useState(editSignal);
@@ -219,7 +206,6 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
     setPosition({ x: 0, y: 0 });
   };
 
-  // 🆕 Download handler
   const handleDownload = async () => {
     if (!lightboxSrc) return;
     try {
@@ -242,24 +228,29 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
   const handleZoomOut = () => setZoom(z => Math.max(z - 0.25, 0.25));
   const handleReset = () => { setZoom(1); setPosition({ x: 0, y: 0 }); };
 
-  const handleMouseDown = (e) => {
+  // Drag با mouse (desktop)
+  const onMouseDown = (e) => {
     if (zoom <= 1) return;
     setIsDragging(true);
-    setDragStart({ x: e.clientX - position.x, y: e.clientY - position.y });
+    dragStart.current = { x: e.clientX - position.x, y: e.clientY - position.y };
   };
-  const handleMouseMove = (e) => {
+  const onMouseMove = (e) => {
     if (!isDragging) return;
-    setPosition({ x: e.clientX - dragStart.x, y: e.clientY - dragStart.y });
+    setPosition({ x: e.clientX - dragStart.current.x, y: e.clientY - dragStart.current.y });
   };
-  const handleMouseUp = () => setIsDragging(false);
+  const onMouseUp = () => setIsDragging(false);
 
-  const handleWheel = (e) => {
-    e.preventDefault();
-    setZoom(z => {
-      const delta = e.deltaY > 0 ? -0.1 : 0.1;
-      return Math.max(0.25, Math.min(5, z + delta));
-    });
+  // Drag با touch (موبایل)
+  const onTouchStart = (e) => {
+    if (zoom <= 1 || e.touches.length !== 1) return;
+    setIsDragging(true);
+    dragStart.current = { x: e.touches[0].clientX - position.x, y: e.touches[0].clientY - position.y };
   };
+  const onTouchMove = (e) => {
+    if (!isDragging || e.touches.length !== 1) return;
+    setPosition({ x: e.touches[0].clientX - dragStart.current.x, y: e.touches[0].clientY - dragStart.current.y });
+  };
+  const onTouchEnd = () => setIsDragging(false);
 
   if (isSystem) {
     return (
@@ -373,32 +364,40 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
         </div>
       </div>
 
-      {/* 🆕 Professional Lightbox with Toolbar */}
+      {/* 🆕 Lightbox شیشه‌ای — بدون Fullscreen API، روی همه‌ی پلتفرم‌ها کار می‌کند */}
       {lightboxSrc && (
         <div
-          ref={lightboxRef}
-          className="fixed inset-0 z-[9999] bg-black/50 flex items-center justify-center animate-fade-in"
-          onMouseDown={handleMouseDown}
-          onMouseMove={handleMouseMove}
-          onMouseUp={handleMouseUp}
-          onMouseLeave={handleMouseUp}
-          onWheel={handleWheel}
+          id="lightbox-root"
+          className="fixed inset-0 z-[9999] bg-black/40 backdrop-blur-xl flex items-center justify-center animate-fade-in"
+          onClick={() => setLightboxSrc(null)}
+          onMouseDown={onMouseDown}
+          onMouseMove={onMouseMove}
+          onMouseUp={onMouseUp}
+          onMouseLeave={onMouseUp}
+          onTouchStart={onTouchStart}
+          onTouchMove={onTouchMove}
+          onTouchEnd={onTouchEnd}
         >
           <img
             src={lightboxSrc}
             alt={lightboxAlt}
-            className="max-w-[90vw] max-h-[80vh] object-contain rounded-xl shadow-2xl transition-transform duration-200 select-none"
+            className="max-w-[92vw] max-h-[78vh] sm:max-h-[80vh] object-contain rounded-2xl shadow-2xl select-none"
             style={{
               transform: `translate(${position.x}px, ${position.y}px) scale(${zoom})`,
+              transition: isDragging ? 'none' : 'transform 0.2s ease-out',
               cursor: zoom > 1 ? (isDragging ? 'grabbing' : 'grab') : 'zoom-in',
+              touchAction: 'none',
             }}
             onClick={(e) => e.stopPropagation()}
+            onDoubleClick={(e) => { e.stopPropagation(); handleReset(); }}
             draggable={false}
           />
 
-          {/* 🆕 Bottom Toolbar - Black & White UI */}
-          <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-1 bg-black/70 backdrop-blur-md border border-white/10 rounded-2xl px-2 py-2 shadow-2xl">
-            {/* Zoom Out */}
+          {/* Toolbar پایین — شیشه‌ای سیاه/سفید */}
+          <div
+            className="absolute bottom-5 left-1/2 -translate-x-1/2 flex items-center gap-0.5 bg-black/60 backdrop-blur-md border border-white/10 rounded-2xl px-1.5 py-1.5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
             <button
               onClick={handleZoomOut}
               className="p-2.5 text-white/80 hover:text-white hover:bg-white/10 rounded-xl transition-all"
@@ -409,16 +408,14 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
               </svg>
             </button>
 
-            {/* Zoom Level */}
             <button
               onClick={handleReset}
-              className="px-3 py-1.5 text-xs font-medium text-white/70 hover:text-white hover:bg-white/10 rounded-lg transition-all min-w-[60px]"
+              className="px-3 py-1.5 text-xs font-medium text-white/70 hover:text-white hover:bg-white/10 rounded-lg transition-all min-w-[56px]"
               title="بازنشانی (0)"
             >
               {Math.round(zoom * 100)}%
             </button>
 
-            {/* Zoom In */}
             <button
               onClick={handleZoomIn}
               className="p-2.5 text-white/80 hover:text-white hover:bg-white/10 rounded-xl transition-all"
@@ -429,10 +426,8 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
               </svg>
             </button>
 
-            {/* Divider */}
-            <div className="w-px h-6 bg-white/20 mx-1" />
+            <div className="w-px h-6 bg-white/15 mx-1" />
 
-            {/* Download */}
             <button
               onClick={handleDownload}
               className="p-2.5 text-white/80 hover:text-white hover:bg-white/10 rounded-xl transition-all"
@@ -443,7 +438,6 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
               </svg>
             </button>
 
-            {/* Close */}
             <button
               onClick={() => setLightboxSrc(null)}
               className="p-2.5 text-white/80 hover:text-red-400 hover:bg-red-500/10 rounded-xl transition-all"
