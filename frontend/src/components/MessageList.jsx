@@ -1,6 +1,7 @@
 import { useEffect, useRef, useCallback, useState, useMemo } from 'react';
+import { sileo } from 'sileo';
 import MessageBubble from './MessageBubble';
-import { BUBBLE_MENU_ICONS } from '../lib/bubbleMenuIcons.jsx';
+import { BUBBLE_MENU_ICONS, QUICK_REACTIONS } from '../lib/bubbleMenuIcons.jsx';
 import ContextMenu from './ContextMenu';
 import { animateWillChange, clearWillChange } from '../lib/willChange';
 
@@ -57,7 +58,7 @@ function DateSeparator({ label }) {
   );
 }
 
-export default function MessageList({ messages, currentUsername, onDeleteMessage, onEditMessage, currentUserId }) {
+export default function MessageList({ messages, currentUsername, onDeleteMessage, onEditMessage, onReactToMessage, onReply, currentUserId }) {
   const messagesEndRef = useRef(null);
   const containerRef = useRef(null);
   const [showScrollButton, setShowScrollButton] = useState(false);
@@ -79,17 +80,39 @@ export default function MessageList({ messages, currentUsername, onDeleteMessage
   }, []);
   const closeContextMenu = useCallback(() => setContextMenu(null), []);
 
+  const handleCopy = useCallback(async (msg) => {
+    const text = msg?.text ?? '';
+    try {
+      await navigator.clipboard.writeText(text);
+      sileo.success({ title: 'پیام کپی شد' });
+    } catch {
+      sileo.error({ title: 'کپی ناموفق بود' });
+    }
+  }, []);
+
+  const handleReply = useCallback((msg) => {
+    onReply?.(msg);
+  }, [onReply]);
+
+  const handleReact = useCallback((msg, emoji) => {
+    onReactToMessage?.(msg.id, emoji);
+  }, [onReactToMessage]);
+
   const menuItems = useMemo(() => {
     if (!contextMenu) return [];
     const id = contextMenu.messageId;
     const msg = messages.find((m) => (m.id || m._id) === id);
-    const mine = Boolean(msg && msg.sender === currentUsername && msg.type !== 'system');
+    if (!msg || msg.type === 'system') return [];
+    const mine = Boolean(msg && msg.sender === currentUsername);
     const items = [
+      { label: 'کپی پیام', icon: BUBBLE_MENU_ICONS.copy, onClick: () => handleCopy(msg) },
+      { label: 'پاسخ', icon: BUBBLE_MENU_ICONS.reply, onClick: () => handleReply(msg) },
+      { type: 'reactions', emojis: QUICK_REACTIONS, onSelect: (emoji) => handleReact(msg, emoji) },
       { label: 'حذف برای من', icon: BUBBLE_MENU_ICONS.delete, danger: true, onClick: () => onDeleteMessage?.(id, false) },
     ];
     if (mine) {
       if (msg.type !== 'file') {
-        items.unshift({
+        items.splice(3, 0, {
           label: 'ویرایش',
           icon: BUBBLE_MENU_ICONS.edit,
           onClick: () => {
@@ -105,7 +128,7 @@ export default function MessageList({ messages, currentUsername, onDeleteMessage
       });
     }
     return items;
-  }, [contextMenu, messages, currentUsername, onDeleteMessage]);
+  }, [contextMenu, messages, currentUsername, onDeleteMessage, handleCopy, handleReply, handleReact]);
 
   const scrollToBottom = useCallback((smooth = true) => {
     if (containerRef.current) {
@@ -288,6 +311,7 @@ export default function MessageList({ messages, currentUsername, onDeleteMessage
                 onDeleteMessage={onDeleteMessage}
                 onEditMessage={onEditMessage}
                 onOpenContextMenu={openContextMenu}
+                onReact={onReactToMessage}
                 editSignal={editSignalId?.id === item.id ? editSignalId.n : 0}
               />
             </div>

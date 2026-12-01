@@ -74,7 +74,7 @@ function getChannelName(roomName) {
 
 messagesRouter.post('/send', async (req, res) => {
   try {
-    const { room, text, type, fileUrl, fileName, fileType, fileSize } = req.body;
+    const { room, text, type, fileUrl, fileName, fileType, fileSize, replyTo } = req.body;
     if (!room) return res.status(400).json({ error: 'نام اتاق الزامی است.' });
 
     const roomDoc = await Room.findOne({ name: room });
@@ -109,7 +109,22 @@ messagesRouter.post('/send', async (req, res) => {
       text: safeText, sender: req.username, senderId: req.userId,
       type: isFileMessage ? 'file' : 'message', fileUrl: safeFileUrl,
       fileName: safeFileName, fileType: safeFileType, fileSize: safeFileSize, room,
+      replyTo: typeof replyTo === 'string' && replyTo.trim() ? replyTo.trim() : null,
     });
+
+    let replyPreview = null;
+    if (saved.replyTo) {
+      const replied = await Message.findById(saved.replyTo).select('text sender type fileName').lean();
+      if (replied) {
+        replyPreview = {
+          id: replied._id.toString(),
+          text: replied.text,
+          sender: replied.sender,
+          type: replied.type,
+          fileName: replied.fileName,
+        };
+      }
+    }
 
     const message = {
       id: saved._id.toString(), text: saved.text, sender: saved.sender,
@@ -119,6 +134,9 @@ messagesRouter.post('/send', async (req, res) => {
       time: new Date(saved.createdAt).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }),
       readBy: [],
       avatarIndex: senderAvatarIndex,
+      replyTo: saved.replyTo || null,
+      replyPreview,
+      reactions: [],
     };
 
     const channelName = getChannelName(room);
@@ -211,8 +229,51 @@ messagesRouter.post('/delete', async (req, res) => {
   }
 });
 
-messagesRouter.post('/system', async (req, res) => {
+messagesRouter.post('/react', async (req, res) => {
   try {
+    const { messageId, emoji } = req.body;
+    if (!messageId || !emoji) return res.status(400).json({ error: 'اطلاعات ناقص است.' });
+    if (typeof emoji !== 'string' || emoji.length > 8) {
+      return res.status(400).json({ error: 'ایموجی نامعتبر است.' });
+    }
+
+    const message = await Message.findById(messageId);
+    if (!message) return res.status(404).json({ error: 'پیام پیدا نشد.' });
+
+    const userId = req.userId;
+    const existing = message.reactions.find((r) => r.emoji === emoji);
+    if (existing) {
+      const has = existing.userIds.some((id) => id.toString() === userId);
+      if (has) existing.userIds = existing.userIds.filter((id) => id.toString() !== userId);
+      else existing.userIds.push(userId);
+      if (existing.userIds.length === 0) {
+        message.reactions = message.reactions.filter((r) => r.emoji !== emoji);
+      }
+    } else {
+      message.reactions.push({ emoji, userIds: [userId] });
+    }
+
+    await message.save();
+
+    const reactions = message.reactions.map((r) => ({
+      emoji: r.emoji,
+      userIds: r.userIds.map((id) => id.toString()),
+    }));
+
+    const channelName = getChannelName(message.room);
+    await ably.channels.get(channelName).publish('message-reaction', {
+      messageId: messageId,
+      reactions,
+    });
+
+    res.json({ success: true, reactions });
+  } catch (err) {
+    console.error('React message error:', err);
+    res.status(500).json({ error: 'خطای سرور' });
+  }
+});
+
+messagesRouter.post('/system', async (req, res) => {  try {
     const { room, text } = req.body;
     if (!room || !text) return res.status(400).json({ error: 'اطلاعات ناقص است.' });
 

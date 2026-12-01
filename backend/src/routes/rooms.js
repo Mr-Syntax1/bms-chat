@@ -168,6 +168,12 @@ roomsRouter.post('/join', async (req, res) => {
     const senders = await User.find({ _id: { $in: senderIds } }).select('avatarIndex').lean();
     const avatarIndexMap = Object.fromEntries(senders.map(u => [u._id.toString(), u.avatarIndex ?? null]));
 
+    const replyIds = [...new Set(history.map(m => m.replyTo).filter(Boolean))];
+    const replyDocs = replyIds.length
+      ? await Message.find({ _id: { $in: replyIds } }).select('text sender type fileName').lean()
+      : [];
+    const replyMap = Object.fromEntries(replyDocs.map(m => [m._id.toString(), m]));
+
     const formattedHistory = history.map((m) => ({
       id: m._id.toString(),
       text: m.text,
@@ -182,6 +188,20 @@ roomsRouter.post('/join', async (req, res) => {
       time: new Date(m.createdAt).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }),
       readBy: m.readBy || [],
       avatarIndex: m.senderId ? avatarIndexMap[m.senderId.toString()] ?? null : null,
+      replyTo: m.replyTo || null,
+      replyPreview: m.replyTo && replyMap[m.replyTo]
+        ? {
+          id: replyMap[m.replyTo]._id.toString(),
+          text: replyMap[m.replyTo].text,
+          sender: replyMap[m.replyTo].sender,
+          type: replyMap[m.replyTo].type,
+          fileName: replyMap[m.replyTo].fileName,
+        }
+        : null,
+      reactions: (m.reactions || []).map((r) => ({
+        emoji: r.emoji,
+        userIds: (r.userIds || []).map((id) => id.toString()),
+      })),
     }));
 
     // اصلاح: ارسال آبجکت کامل اتاق به جای فقط نام رشته‌ای
@@ -316,6 +336,12 @@ roomsRouter.post('/open-dm', async (req, res) => {
     const senders = await User.find({ _id: { $in: senderIds } }).select('avatarIndex').lean();
     const avatarIndexMap = Object.fromEntries(senders.map(u => [u._id.toString(), u.avatarIndex ?? null]));
 
+    const replyIds = [...new Set(history.map(m => m.replyTo).filter(Boolean))];
+    const replyDocs = replyIds.length
+      ? await Message.find({ _id: { $in: replyIds } }).select('text sender type fileName').lean()
+      : [];
+    const replyMap = Object.fromEntries(replyDocs.map(m => [m._id.toString(), m]));
+
     const formattedHistory = history.map((m) => ({
       id: m._id.toString(),
       text: m.text,
@@ -330,6 +356,20 @@ roomsRouter.post('/open-dm', async (req, res) => {
       time: new Date(m.createdAt).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }),
       readBy: m.readBy || [],
       avatarIndex: m.senderId ? avatarIndexMap[m.senderId.toString()] ?? null : null,
+      replyTo: m.replyTo || null,
+      replyPreview: m.replyTo && replyMap[m.replyTo]
+        ? {
+          id: replyMap[m.replyTo]._id.toString(),
+          text: replyMap[m.replyTo].text,
+          sender: replyMap[m.replyTo].sender,
+          type: replyMap[m.replyTo].type,
+          fileName: replyMap[m.replyTo].fileName,
+        }
+        : null,
+      reactions: (m.reactions || []).map((r) => ({
+        emoji: r.emoji,
+        userIds: (r.userIds || []).map((id) => id.toString()),
+      })),
     }));
 
     // اصلاح: ارسال آبجکت کامل اتاق به جای فقط نام رشته‌ای

@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import ChatHeader from './ChatHeader';
 import MessageList from './MessageList';
 import ChatInput from './ChatInput';
+import ReplyBar from './ReplyBar';
 import TypingIndicator from './TypingIndicator';
 import RoomList from './RoomList';
 import NotificationDropdown from './NotificationDropdown';
@@ -33,6 +34,7 @@ export default function Chat({ chat, user, onLogout }) {
     openDM,
     deleteMessage,
     editMessage,
+    reactToMessage,
     connected,
     notifications,
     unreadCount,
@@ -51,8 +53,41 @@ export default function Chat({ chat, user, onLogout }) {
   const [groupCallExpanded, setGroupCallExpanded] = useState(true);
   const [gameRoomId, setGameRoomId] = useState(null);
   const [campsitesOpen, setCampsitesOpen] = useState(false);
+  const [replyingTo, setReplyingTo] = useState(null);
 
   const closeSidebar = useCallback(() => setSidebar(null), []);
+
+  const handleReply = useCallback((msg) => {
+    if (!msg) return;
+    setReplyingTo({
+      id: msg.id,
+      text: msg.text,
+      fileName: msg.fileName,
+      sender: msg.sender,
+      isMine: msg.sender === user?.username,
+    });
+  }, [user?.username]);
+
+  const cancelReply = useCallback(() => setReplyingTo(null), []);
+
+  const handleSend = useCallback((payload) => {
+    if (!replyingTo) {
+      sendMessage(payload);
+      return;
+    }
+    const base = typeof payload === 'string' ? { text: payload } : { ...payload };
+    sendMessage({
+      ...base,
+      replyTo: replyingTo.id,
+      replyPreview: {
+        id: replyingTo.id,
+        text: replyingTo.text,
+        sender: replyingTo.sender,
+        fileName: replyingTo.fileName,
+      },
+    });
+    setReplyingTo(null);
+  }, [replyingTo, sendMessage]);
 
   const location = useLocation();
   const handledNavRef = useRef(null);
@@ -82,11 +117,16 @@ export default function Chat({ chat, user, onLogout }) {
   }, [groupCall]);
 
   const handleSwitchRoom = useCallback((roomName, isMobile = false) => {
+    // اگر همین حالا داخل همین اتاق هستیم، هیچ کاری نکن (نه لودینگ، نه ری‌جوین)
+    if (roomName === currentRoom) {
+      if (isMobile) closeSidebar();
+      return;
+    }
     if (isMobile) closeSidebar();
     startTransition(() => {
       switchRoom(roomName);
     });
-  }, [switchRoom, closeSidebar]);
+  }, [switchRoom, closeSidebar, currentRoom]);
 
   const toggleSidebar = useCallback((panel = 'rooms') => {
     setSidebar((prev) => (prev === panel ? null : panel));
@@ -186,11 +226,13 @@ export default function Chat({ chat, user, onLogout }) {
   const handleJoinCampsite = useCallback((roomId) => {
     if (!roomId) return;
     setCampsitesOpen(false);
-    startTransition(() => {
-      switchRoom(roomId);
-    });
+    if (roomId !== currentRoom) {
+      startTransition(() => {
+        switchRoom(roomId);
+      });
+    }
     setGameRoomId(roomId);
-  }, [switchRoom]);
+  }, [switchRoom, currentRoom]);
 
   return (
     // 🔑 قانون ۱: ارتفاع دقیق داینامیک + جلوگیری مطلق از اسکرول کل صفحه
@@ -276,6 +318,8 @@ export default function Chat({ chat, user, onLogout }) {
                   currentUsername={user?.username}
                   onDeleteMessage={deleteMessage}
                   onEditMessage={editMessage}
+                  onReactToMessage={reactToMessage}
+                  onReply={handleReply}
                   currentUserId={user?.id}
                 />
 
@@ -285,7 +329,8 @@ export default function Chat({ chat, user, onLogout }) {
                 </div>
 
                 <div className="shrink-0">
-                  <ChatInput onSend={sendMessage} onTyping={setTyping} />
+                  <ReplyBar replyTo={replyingTo} onCancel={cancelReply} />
+                  <ChatInput onSend={handleSend} onTyping={setTyping} />
                 </div>
               </>
             ) : (

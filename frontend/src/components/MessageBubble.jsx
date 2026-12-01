@@ -114,7 +114,7 @@ function DoubleCheckIcon() {
   );
 }
 
-function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMenu, editSignal }) {
+function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMenu, onReact, currentUserId, editSignal }) {
   const navigate = useNavigate();
   const isSystem = msg.type === 'system';
   const isFile = msg.type === 'file';
@@ -135,6 +135,8 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
   const dragStart = useRef({ x: 0, y: 0 });
+  const initialPinch = useRef(0);
+  const initialZoom = useRef(1);
 
   // Esc + keyboard zoom (بدون Fullscreen API)
   useEffect(() => {
@@ -146,11 +148,25 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
       if (e.key === '0') { setZoom(1); setPosition({ x: 0, y: 0 }); }
     };
     document.addEventListener('keydown', handleKey);
-    const prevOverflow = document.body.style.overflow;
+    const prev = {
+      overflow: document.body.style.overflow,
+      position: document.body.style.position,
+      top: document.body.style.top,
+      width: document.body.style.width,
+    };
+    // قفل اسکرول بدنه (مخصوص iOS Safari)
+    const scrollY = window.scrollY;
     document.body.style.overflow = 'hidden';
+    document.body.style.position = 'fixed';
+    document.body.style.top = `-${scrollY}px`;
+    document.body.style.width = '100%';
     return () => {
       document.removeEventListener('keydown', handleKey);
-      document.body.style.overflow = prevOverflow;
+      document.body.style.overflow = prev.overflow;
+      document.body.style.position = prev.position;
+      document.body.style.top = prev.top;
+      document.body.style.width = prev.width;
+      window.scrollTo(0, scrollY);
     };
   }, [lightboxSrc]);
 
@@ -163,8 +179,16 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
       e.preventDefault();
       setZoom(z => Math.max(0.25, Math.min(5, z + (e.deltaY > 0 ? -0.1 : 0.1))));
     };
+    // touchmove باید native و non-passive باشد تا preventDefault اثر کند (iOS)
+    const onTouchMoveNative = (e) => {
+      if (e.touches.length >= 2) e.preventDefault();
+    };
     el.addEventListener('wheel', onWheel, { passive: false });
-    return () => el.removeEventListener('wheel', onWheel);
+    el.addEventListener('touchmove', onTouchMoveNative, { passive: false });
+    return () => {
+      el.removeEventListener('wheel', onWheel);
+      el.removeEventListener('touchmove', onTouchMoveNative);
+    };
   }, [lightboxSrc]);
 
   const [prevEditSignal, setPrevEditSignal] = useState(editSignal);
@@ -242,17 +266,38 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
   };
   const onMouseUp = () => setIsDragging(false);
 
-  // Drag با touch (موبایل)
+  // Drag + pinch با touch (موبایل)
   const onTouchStart = (e) => {
+    if (e.touches.length === 2) {
+      initialPinch.current = Math.hypot(
+        e.touches[0].clientX - e.touches[1].clientX,
+        e.touches[0].clientY - e.touches[1].clientY
+      );
+      initialZoom.current = zoom;
+      return;
+    }
     if (zoom <= 1 || e.touches.length !== 1) return;
     setIsDragging(true);
     dragStart.current = { x: e.touches[0].clientX - position.x, y: e.touches[0].clientY - position.y };
   };
   const onTouchMove = (e) => {
+    e.preventDefault();
+    if (e.touches.length === 2) {
+      if (!initialPinch.current) return;
+      const dist = Math.hypot(
+        e.touches[0].clientX - e.touches[1].clientX,
+        e.touches[0].clientY - e.touches[1].clientY
+      );
+      setZoom(Math.max(0.25, Math.min(5, initialZoom.current * (dist / initialPinch.current))));
+      return;
+    }
     if (!isDragging || e.touches.length !== 1) return;
     setPosition({ x: e.touches[0].clientX - dragStart.current.x, y: e.touches[0].clientY - dragStart.current.y });
   };
-  const onTouchEnd = () => setIsDragging(false);
+  const onTouchEnd = () => {
+    setIsDragging(false);
+    initialPinch.current = 0;
+  };
 
   if (isSystem) {
     return (
@@ -307,6 +352,17 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
             }
           `}
         >
+          {msg.replyPreview && (
+            <div className={`mb-2 px-2.5 py-1.5 rounded-lg border-r-2 text-xs ${isMine
+              ? 'bg-white/10 border-white/60 text-white/80'
+              : 'bg-surface-900/60 border-primary-500 text-surface-400'
+              }`}>
+              <p className="font-semibold truncate">{msg.replyPreview.sender}</p>
+              <p className="truncate opacity-80">
+                {msg.replyPreview.text || msg.replyPreview.fileName || 'پیام'}
+              </p>
+            </div>
+          )}
           {editing ? (
             <div className="flex flex-col gap-2 min-w-[250px] sm:min-w-[300px] animate-fade-in">
               <textarea
@@ -364,6 +420,29 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
             )}
           </div>
         </div>
+
+        {Array.isArray(msg.reactions) && msg.reactions.length > 0 && (
+          <div className={`flex flex-wrap gap-1 mt-1 ${isMine ? 'justify-end' : 'justify-start'}`}>
+            {msg.reactions.map((r) => {
+              const active = currentUserId && r.userIds?.includes(currentUserId);
+              return (
+                <button
+                  key={r.emoji}
+                  type="button"
+                  onClick={() => onReact?.(msg.id, r.emoji)}
+                  className={`flex items-center gap-1 px-1.5 py-0.5 rounded-full text-xs border transition-colors cursor-pointer ${active
+                    ? 'bg-primary-500/20 border-primary-500/50 text-primary-200'
+                    : 'bg-surface-800/80 border-white/10 text-surface-300 hover:bg-surface-700/80'
+                    }`}
+                  title={active ? 'حذف واکنش' : 'واکنش'}
+                >
+                  <span className="text-sm leading-none">{r.emoji}</span>
+                  <span className="leading-none">{r.userIds?.length || 0}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/*  Lightbox شیشه‌ای — با Portal به body رندر می‌شود تا از containment
@@ -374,6 +453,7 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
           <div
             ref={lightboxRef}
             className="fixed inset-0 z-[9999] bg-black/40 backdrop-blur-xl flex items-center justify-center animate-fade-in"
+            style={{ touchAction: 'none' }}
             onClick={(e) => { if (e.target === e.currentTarget) setLightboxSrc(null); }}
             onMouseDown={onMouseDown}
             onMouseMove={onMouseMove}
@@ -392,6 +472,9 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
                 transition: isDragging ? 'none' : 'transform 0.2s ease-out',
                 cursor: zoom > 1 ? (isDragging ? 'grabbing' : 'grab') : 'zoom-in',
                 touchAction: 'none',
+                WebkitUserSelect: 'none',
+                WebkitTouchCallout: 'none',
+                userSelect: 'none',
               }}
               onClick={(e) => e.stopPropagation()}
               onDoubleClick={(e) => { e.stopPropagation(); handleReset(); }}
@@ -406,6 +489,7 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
           >
             <button
               onClick={handleZoomOut}
+              style={{ touchAction: 'manipulation' }}
               className="cursor-pointer p-2.5 text-white/80 hover:text-white hover:bg-white/10 rounded-xl transition-all"
               title="کوچک‌نمایی (-)"
             >
@@ -416,6 +500,7 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
 
             <button
               onClick={handleReset}
+              style={{ touchAction: 'manipulation' }}
               className="cursor-pointer px-3 py-1.5 text-xs font-medium text-white/70 hover:text-white hover:bg-white/10 rounded-lg transition-all min-w-[56px]"
               title="بازنشانی (0)"
             >
@@ -424,6 +509,7 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
 
             <button
               onClick={handleZoomIn}
+              style={{ touchAction: 'manipulation' }}
               className="cursor-pointer p-2.5 text-white/80 hover:text-white hover:bg-white/10 rounded-xl transition-all"
               title="بزرگ‌نمایی (+)"
             >
@@ -436,6 +522,7 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
 
             <button
               onClick={handleDownload}
+              style={{ touchAction: 'manipulation' }}
               className="cursor-pointer p-2.5 text-white/80 hover:text-white hover:bg-white/10 rounded-xl transition-all"
               title="دانلود"
             >
@@ -446,6 +533,7 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
 
             <button
               onClick={() => setLightboxSrc(null)}
+              style={{ touchAction: 'manipulation' }}
               className="cursor-pointer p-2.5 text-white/80 hover:text-red-400 hover:bg-red-500/10 rounded-xl transition-all"
               title="بستن (Esc)"
             >

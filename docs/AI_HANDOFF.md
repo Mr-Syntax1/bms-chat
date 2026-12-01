@@ -196,3 +196,114 @@
 - Estimated HUD re-renders: ~20–30% fewer per quest/dialogue mutation (matches target).
 - eslint `src/game`: 0 errors (1 pre-existing warning). `npm run build`: success.
 - Verify in-game: quest progress `n/4`, dialogue open/close, pause — identical visuals.
+
+
+## Cleanup Sprint / Task 1 — frontend file cleanup
+
+- Root `frontend/`: deleted 25 `tmp-*.mjs` scratch files and `probe.html`
+  (referenced a non-existent `src/probe.jsx`).
+- Moved `glb-bounds.cjs` and `glb-inspect.cjs` → `frontend/scripts/dev/`
+  (manual GLB inspection tools, not referenced by `package.json`).
+- `frontend/scripts/`: deleted 17 unused one-off scripts:
+  `ascii-preview.mjs`, `inspect-armspan.mjs`, `inspect-eyepair.mjs`,
+  `inspect-eyes.mjs`, `inspect-facing.mjs`, `inspect-facing2.mjs`,
+  `inspect-forward.mjs`, `inspect-head.mjs`, `inspect-meshbox.mjs`,
+  `inspect-names.mjs`, `inspect-normals.mjs`, `inspect-three.mjs`,
+  `preview-models.mjs`, `probe-analyze.mjs`, `probe-shots.mjs`,
+  `tri-stat.mjs`, `verify-prop-anchors.mjs`.
+- Kept (referenced by `package.json` scripts or task spec): `optimize-glb.mjs`,
+  `inspect-characters.mjs`, `inspect-glb.mjs`, `verify-assets.mjs`.
+- Also deleted `frontend/src/probe.jsx` — the temp visual-test entry point that
+  the removed `probe.html` was the only consumer of (nothing else imports it).
+- `.gitignore`: added `tmp-*.mjs` and `probe.html` (already had `*.log`,
+  `.DS_Store`, `logs`).
+- Verified: `npx eslint src` → only pre-existing errors/warnings (none from
+  this change), `npm run build` → success.
+
+
+## Task 2 — LoadingSpinner on re-clicking the current room
+
+- Root cause: `RoomList` called `onSwitch(currentRoomName)` regardless of whether
+  the room was already active, and `Chat.handleSwitchRoom` always wrapped
+  `switchRoom()` in `startTransition`, so `isPending` flipped true → full-screen
+  `LoadingSpinner` overlay + re-join request.
+- Fix in `frontend/src/components/Chat.jsx`: `handleSwitchRoom` now early-returns
+  when `roomName === currentRoom` (still closing the mobile sidebar). The
+  `startTransition` wrapper now only runs for an actual join.
+  `handleJoinCampsite` got the same guard so re-opening the current campsite does
+  not re-join either.
+- Result: clicking the already-active room is a true no-op — no spinner, no
+  network request, no message-list reset.
+- Verified: `npx eslint src/components/Chat.jsx` → 0 problems; `npm run build` → success.
+
+
+## Task 4 — iOS Safari zoom/scroll in the image lightbox
+
+- `frontend/index.html`: viewport now
+  `width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes`.
+- `frontend/src/components/MessageBubble.jsx` (lightbox lives here):
+  - Lightbox root div: `style={{ touchAction: 'none' }}`.
+  - A native `touchmove` listener is registered with `{ passive: false }` in the
+    lightbox effect and calls `preventDefault()` for 2-finger gestures, because
+    React's synthetic `onTouchMove` is passive on iOS and cannot block the
+    page-level pinch/scroll.
+  - Image style gained `WebkitUserSelect: 'none'`, `WebkitTouchCallout: 'none'`,
+    `userSelect: 'none'`.
+  - All four toolbar buttons gained `style={{ touchAction: 'manipulation' }}`
+    (kills double-tap zoom).
+  - Pinch zoom implemented with `initialPinch` / `initialZoom` refs using
+    `Math.hypot` of the two touch points; clamp `0.25 … 5`. Single-finger drag is
+    unchanged.
+  - Body scroll lock on open now uses the full iOS pattern
+    (`overflow/position/top/width`) and restores every property plus
+    `window.scrollTo(0, scrollY)` on cleanup.
+- Verified: `npx eslint src/components/MessageBubble.jsx` → 0 problems;
+  `npm run build` → success.
+
+
+## Task 3 — ContextMenu: copy, reply, quick reactions
+
+- `frontend/src/lib/messageMenuIcons.jsx`: added `CopyIcon`, `ReplyIcon`,
+  `ReactIcon`.
+- `frontend/src/lib/bubbleMenuIcons.jsx`: exports the new icons plus
+  `QUICK_REACTIONS = ['👍','❤️','😂','😮','😢','🔥']`.
+- `frontend/src/components/ContextMenu.jsx`: item renderer now supports
+  `{ type: 'reactions', emojis, onSelect }` — renders a 6-emoji strip inside the
+  same single global menu. Existing item API unchanged.
+- `frontend/src/components/MessageList.jsx`: menu built from the message object
+  (still one global `ContextMenu`). New entries (non-system messages only):
+  - `کپی پیام` → `navigator.clipboard.writeText(msg.text)` + `sileo` toast
+    «پیام کپی شد».
+  - `پاسخ` → `onReply(msg)` lifted to `Chat`.
+  - emoji strip → `onReactToMessage(msg.id, emoji)`.
+  - delete / edit / delete-for-everyone unchanged. System messages now produce
+    an empty menu.
+- `frontend/src/components/ReplyBar.jsx` (new): "پاسخ به …" bar with a preview
+  of the quoted text and a cancel button, rendered above `ChatInput`.
+- `frontend/src/components/Chat.jsx`: new `replyingTo` state, `handleReply` /
+  `cancelReply`, and `handleSend` that injects `replyTo` + `replyPreview` into
+  the outgoing payload and clears the bar. `MessageList` receives
+  `onReply` + `onReactToMessage`; `ChatInput` now sends via `handleSend`.
+- `frontend/src/components/MessageBubble.jsx`: renders `msg.replyPreview` as a
+  small quote block at the top of the bubble and `msg.reactions` as a row of
+  clickable pills (emoji + count, highlighted when the current user reacted;
+  clicking toggles the reaction).
+- `frontend/src/hooks/useChat.js`: `reactToMessage(messageId, emoji)` with
+  optimistic local toggle → `POST /api/messages/react`; subscribes to the
+  `message-reaction` Ably event to update counts for everyone; `sendMessage`
+  propagates `replyTo`/`replyPreview` onto the optimistic temp message.
+- Backend:
+  - `backend/src/models/Message.js`: added `replyTo: String` and
+    `reactions: [{ emoji, userIds: [String] }]`.
+  - `backend/src/routes/messages.js`: `POST /send` accepts `replyTo`, resolves
+    `replyPreview` and returns both; new `POST /react` toggles the user's
+    reaction and publishes `message-reaction`.
+  - `backend/src/routes/rooms.js`: both `/join` and `/open-dm` history mapping
+    now include `replyTo` + resolved `replyPreview` (batched lookup) and
+    `reactions`.
+- Notes: reactions persist server-side; reply is stored as the parent message id
+  so quoted text also resolves for history loads. No visual changes to existing
+  bubbles besides the additive quote/reaction rows.
+- Verified: `npx eslint src` → only pre-existing issues (same 17 errors / 4
+  warnings as before this sprint, all in untouched files); `npm run build` →
+  success; `node --check` on the three backend files → OK.

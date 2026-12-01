@@ -545,6 +545,14 @@ export function useChat() {
         });
       });
 
+      on('message-reaction', (data) => {
+        const { messageId, reactions } = data || {};
+        if (!messageId || !Array.isArray(reactions)) return;
+        setMessages((prev) =>
+          prev.map((m) => (m.id === messageId ? { ...m, reactions } : m))
+        );
+      });
+
       roomHandlersRef.current[roomName] = { channelName, handlers };
     },
     [clearTypingUser, syncTyping] // وابستگی‌ها به‌روز شدند
@@ -1057,6 +1065,10 @@ export function useChat() {
           fileType: payload.fileType,
           fileSize: payload.fileSize,
         }),
+        ...(typeof payload !== 'string' && payload.replyTo && {
+          replyTo: payload.replyTo,
+          replyPreview: payload.replyPreview ?? null,
+        }),
       };
 
       // ۳. نمایش فوری پیام در لیست
@@ -1142,6 +1154,43 @@ export function useChat() {
     }
   }, []);
 
+  const reactToMessage = useCallback(async (messageId, emoji) => {
+    const userId = currentUserRef.current?.id;
+    if (!messageId || !emoji || !userId) return { error: 'invalid' };
+
+    // آپدیت خوش‌بینانه
+    setMessages((prev) =>
+      prev.map((m) => {
+        if (m.id !== messageId) return m;
+        const reactions = (m.reactions || []).map((r) => ({ ...r, userIds: [...r.userIds] }));
+        const existing = reactions.find((r) => r.emoji === emoji);
+        if (existing) {
+          if (existing.userIds.includes(userId)) {
+            existing.userIds = existing.userIds.filter((id) => id !== userId);
+            if (existing.userIds.length === 0) {
+              return { ...m, reactions: reactions.filter((r) => r.emoji !== emoji) };
+            }
+          } else {
+            existing.userIds.push(userId);
+          }
+        } else {
+          reactions.push({ emoji, userIds: [userId] });
+        }
+        return { ...m, reactions };
+      })
+    );
+
+    try {
+      return await apiRequest('/api/messages/react', {
+        method: 'POST',
+        body: JSON.stringify({ messageId, emoji }),
+      });
+    } catch (err) {
+      console.error('[Chat] React message error:', err);
+      return { error: err.message };
+    }
+  }, []);
+
   // -------------------------------------------------------------------------
   // اعلان‌ها
   // -------------------------------------------------------------------------
@@ -1181,6 +1230,7 @@ export function useChat() {
     deleteRoom,
     deleteMessage,
     editMessage,
+    reactToMessage,
     logout,
     setNotifications,
     setUnreadCount,

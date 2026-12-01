@@ -54,6 +54,16 @@ const messageSchema = new mongoose.Schema({
 
     readBy: [{ type: String }], // آرایه‌ای از ID کاربرانی که پیام را خوانده‌اند
 
+    replyTo: {
+        type: String,
+        default: null
+    },
+
+    reactions: [{
+        emoji: { type: String, required: true },
+        userIds: [{ type: String }]
+    }],
+
     createdAt: {
         type: Date,
         default: Date.now

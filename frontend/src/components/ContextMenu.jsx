@@ -49,7 +49,6 @@ export default function ContextMenu({
   const menuHeight = items.length * 36 + 8;
   const viewportWidth = window.innerWidth;
   const viewportHeight = window.innerHeight;
-
   // محاسبه موقعیت برای اینکه منو از صفحه بیرون نزند
   const posX = Math.max(10, Math.min(x, viewportWidth - menuWidth - 10));
   const posY = Math.max(10, Math.min(y, viewportHeight - menuHeight - 10));
@@ -71,32 +70,55 @@ export default function ContextMenu({
         `}
         onAnimationEnd={(e) => e.currentTarget.classList.remove('context-menu-animating')}
       >
-        {items.map((item, index) => (
-          <button
-            key={`${item.label}-${index}`}
-            onClick={() => {
-              item.onClick?.();
-              onClose?.();
-            }}
-            disabled={item.disabled}
-            className={`
-              w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-left transition-colors duration-150
-              ${item.danger 
-                ? 'text-red-400 hover:bg-red-500/10 hover:text-red-300' 
-                : 'text-surface-300 hover:bg-white/5 hover:text-white'
-              }
-              ${item.disabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'}
-            `}
-            role="menuitem"
-            tabIndex={-1}
-          >
-            {item.icon && <span className="w-5 h-5 flex-shrink-0">{item.icon}</span>}
-            <span className="truncate">{item.label}</span>
-            {item.shortcut && (
-              <span className="ml-auto text-xs text-surface-500 font-mono">{item.shortcut}</span>
-            )}
-          </button>
-        ))}
+        {items.map((item, index) => {
+          if (item.type === 'reactions') {
+            return (
+              <div key={`reactions-${index}`} className="flex items-center justify-between gap-0.5 px-1.5 py-2">
+                {item.emojis.map((emoji) => (
+                  <button
+                    key={emoji}
+                    onClick={() => {
+                      item.onSelect?.(emoji);
+                      onClose?.();
+                    }}
+                    className="text-xl leading-none w-8 h-8 grid place-items-center rounded-lg hover:bg-white/10 active:scale-90 transition-all cursor-pointer"
+                    role="menuitem"
+                    tabIndex={-1}
+                    aria-label={`واکنش ${emoji}`}
+                  >
+                    {emoji}
+                  </button>
+                ))}
+              </div>
+            );
+          }
+          return (
+            <button
+              key={`${item.label}-${index}`}
+              onClick={() => {
+                item.onClick?.();
+                onClose?.();
+              }}
+              disabled={item.disabled}
+              className={`
+                w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-left transition-colors duration-150
+                ${item.danger
+                  ? 'text-red-400 hover:bg-red-500/10 hover:text-red-300'
+                  : 'text-surface-300 hover:bg-white/5 hover:text-white'
+                }
+                ${item.disabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'}
+              `}
+              role="menuitem"
+              tabIndex={-1}
+            >
+              {item.icon && <span className="w-5 h-5 flex-shrink-0">{item.icon}</span>}
+              <span className="truncate">{item.label}</span>
+              {item.shortcut && (
+                <span className="ml-auto text-xs text-surface-500 font-mono">{item.shortcut}</span>
+              )}
+            </button>
+          );
+        })}
         {children && (
           <>
             <div className="border-t border-white/10 my-1" />
