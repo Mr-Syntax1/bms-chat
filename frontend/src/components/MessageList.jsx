@@ -359,7 +359,7 @@ export default function MessageList({ messages, currentUsername, onDeleteMessage
             scrollToBottom();
             setShowScrollButton(false);
           }}
-          className="go-to-latest-btn absolute bottom-6 left-1/2 -translate-x-1/2 z-10 btn-primary rounded-full p-3 shadow-xl animate-bounce-soft cursor-pointer transition-all duration-200 hover:scale-110 hover:shadow-primary-500/50 active:scale-95"
+          className="go-to-latest-btn absolute bottom-6 left-1/2 -translate-x-1/2 z-10 btn-primary rounded-full p-3 shadow-xl animate-bounce-soft cursor-pointer transition-all duration-200 hover:shadow-primary-500/50 active:scale-95"
           onAnimationStart={animateWillChange}
           onAnimationEnd={clearWillChange}
           aria-label="اسکرول به پایین"
