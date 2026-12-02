@@ -376,7 +376,6 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
                   ? 'bg-white/10 border-white/60 text-white/80 hover:bg-white/20'
                   : 'bg-surface-900/60 border-primary-500 text-surface-400 hover:bg-surface-900'
                 }`}
-              title="پرش به پیام اصلی"
             >
               <p className="font-semibold truncate">{msg.replyPreview.sender}</p>
               <p className="truncate opacity-80">
