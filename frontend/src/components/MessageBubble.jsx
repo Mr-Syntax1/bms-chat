@@ -114,7 +114,7 @@ function DoubleCheckIcon() {
   );
 }
 
-function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMenu, onReact, currentUserId, editSignal, flashSignal }) {
+function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMenu, onReact, currentUserId, editSignal, flashSignal, onJumpToReply }) {
   const navigate = useNavigate();
   const isSystem = msg.type === 'system';
   const isFile = msg.type === 'file';
@@ -363,17 +363,28 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
               className="reply-flash-overlay pointer-events-none absolute inset-0 z-10 rounded-[inherit]"
             />
           )}
+
           {msg.replyPreview && (
-            <div className={`mb-2 px-2.5 py-1.5 rounded-lg border-r-2 text-xs ${isMine
-              ? 'bg-white/10 border-white/60 text-white/80'
-              : 'bg-surface-900/60 border-primary-500 text-surface-400'
-              }`}>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                const targetId = msg.replyPreview.id || msg.replyTo;
+                if (targetId) onJumpToReply?.(targetId);
+              }}
+              className={`w-full text-right mb-2 px-2.5 py-1.5 rounded-lg border-r-2 text-xs cursor-pointer transition-colors ${isMine
+                  ? 'bg-white/10 border-white/60 text-white/80 hover:bg-white/20'
+                  : 'bg-surface-900/60 border-primary-500 text-surface-400 hover:bg-surface-900'
+                }`}
+              title="پرش به پیام اصلی"
+            >
               <p className="font-semibold truncate">{msg.replyPreview.sender}</p>
               <p className="truncate opacity-80">
                 {msg.replyPreview.text || msg.replyPreview.fileName || 'پیام'}
               </p>
-            </div>
+            </button>
           )}
+
           {editing ? (
             <div className="flex flex-col gap-2 min-w-[250px] sm:min-w-[300px] animate-fade-in">
               <textarea

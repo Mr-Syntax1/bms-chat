@@ -111,6 +111,18 @@ export default function MessageList({ messages, currentUsername, onDeleteMessage
     onReply?.(msg);
   }, [onReply, triggerFlash]);
 
+  const handleJumpToReply = useCallback((targetId) => {
+    // 1) چشمک زدن پیام هدف
+    setFlashState(prev => ({ id: targetId, n: (prev?.n ?? 0) + 1 }));
+    setTimeout(() => setFlashState(null), 1000);
+
+    // 2) اسکرول به پیام هدف
+    const el = document.querySelector(`[data-flash-id="${targetId}"]`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, []);
+
   const handleReact = useCallback((msg, emoji) => {
     onReactToMessage?.(msg.id, emoji);
   }, [onReactToMessage]);
@@ -318,6 +330,7 @@ export default function MessageList({ messages, currentUsername, onDeleteMessage
               key={item.id}
               className="message-row"
               data-message-date={item.dateLabel}
+              data-flash-id={item.id ?? item._id}
               ref={(el) => registerDateRef(el, item.dateLabel)}
             >
               <MessageBubble
@@ -330,6 +343,7 @@ export default function MessageList({ messages, currentUsername, onDeleteMessage
                 onOpenContextMenu={openContextMenu}
                 onReact={onReactToMessage}
                 editSignal={editSignalId?.id === item.id ? editSignalId.n : 0}
+                onJumpToReply={handleJumpToReply}
                 flashSignal={flashState && flashState.id === String(item.id ?? item._id) ? flashState.n : 0}
               />
             </div>
