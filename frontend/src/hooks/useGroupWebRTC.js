@@ -5,7 +5,7 @@ import {
   publishEvent,
 } from '../lib/ably';
 import { apiRequest } from './useChat';
-import { primeIceServers, mergeTurnServers } from '../lib/iceServers';
+import { primeIceServers, mergeTurnServers, getCachedTurnIceServers } from '../lib/iceServers';
 
 /*
  * ===========================================================================
@@ -114,31 +114,14 @@ async function setVideoSenderParameters(sender, profile = 'camera', peerCount = 
   }
 }
 
+// فقط STUN + TURN از HF+Cloudflare
 function buildIceServers() {
-  const servers = [
+  const base = [
     { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
-    { urls: 'stun:stun.relay.metered.ca:80' },
   ];
 
-  const meteredUser = import.meta.env.VITE_METERED_USERNAME;
-  const meteredCredential = import.meta.env.VITE_METERED_CREDENTIAL;
-  if (meteredUser && meteredCredential) {
-    servers.push(
-      { urls: 'turn:global.relay.metered.ca:80', username: meteredUser, credential: meteredCredential },
-      { urls: 'turn:global.relay.metered.ca:80?transport=tcp', username: meteredUser, credential: meteredCredential },
-      { urls: 'turn:global.relay.metered.ca:443', username: meteredUser, credential: meteredCredential },
-      { urls: 'turns:global.relay.metered.ca:443?transport=tcp', username: meteredUser, credential: meteredCredential },
-    );
-  }
-
-  const turnUrl = import.meta.env.VITE_TURN_URL;
-  const username = import.meta.env.VITE_TURN_USERNAME;
-  const credential = import.meta.env.VITE_TURN_CREDENTIAL;
-  if (turnUrl && username && credential) {
-    servers.push({ urls: turnUrl.split(',').map((url) => url.trim()), username, credential });
-  }
-
-  return mergeTurnServers(servers);
+  // فقط از کشِ sync می‌خوانیم؛ primeIceServers یک Promise است و نباید spread شود
+  return mergeTurnServers(base, getCachedTurnIceServers());
 }
 
 const newCallId = () =>
@@ -780,6 +763,10 @@ export function useGroupWebRTC({ currentUser, connected = false, currentRoom = n
   async function openChannel(callId, room) {
     const existing = callRef.current;
     if (existing?.callId === callId) return;
+
+    // اگر کشِ TURN خالی است، قبل از ساخت نخستین peer connection گرمش می‌کنیم
+    if (!getCachedTurnIceServers().length) await primeIceServers();
+    if (callRef.current?.callId && callRef.current.callId !== callId) throw new Error('تماس گروهی لغو شد');
 
     const channelName = `private:group-webrtc-${callId}`;
     const channel = getChannel(channelName);

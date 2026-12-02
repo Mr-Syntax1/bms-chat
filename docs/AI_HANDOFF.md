@@ -533,3 +533,53 @@ re-measure on picker open all still work because the panel ref is unchanged.
   log). `npx eslint` on the two hooks + new lib → 1 pre-existing `no-empty` error
   in `useWebRTC.js` (`catch {}` at the beacon fallback, untouched). `npm run
   build` → success (index 550.13 kB, no new chunk).
+
+
+## Fix — Metered TURN removed + Promise-in-mergeTurnServers crash
+
+- Bug: `buildIceServers()` passed the *Promise* returned by `primeIceServers()`
+  straight into `mergeTurnServers()`, which spread it → `TypeError: ... is not
+  iterable` (or silently fell back to STUN only). TURN was never advertised.
+- Fix (both hooks): `buildIceServers()` is a plain **sync** function again and
+  merges `getCachedTurnIceServers()` instead:
+  - `useWebRTC.js:92` — keeps the optional `custom` list override, else default
+    Google STUN, then `mergeTurnServers(base, getCachedTurnIceServers())`.
+  - `useGroupWebRTC.js:117` — same pattern, no `custom` argument.
+  - Both hooks imported `getCachedTurnIceServers` alongside the existing
+    `primeIceServers` / `mergeTurnServers` imports.
+- All Metered / env-TURN code deleted from both hooks: `VITE_METERED_USERNAME`,
+  `VITE_METERED_CREDENTIAL`, `VITE_TURN_URL`, `VITE_TURN_USERNAME`,
+  `VITE_TURN_CREDENTIAL`, `stun.relay.metered.ca`, `global.relay.metered.ca`.
+  A repo-wide grep for `metered|METERED|VITE_TURN` under `frontend/src` now
+  returns nothing.
+- `frontend/src/lib/iceServers.js`:
+  - `mergeTurnServers(base, turn)` ignores non-array input (a Promise or `null`
+    can no longer crash it) and defaults to the cache when `turn` is omitted.
+  - `getCachedTurnIceServers()` always returns the cache synchronously; if it is
+    older than `CACHE_TTL` it triggers a background `primeIceServers()` refresh
+    and still returns the (not-yet-expired upstream) credentials.
+- First-call race: a freshly loaded page has an empty cache, so
+  - `useWebRTC.js` `createPeerConnection()` awaits `primeIceServers()` once when
+    the cache is empty (still guarded against a closed call after the await);
+  - `useGroupWebRTC.js` `openChannel()` does the same before the first peer is
+    created. The existing `useEffect` on `[connected, userId]` still warms the
+    cache and `connectionState === 'failed'` still forces a refresh.
+- `frontend/.env` / `.env.production`: no Metered or `VITE_TURN_*` vars exist
+  (they only ever lived in the local `.env`; `.env.production` has none).
+  `HF_TOKEN` remains backend-only.
+- Verified:
+  - `npx eslint src` → same 17 pre-existing errors / 4 warnings as before this
+    change (nothing from the touched files except the known `no-empty` at
+    `useWebRTC.js:681`).
+  - `npm run build` → success (index 549.68 kB).
+  - `node --check` on `backend/src/server.js` + `routes/turnCredentials.js` → OK.
+  - Live endpoint test (temp Express on port 4601): `status=200 ttl=600
+    turnUrls=6` — `turn:turn.cloudflare.com:3478?transport=udp`,
+    `?transport=tcp`, `turns:turn.cloudflare.com:5349?transport=tcp`,
+    `turn:turn.cloudflare.com:443?transport=udp`, `:80?transport=tcp`,
+    `turns:turn.cloudflare.com:443?transport=tcp`. (`turn.fastrtc.org` still
+    fails with `fetch failed`; the HF Space endpoint serves the credentials.)
+  - Node unit check of the helper with a stubbed `fetch`: cached list keeps only
+    TURN entries, dedupes, and `mergeTurnServers(base, Promise)` no longer throws.
+- Not verified here (needs a browser): `chrome://webrtc-internals` showing the
+  applied `iceServers` config during a real group call.

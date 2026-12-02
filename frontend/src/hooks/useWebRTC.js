@@ -11,7 +11,7 @@ import {
   getNotificationChannelName,
 } from '../lib/ably';
 import { apiRequest } from './useChat';
-import { primeIceServers, mergeTurnServers } from '../lib/iceServers';
+import { primeIceServers, mergeTurnServers, getCachedTurnIceServers } from '../lib/iceServers';
 
 /*
  * ===========================================================================
@@ -89,14 +89,13 @@ async function setVideoSenderParameters(sender, profile = 'camera') {
   }
 }
 
-async function buildIceServers(custom) {
+function buildIceServers(custom) {
   const base = Array.isArray(custom) && custom.length
     ? custom
     : [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
 
-  // اعتبارنامه‌ی TURN از بک‌اند (پروکسی HF → Cloudflare) گرفته و با STUN ادغام می‌شود
-  const turnServers = await primeIceServers();
-  return mergeTurnServers(base, turnServers);
+  // فقط از کشِ sync می‌خوانیم؛ primeIceServers یک Promise است و نباید spread شود
+  return mergeTurnServers(base, getCachedTurnIceServers());
 }
 
 const newCallId = () =>
@@ -479,7 +478,9 @@ export function useWebRTC({ currentUser, connected = true, iceServers, ringTimeo
 
   async function createPeerConnection() {
     const activeId = callRef.current?.id;
-    const iceServers = await buildIceServers(iceServersRef.current);
+    // اگر کش هنوز گرم نشده، همین‌جا یک‌بار صبر می‌کنیم تا تماس اول هم TURN داشته باشد
+    if (!getCachedTurnIceServers().length) await primeIceServers();
+    const iceServers = buildIceServers(iceServersRef.current);
     // ممکن است در فاصله‌ی await تماس بسته شده باشد؛ اتصال یتیم نساز
     if (!activeId || callRef.current?.id !== activeId || pcRef.current) return null;
     const pc = new RTCPeerConnection({

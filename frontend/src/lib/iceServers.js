@@ -18,10 +18,13 @@ function serverKey(entry) {
   return `${urls}|${entry.username || ''}|${entry.credential || ''}`;
 }
 
-// فقط اعتبارنامه‌های TURN کش می‌شوند؛ STUN از فهرست محلی حفظ می‌شود
+// کش همیشه sync برگردانده می‌شود؛ اگر کهنه شده باشد، تازه‌سازی در پس‌زمینه آغاز می‌شود
+// تا تماس بعدی همچنان TURN داشته باشد (اعتبارنامه‌ها ttl دارند)
 export function getCachedTurnIceServers() {
-  if (cachedAt && Date.now() - cachedAt < CACHE_TTL) return cachedServers;
-  return [];
+  if (cachedAt && Date.now() - cachedAt >= CACHE_TTL) {
+    primeIceServers().catch(() => undefined);
+  }
+  return cachedServers;
 }
 
 // یک‌بار (یا پس از انقضا) اعتبارنامه‌ها را از بک‌اند می‌گیرد؛ خطا هرگز throw نمی‌شود
@@ -64,7 +67,12 @@ export function primeIceServers({ force = false } = {}) {
 
 // فهرست پایه (STUN) را با TURN ها ادغام و موارد تکراری را حذف می‌کند
 export function mergeTurnServers(base, turn) {
-  const sources = [...(base || []), ...(turn ?? getCachedTurnIceServers())];
+  // هر مقدار غیرآرایه (مثلاً Promise) نادیده گرفته می‌شود تا spread خطا ندهد
+  const extra = turn === undefined ? getCachedTurnIceServers() : turn;
+  const sources = [
+    ...(Array.isArray(base) ? base : []),
+    ...(Array.isArray(extra) ? extra : []),
+  ];
   const seen = new Set();
   const merged = [];
   for (const entry of sources) {
