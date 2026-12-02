@@ -373,8 +373,8 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
                 if (targetId) onJumpToReply?.(targetId);
               }}
               className={`w-full text-right mb-2 px-2.5 py-1.5 rounded-lg border-r-2 text-xs cursor-pointer transition-colors ${isMine
-                  ? 'bg-white/10 border-white/60 text-white/80 hover:bg-white/20'
-                  : 'bg-surface-900/60 border-primary-500 text-surface-400 hover:bg-surface-900'
+                ? 'bg-white/10 border-white/60 text-white/80 hover:bg-white/20'
+                : 'bg-surface-900/60 border-primary-500 text-surface-400 hover:bg-surface-900'
                 }`}
             >
               <p className="font-semibold truncate">{msg.replyPreview.sender}</p>
@@ -406,7 +406,7 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
                 <div className="flex gap-2">
                   <button
                     onClick={handleCancelEdit}
-                    className="px-3 py-1.5 text-xs font-medium text-surface-300 bg-surface-800/50 hover:bg-surface-700 rounded-lg transition-colors flex items-center gap-1.5"
+                    className="px-3 py-1.5 text-xs font-medium text-surface-300 bg-surface-800/50 cursor-pointer hover:bg-surface-700 rounded-lg transition-colors flex items-center gap-1.5"
                   >
                     <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -415,7 +415,7 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
                   </button>
                   <button
                     onClick={handleSaveEdit}
-                    className="px-4 py-1.5 text-xs font-bold text-white bg-primary-600 hover:bg-primary-500 rounded-lg shadow-sm shadow-primary-500/20 transition-all flex items-center gap-1.5 active:scale-95"
+                    className="px-4 py-1.5 text-xs font-bold text-white bg-primary-600 hover:bg-primary-500 cursor-pointer rounded-lg shadow-sm shadow-primary-500/20 transition-all flex items-center gap-1.5 active:scale-95"
                   >
                     <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />

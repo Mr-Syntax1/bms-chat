@@ -583,3 +583,48 @@ re-measure on picker open all still work because the panel ref is unchanged.
     TURN entries, dedupes, and `mergeTurnServers(base, Promise)` no longer throws.
 - Not verified here (needs a browser): `chrome://webrtc-internals` showing the
   applied `iceServers` config during a real group call.
+
+
+## WebRTC P2P game sync (positions over DataChannel, Ably as fallback)
+
+- **Player limit 9 → 7.** Backend already derived capacity from
+  `GAME_CHARACTERS.length` (7) in `backend/src/routes/calls.js`
+  (`GAME_CAPACITY`), so no numeric change was needed there. Fixed the remaining
+  stale `9` references:
+  - `frontend/src/game/ui/GameHUD.jsx` player counter `{total}/9` →
+    `{total}/{MAX_PLAYERS}`.
+  - `frontend/src/game/constants.js` (new): `MAX_PLAYERS = 7`, imported by the
+    HUD and the mesh network so the cap lives in one place.
+  - `docs/MASTER_PROMPT.md` ("capacity 9" → "capacity 7") and
+    `frontend/src/game/README.md` heading "حداکثر ۹" → "حداکثر ۷".
+- **`frontend/src/game/webrtc/PeerConnection.js`** (new): one
+  `RTCPeerConnection` per remote player. Relays offer/answer/ICE over the shared
+  Ably `game-state-<roomId>` channel via the `webrtc-signal` event (payloads
+  `{ type, from, to, roomId, sdp|candidate }`). Creates the `game-sync`
+  DataChannel on the initiator side; the lower user id initiates to avoid glare.
+  Buffers ICE that arrives before the remote description; exponential-backoff
+  ICE restart (up to 5 attempts) on `failed`/`disconnected`.
+- **`frontend/src/game/webrtc/GameMeshNetwork.js`** (new): full-mesh manager.
+  `joinRoom(roomId, players)`, `updatePlayers(players)`, `leaveRoom()`,
+  `sendPosition(pos)`. Caps peers at `MAX_PLAYERS - 1`. Pose threshold
+  (0.05 u / 0.1 rad) plus a 500 ms heartbeat so idle players are not pruned.
+  `isHealthy()` reports whether any DataChannel is open.
+- **`frontend/src/game/hooks/useGameSync.js`**: new `mode` option
+  (`'auto' | 'p2p' | 'ably-fallback'`, default `'auto'`). In P2P-ready mode the
+  100 ms loop pushes positions through `GameMeshNetwork.sendPosition`; discrete
+  state changes (seat/emote/action/marshmallow) still go over Ably so remote
+  avatars keep their animations. When P2P is unavailable it falls back to the
+  existing Ably `player-move` path at a 200 ms cadence (every second 100 ms
+  tick). TURN credentials come from the existing `/api/turn-credentials` via
+  `getCachedTurnIceServers`, resolved lazily at peer creation. Presence
+  enter/leave/sync now feed `mesh.updatePlayers(...)`.
+- **`frontend/src/game/components/RemotePlayers.jsx`**: no structural change
+  needed — DataChannel positions are written into the existing `remoteMap`
+  targets (`upsertRemote` for new peers, direct target/`targetRot` writes +
+  `lastSeen` for existing), so the existing interpolation keeps working.
+- Verified: `npx eslint` on the new/modified files → 0 errors (1 pre-existing
+  `exhaustive-deps` warning in `useGameSync.js`); full `npx eslint src` → same 17
+  pre-existing errors / 4 warnings in untouched files; `npm run build` →
+  success (GameCanvas chunk 116.05 kB, index 549.80 kB).
+- Not verified here (needs two browsers in the same room): end-to-end P2P
+  handshake and measured Ably-message drop.

@@ -1,8 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { ably, getChannel, encodeChannelPart } from '../../lib/ably';
+import { getCachedTurnIceServers, primeIceServers } from '../../lib/iceServers';
 import { usePlayerStore, emitSpatialFrame, remoteMap } from '../stores/usePlayerStore';
 import { playPositionalOneShot } from '../audio';
 import { GUITAR_SOUNDS, YUM_SOUND } from '../sounds';
+import GameMeshNetwork from '../webrtc/GameMeshNetwork';
 import {
   setDecorContext,
   setDecorPublisher,
@@ -12,8 +14,9 @@ import {
   syncDecorToPeers,
 } from '../decorSync';
 
-// نرخ ارسال موقعیت: ۱۵ بار در ثانیه (۶۶ میلی‌ثانیه)
-const SYNC_INTERVAL = 66;
+// نرخ ارسال موقعیت P2P: ۱۰ بار در ثانیه (۱۰۰ میلی‌ثانیه)
+const P2P_INTERVAL = 100;
+// در حالت fallback هر دو تیک (۲۰۰ms) یک‌بار روی Ably می‌رود
 const PRUNE_INTERVAL = 2000;
 const PRUNE_TIMEOUT = 9000;
 // آستانه‌ی حرکت: جابه‌جایی کمتر از این مقدار (واحد) ارسال نمی‌شود
@@ -22,6 +25,14 @@ const THRESHOLD = 0.05;
 const ROT_THRESHOLD = 0.1;
 // ضربان اطمینان: حتی بدون حرکت، هر ۵۰۰ms یک‌بار موقعیت می‌رود
 const HEARTBEAT_MS = 500;
+// فهرست STUN پایه؛ TURN از /api/turn-credentials اضافه می‌شود
+const BASE_ICE_SERVERS = [
+  { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
+];
+
+function buildIceServers() {
+  return [...BASE_ICE_SERVERS, ...getCachedTurnIceServers()];
+}
 
 export function getGameChannelName(roomId) {
   return `game-state-${encodeChannelPart(roomId)}`;
@@ -34,7 +45,7 @@ const round2 = (n) => Math.round(n * 100) / 100;
 const sessions = new Map();
 let sessionSeq = 0;
 
-export function useGameSync({ roomId, user, enabled = true }) {
+export function useGameSync({ roomId, user, enabled = true, mode = 'auto' }) {
   const lastSentRef = useRef({ x: null, z: null, rot: null, seat: null, at: 0 });
   const disposedRef = useRef(false);
 
@@ -49,6 +60,37 @@ export function useGameSync({ roomId, user, enabled = true }) {
     const store = usePlayerStore.getState();
     store.setSyncStatus('connecting');
 
+    // P2P فقط در حالت p2p/auto فعال است؛ در سریع‌ترین حالت TURN را از قبل آماده کن
+    const wantsP2P = mode !== 'ably-fallback';
+    let mesh = null;
+    if (wantsP2P) {
+      primeIceServers().catch(() => {});
+      mesh = new GameMeshNetwork({
+        selfId: user.id,
+        channel,
+        iceServers: buildIceServers,
+        onPosition: (peerId, data) => {
+          if (String(peerId) === String(user.id)) return;
+          const entry = remoteMap.get(String(peerId));
+          if (!entry) {
+            usePlayerStore.getState().upsertRemote(String(peerId), {
+              x: data.x,
+              z: data.z,
+              rot: data.rot,
+            });
+            return;
+          }
+          entry.target.x = data.x;
+          entry.target.z = data.z;
+          if (Number.isFinite(data.rot)) entry.targetRot = data.rot;
+          entry.lastSeen = performance.now();
+        },
+        onStatus: (status) => {
+          if (!disposedRef.current) usePlayerStore.getState().setSyncStatus(status);
+        },
+      });
+    }
+
     // دکوراسیون: زمینه‌ی اتاق/مالک + بارگذاری از localStorage + تزریق ناشر
     setDecorContext(roomId, user.id);
     initDecor(roomId);
@@ -61,6 +103,7 @@ export function useGameSync({ roomId, user, enabled = true }) {
     let intervalId = null;
     let ready = false;
     let onConnectionReady = null;
+    let fallbackTick = 0;
     // مرجع آخرین کمد ارسال‌شده — مقایسه‌ی شیء (نه JSON در هر بسته)
     let lastWardrobeRef = null;
 
@@ -99,11 +142,24 @@ export function useGameSync({ roomId, user, enabled = true }) {
         last.action !== payload.action ||
         last.marshmallowStage !== payload.marshmallowStage;
 
+      const p2pReady = Boolean(mesh && mesh.isHealthy());
+
+      if (p2pReady) {
+        // موقعیت روی DataChannel؛ فضای Ably آزاد می‌شود
+        mesh.sendPosition({ x: payload.x, y: 0, z: payload.z, rot: payload.rot });
+        if (stateChanged) {
+          // وضعیت‌های گسسته (نشستن/ایموت/اکشن) به‌ندرت روی Ably می‌روند
+          lastSentRef.current = { ...payload, at: Date.now() };
+          channel.publish('player-move', payload).catch(() => {});
+        }
+        return;
+      }
+
+      // fallback: مسیر قبلی Ably (با آستانه‌ی حرکت)
       if (!force && !stateChanged) {
         const dx = last.x == null ? Infinity : Math.abs(payload.x - last.x);
         const dz = last.z == null ? Infinity : Math.abs(payload.z - last.z);
         const dRot = last.rot == null ? Infinity : Math.abs(payload.rot - last.rot);
-        // حرکت ناچیز: چیزی ارسال نکن (فقط ضربان ۵۰۰ms یا تغییر وضعیت می‌فرستد)
         if (dx <= THRESHOLD && dz <= THRESHOLD && dRot <= ROT_THRESHOLD) {
           return;
         }
@@ -242,7 +298,13 @@ export function useGameSync({ roomId, user, enabled = true }) {
       channel.presence
         .get()
         .then((members) => {
-          if (Array.isArray(members)) usePlayerStore.getState().setPeerCount(members.length);
+          if (!Array.isArray(members)) return;
+          usePlayerStore.getState().setPeerCount(members.length);
+          if (mesh) {
+            const ids = members.map((m) => m.clientId);
+            if (mesh.active) mesh.updatePlayers(ids);
+            else mesh.joinRoom(roomId, ids);
+          }
         })
         .catch(() => {});
       channel.publish('player-move', selfPayload(true)).catch(() => {});
@@ -254,7 +316,13 @@ export function useGameSync({ roomId, user, enabled = true }) {
       channel.presence
         .get()
         .then((members) => {
-          if (Array.isArray(members)) usePlayerStore.getState().setPeerCount(members.length);
+          if (!Array.isArray(members)) return;
+          usePlayerStore.getState().setPeerCount(members.length);
+          if (mesh) {
+            const ids = members.map((m) => m.clientId);
+            if (mesh.active) mesh.updatePlayers(ids);
+            else mesh.joinRoom(roomId, ids);
+          }
         })
         .catch(() => {});
     };
@@ -264,6 +332,11 @@ export function useGameSync({ roomId, user, enabled = true }) {
         const members = (await channel.presence.get()) || [];
         members.forEach(upsertFromMember);
         usePlayerStore.getState().setPeerCount(members.length);
+        if (mesh) {
+          const ids = members.map((m) => m.clientId);
+          if (mesh.active) mesh.updatePlayers(ids);
+          else mesh.joinRoom(roomId, ids);
+        }
       } catch {
         /* ignore */
       }
@@ -300,12 +373,18 @@ export function useGameSync({ roomId, user, enabled = true }) {
       syncDecorToPeers();
 
       intervalId = setInterval(() => {
-        const now = Date.now();
-        // ضربان اطمینان هر ۵۰۰ms حتی بدون حرکت (بقیه فقط با عبور از آستانه)
-        const force = now - (lastSentRef.current.at || 0) > HEARTBEAT_MS;
-        publishPosition(force);
+        if (mesh && mesh.isHealthy()) {
+          publishPosition(false);
+        } else {
+          // fallback روی Ably با نرخ ۲۰۰ms (هر دو تیک ۱۰۰ms یک‌بار)
+          fallbackTick += 1;
+          if (fallbackTick % 2 === 0) {
+            const force = Date.now() - (lastSentRef.current.at || 0) > HEARTBEAT_MS;
+            publishPosition(force);
+          }
+        }
         emitSpatialFrame();
-      }, SYNC_INTERVAL);
+      }, P2P_INTERVAL);
     };
 
     const startSync = () => {
@@ -343,6 +422,7 @@ export function useGameSync({ roomId, user, enabled = true }) {
       if (intervalId) clearInterval(intervalId);
       clearInterval(pruneId);
       setDecorPublisher(null);
+      if (mesh) mesh.leaveRoom();
 
       const stale = isStale();
 
@@ -393,7 +473,7 @@ export function useGameSync({ roomId, user, enabled = true }) {
       state.setPeerCount(0);
       setDecorContext(null, null);
     };
-  }, [roomId, user?.id, user?.username, enabled]);
+  }, [roomId, user?.id, user?.username, enabled, mode]);
 
   return { channelName: roomId ? getGameChannelName(roomId) : null };
 }

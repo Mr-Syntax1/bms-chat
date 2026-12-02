@@ -52,8 +52,9 @@ frontend/src/game/README.md as the architecture doc).
   6. Models are GLB under public/game-models, preloaded via preload.js; Fitted.jsx normalizes bad bboxes;
      characterConfig.js is the character config. Sounds go through audio.js (positional + channels:
      master/ambient/fire/effects/voice) with synth fallback if a file is missing.
-  7. Network: position sync on Ably channel `game-state-<roomId>` (player-move every 66ms, player-action
-     events). Backend: routes/calls.js (claim-character, capacity 9), routes/livekit.js.
+  7. Network: position sync over WebRTC DataChannels (P2P mesh, `frontend/src/game/webrtc/`) with
+     Ably as fallback; Ably also carries signaling, chat, actions and presence on `game-state-<roomId>`.
+     Backend: routes/calls.js (claim-character, capacity 7), routes/livekit.js.
   8. Wind sound was intentionally removed. Do not add a wind loop.
 - Key files: sceneLayout.js (all map data, seed-based generation), PlayerController.jsx (movement,
   camera, collisions via activeTrees spatial hash, actions), CozyScene.jsx, Forest.jsx, Ground.jsx,
