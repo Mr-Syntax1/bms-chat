@@ -14,6 +14,7 @@ import { notificationsRouter } from './routes/notifications.js';
 import { callsRouter } from './routes/calls.js';
 import { ablyRouter } from './routes/ably.js';
 import { livekitRouter } from './routes/livekit.js';
+import { turnCredentialsRouter } from './routes/turnCredentials.js';
 
 
 dotenv.config();
@@ -45,6 +46,7 @@ app.use('/api/calls', callsRouter);
 app.use('/api/rooms', roomsRouter);
 app.use('/api/ably', ablyRouter);
 app.use('/api/livekit', livekitRouter);
+app.use('/api/turn-credentials', turnCredentialsRouter);
 app.use('/api/messages', messagesRouter);
 app.use('/api/notifications', notificationsRouter);
 

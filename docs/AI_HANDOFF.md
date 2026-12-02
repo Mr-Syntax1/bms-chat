@@ -494,3 +494,42 @@ re-measure on picker open all still work because the panel ref is unchanged.
 - `npm run build` -> success. index 548.14 -> 548.52 KB, CSS 177.75 -> 178.21 KB.
 - Confirmed in the built CSS that the reduced-motion flash fallback, the
   `.context-menu-fixed` cursor rules and the two-section markup all shipped.
+
+
+## Cloudflare TURN via Hugging Face proxy
+
+- `backend/src/routes/turnCredentials.js` (new): `GET /api/turn-credentials`.
+  - In-memory cache with a 60 s safety margin; TTL from the upstream `ttl`.
+  - Tries `https://turn.fastrtc.org/credentials?ttl=600` then
+    `https://fastrtc-turn-service.hf.space/credentials?ttl=600` with
+    `Authorization: Bearer $HF_TOKEN` and a 5 s `AbortSignal.timeout`.
+  - Falls back to `{ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }`
+    when `HF_TOKEN` is unset, all endpoints fail, or the payload has no usable
+    `iceServers`. Uses Node's built-in `fetch` (no new deps).
+  - Mounted as `app.use('/api/turn-credentials', turnCredentialsRouter)` in
+    `backend/src/server.js` (route file exports a named router, matching
+    `livekitRouter`/`callsRouter` style).
+- `backend/.env.example`: added `HF_TOKEN=` with a comment. `HF_TOKEN` is read
+  only server-side, never logged and never returned to the client — the response
+  contains only `iceServers` (URLs + generated username/credential) and `ttl`.
+- `frontend/src/lib/iceServers.js` (new): shared TURN helper.
+  - `primeIceServers({ force })` fetches `/api/turn-credentials` once per 5 min
+    (or after a forced refresh), dedupes concurrent calls via an in-flight
+    promise, and never throws — failures leave the previous cache intact.
+  - Only `turn:`/`turns:` entries are cached; STUN stays from the local list.
+  - `mergeTurnServers(local)` appends cached TURN entries that are not already
+    present (keyed by urls+username+credential), so the diff stays additive.
+- `frontend/src/hooks/useWebRTC.js` + `useGroupWebRTC.js`:
+  - `buildIceServers()` now returns `mergeTurnServers(<existing list>)`; the
+    existing STUN and `VITE_METERED_*` / `VITE_TURN_*` entries are untouched.
+  - A `useEffect` on `[connected, userId]` calls `primeIceServers()` so the
+    credentials are cached before the first `new RTCPeerConnection(...)`.
+  - On `connectionState === 'failed'` both hooks call
+    `primeIceServers({ force: true })` so the next attempt uses fresh
+    credentials; existing ICE-restart / disconnect handling is unchanged.
+- Verified: `node --check` on both backend files → OK; a temporary Express
+  harness on port 4599 returned `hasTURN: true` (the first endpoint failed with
+  `fetch failed`, the HF Space endpoint responded; credential redacted in the
+  log). `npx eslint` on the two hooks + new lib → 1 pre-existing `no-empty` error
+  in `useWebRTC.js` (`catch {}` at the beacon fallback, untouched). `npm run
+  build` → success (index 550.13 kB, no new chunk).

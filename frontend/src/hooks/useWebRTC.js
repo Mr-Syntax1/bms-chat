@@ -11,6 +11,7 @@ import {
   getNotificationChannelName,
 } from '../lib/ably';
 import { apiRequest } from './useChat';
+import { primeIceServers, mergeTurnServers } from '../lib/iceServers';
 
 /*
  * ===========================================================================
@@ -116,7 +117,7 @@ function buildIceServers(custom) {
       credential: import.meta.env.VITE_TURN_CREDENTIAL,
     });
   }
-  return servers;
+  return mergeTurnServers(servers);
 }
 
 const newCallId = () =>
@@ -542,6 +543,8 @@ export function useWebRTC({ currentUser, connected = true, iceServers, ringTimeo
         }
       } else if (s === 'failed') {
         const role = callRef.current?.role;
+        // اعتبارنامه‌ی TURN را تازه کن تا تلاش بعدی با سرورهای به‌روز انجام شود
+        primeIceServers({ force: true });
         if (role === 'caller' && !restartTriedRef.current) {
           restartTriedRef.current = true;
           actionsRef.current.renegotiate?.({ iceRestart: true });
@@ -1332,6 +1335,12 @@ export function useWebRTC({ currentUser, connected = true, iceServers, ringTimeo
   // Effect ها
   // -------------------------------------------------------------------------
   const userId = currentUser?.id;
+
+  // اعتبارنامه‌ی TURN را پیش از نخستین تماس گرم می‌کنیم تا createPeerConnection از آن استفاده کند
+  useEffect(() => {
+    if (!connected || userId == null) return;
+    primeIceServers();
+  }, [connected, userId]);
 
   useEffect(() => {
     if (!connected || userId == null) return undefined;

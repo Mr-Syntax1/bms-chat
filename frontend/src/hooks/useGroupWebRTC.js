@@ -5,6 +5,7 @@ import {
   publishEvent,
 } from '../lib/ably';
 import { apiRequest } from './useChat';
+import { primeIceServers, mergeTurnServers } from '../lib/iceServers';
 
 /*
  * ===========================================================================
@@ -137,7 +138,7 @@ function buildIceServers() {
     servers.push({ urls: turnUrl.split(',').map((url) => url.trim()), username, credential });
   }
 
-  return servers;
+  return mergeTurnServers(servers);
 }
 
 const newCallId = () =>
@@ -258,6 +259,12 @@ export function useGroupWebRTC({ currentUser, connected = false, currentRoom = n
   useEffect(() => {
     privateActiveRef.current = privateCallActive;
   }, [privateCallActive]);
+
+  // اعتبارنامه‌ی TURN را پیش از ساخت peer connection گرم می‌کنیم
+  useEffect(() => {
+    if (!connected || userId == null) return;
+    primeIceServers();
+  }, [connected, userId]);
 
   // -------------------------------------------------------------------------
   // کمک‌ها
@@ -579,6 +586,8 @@ export function useGroupWebRTC({ currentUser, connected = false, currentRoom = n
           entry.disconnectTimer = setTimeout(() => closePeer(id), DISCONNECT_GRACE);
         }
       } else if (state === 'failed') {
+        // اعتبارنامه‌ی TURN را تازه کن تا تلاش بعدی با سرورهای به‌روز انجام شود
+        primeIceServers({ force: true });
         if (role === 'offerer' && !entry.restartTried) {
           entry.restartTried = true;
           try {
