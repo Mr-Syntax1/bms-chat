@@ -151,14 +151,19 @@ export default function Chat({ chat, user, onLogout }) {
 
   const handleOpenDM = useCallback(
     async (targetUserId, targetUsername) => {
+      //  اگر همین حالا داخل همین DM هستیم، هیچ کاری نکن
+      const currentRoomObj = rooms.find(r => r.name === currentRoom);
+      if (currentRoomObj?.isPrivate && currentRoomObj?.dmPartnerId === targetUserId) {
+        closeSidebar();
+        return;
+      }
       startTransition(async () => {
         const res = await openDM(targetUserId, targetUsername);
         if (res?.success) closeSidebar();
       });
     },
-    [openDM, closeSidebar]
+    [openDM, closeSidebar, rooms, currentRoom]
   );
-
   const handleOpenProfile = useCallback(
     (username) => {
       if (username) navigate(`/profile/${username}`);
@@ -205,7 +210,7 @@ export default function Chat({ chat, user, onLogout }) {
     // پاک کردن state از تاریخچه مرورگر تا با رفرش کردن صفحه دوباره اجرا نشود
     window.history.replaceState({}, document.title);
   }, [location.state, openDM, switchRoom]);
-  
+
   const handleOpenNotifications = useCallback(() => {
     setShowNotifications((prev) => {
       const next = !prev;
@@ -390,16 +395,16 @@ export default function Chat({ chat, user, onLogout }) {
             user={user}
             onClose={handleCloseGame}
           />
-          )}
+        )}
 
-          {/* مرور کمپ‌های فعال */}
-          <CampsiteBrowser
-            open={campsitesOpen}
-            onClose={() => setCampsitesOpen(false)}
-            onJoin={handleJoinCampsite}
-            currentRoomId={currentRoom}
-          />
-        </Suspense>
+        {/* مرور کمپ‌های فعال */}
+        <CampsiteBrowser
+          open={campsitesOpen}
+          onClose={() => setCampsitesOpen(false)}
+          onJoin={handleJoinCampsite}
+          currentRoomId={currentRoom}
+        />
+      </Suspense>
 
       {/* سایدبار موبایل */}
       {sidebar && (
