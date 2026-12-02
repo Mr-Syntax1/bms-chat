@@ -1,4 +1,4 @@
-/* @import url('https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css'); */
+@import url('https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css');
 @import "tailwindcss";
 @plugin "@tailwindcss/vite";
 @source "../node_modules/@ferrucc-io/emoji-picker";
@@ -401,7 +401,7 @@
 }
 
 /* تعریف فونت وزیر */
-@font-face {
+/* @font-face {
   font-family: 'Vazirmedium';
   src: url('../src/fonts/Vazir-Medium.eot') format('eot');
   src: url('../src/fonts/Vazir-Medium.eot?#iefix') format('embedded-opentype'),
@@ -414,7 +414,7 @@
 }
 
 /* thin */
-@font-face {
+/* @font-face {
   font-family: 'Vazir-light';
   src: url('../src/fonts/Vazir-Light-FD-WOL.eot') format('eot');
   src: url('../src/fonts/Vazir-Light-FD-WOL.eot?#iefix') format('embedded-opentype'),
@@ -424,7 +424,7 @@
   font-weight: 500;
   font-style: normal;
   font-display: swap;
-}
+} */
 
 /* =========================================
    Custom Scrollbar Styling
@@ -489,18 +489,18 @@
 
 /* اعمال فونت به کل سایت */
 * {
-  font-family: 'Vazir-light', sans-serif;
+  font-family: var(--font-vazirmatn);  /* از CDN */
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.1) transparent;
 }
 
 .vazir-medium {
-  font-family: 'Vazirmedium', sans-serif;
+  font-family: 'Vazirmatn', sans-serif;  /* از CDN (وزن 500) */
+  font-weight: 500;
 }
 
-/* یا فقط برای متن‌های فارسی */
 body {
-  font-family: 'Vazir-light', sans-serif;
+  font-family: var(--font-vazirmatn);  /* از CDN */
   opacity: 100;
 }
 
