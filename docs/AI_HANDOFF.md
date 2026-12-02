@@ -397,3 +397,100 @@
 
 
 
+
+
+## Cleanup + 3 UX Fixes
+
+### Step 0 — removed debugging artifacts
+
+Debugging the reply flash required a headless-browser harness. All of it was
+deleted afterwards:
+
+- `frontend/flash-test.html`, `frontend/flash-probe.html`, `frontend/flash-probe.mjs`,
+  `frontend/flash-serve.mjs`, `frontend/flash-shot.mjs`, `frontend/flash-pixels.mjs`,
+  `frontend/src/flash-probe.jsx`, `frontend/flash-shot.png`,
+  `frontend/vite-out.log`, `frontend/vite-err.log`
+- `frontend/.edge-profile/`, `frontend/.edge-profile2/` (headless Edge CDP profiles)
+- Reverted `frontend/dev-dist/sw.js`, which the temporary dev server had rewritten.
+- `frontend/scripts/` still contains only the four allowed files:
+  `optimize-glb.mjs`, `inspect-characters.mjs`, `inspect-glb.mjs`, `verify-assets.mjs`.
+
+Background servers on ports 8077/8099 and all headless Edge processes were
+stopped before deletion.
+
+### Step 1 — Reply flash root cause (verified, not guessed)
+
+Reproduced the real `MessageList` -> `MessageBubble` path in headless Edge and
+sampled `getComputedStyle(overlay).backgroundColor` over time. Two real defects:
+
+1. **`prefers-reduced-motion` silently killed the flash.**
+   The global rule in `index.css` (`@layer base`, `@media
+   (prefers-reduced-motion: reduce)`) forces `animation-duration: 0.01ms
+   !important` on `*`. `reply-flash` uses `forwards`, so the 1 s fade collapsed
+   into a single frame and finished at `rgba(255,255,255,0)` — the overlay was
+   mounted for 1 s but fully transparent the whole time.
+   Measured before: background stayed `rgba(0,0,0,0)` at 30/200/500 ms.
+   Measured after: `rgba(255,255,255,0.7)` held for the overlay's lifetime.
+   Fix: an explicit `@media (prefers-reduced-motion: reduce)` fallback that
+   disables the animation and paints a static white highlight instead.
+2. **id comparison could miss.** `triggerFlash` stored `msg?.id || msg?._id`
+   while the row compared against `item.id`; the row also spread the message, so
+   an `_id`-only message produced `undefined` on both sides and never matched.
+   Fix: normalise to `String(...)` on write and compare
+   `flashState.id === String(item.id ?? item._id)`; `handleReply` now uses
+   `??` so a falsy-but-valid `id` can't fall through.
+
+Additionally the overlay was the first child of the bubble with no stacking
+context, so it painted *behind* the text — on received bubbles white text sat on
+a near-white wash. Added `z-10` so the flash reads as a proper white overlay for
+both sent and received messages.
+
+Normal (non-reduced-motion) behaviour was confirmed working both before and
+after: overlay measured exactly the bubble's width/height (255x62 px), animation
+`running`, and a screenshot pixel sample showed the bubble region at RGB
+(184,180,239) against a (28,28,62) background.
+
+### Step 2 — Cursor pointer in ContextMenu
+
+Emoji buttons and the `+` button already carried `cursor-pointer`, and text
+items used a conditional `cursor-pointer` / `cursor-not-allowed`. Rather than
+rely on utility ordering (which is what made this fragile), a rule in
+`index.css` now makes it authoritative:
+
+- `.context-menu-fixed button:not(:disabled)` and
+  `.context-menu-fixed [role="menuitem"]:not(:disabled)` -> `cursor: pointer`
+- `.context-menu-fixed button:disabled` -> `cursor: not-allowed`
+
+This covers emojis, the `+` button, the EmojiPicker cells, and every text item.
+
+### Step 3 — Telegram-style two-section layout
+
+`ContextMenu.jsx` previously rendered every item in one flat `items.map(...)`
+list, so emojis and text actions were interleaved.
+
+Now the panel splits the item list into two groups and renders two distinct
+sections:
+
+- **Top:** `reactionItems` (`type: 'reactions'`) inside their own
+  `rounded-lg bg-surface-900/40 border border-white/5` container. The 6 quick
+  emojis plus the `+` toggle live here, and the full `EmojiPicker` grid expands
+  inside this section.
+- **Separator:** `border-t border-white/10` divider, rendered only when both
+  sections are non-empty.
+- **Bottom:** `actionItems` (reply / copy / edit / delete) in a separate
+  `rounded-lg` container.
+
+Item ordering and the `items` API are unchanged, so `MessageList` needed no
+changes; `children`/`MenuDivider` still render below both sections. Positioning,
+outside-click, two-stage Escape (picker first, then menu) and the
+re-measure on picker open all still work because the panel ref is unchanged.
+
+### Verification
+
+- `npx eslint src` -> same 17 pre-existing errors / 4 warnings, all in files
+  not touched here (CallModal, ChatInput, Login, Register, VoiceMessage,
+  useWebRTC, Profile, Settings). Zero issues in ContextMenu, MessageList,
+  MessageBubble, EmojiPicker, bubbleMenuIcons.
+- `npm run build` -> success. index 548.14 -> 548.52 KB, CSS 177.75 -> 178.21 KB.
+- Confirmed in the built CSS that the reduced-motion flash fallback, the
+  `.context-menu-fixed` cursor rules and the two-section markup all shipped.

@@ -1586,6 +1586,27 @@ body {
   animation: reply-flash 1s ease-out forwards;
 }
 
+/* Reduced motion: the global rule collapses animation-duration to 0.01ms, which
+   would make the flash invisible (fill-mode ends transparent). Fall back to a
+   static highlight for the ~1s the overlay stays mounted. */
+@media (prefers-reduced-motion: reduce) {
+  .reply-flash-overlay {
+    animation: none;
+    background-color: rgba(255, 255, 255, 0.7);
+  }
+}
+
+/* Context menu: every interactive child is a pointer target.
+   Declared here so it cannot be lost to utility ordering or refactors. */
+.context-menu-fixed button:not(:disabled),
+.context-menu-fixed [role="menuitem"]:not(:disabled) {
+  cursor: pointer;
+}
+
+.context-menu-fixed button:disabled {
+  cursor: not-allowed;
+}
+
 /* Emoji reaction picker (Telegram-style slide-up panel) */
 @keyframes emoji-picker-slide-up {
   from {

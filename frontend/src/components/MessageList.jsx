@@ -102,11 +102,12 @@ export default function MessageList({ messages, currentUsername, onDeleteMessage
 
   const triggerFlash = useCallback((id) => {
     if (!id) return;
-    setFlashState((prev) => ({ id, n: (prev?.n ?? 0) + 1 }));
+    setFlashState((prev) => ({ id: String(id), n: (prev?.n ?? 0) + 1 }));
   }, []);
 
   const handleReply = useCallback((msg) => {
-    triggerFlash(msg?.id || msg?._id);
+    // پیام‌های واقعی `id` دارند؛ برخی مسیرها فقط `_id` می‌دهند
+    triggerFlash(msg?.id ?? msg?._id);
     onReply?.(msg);
   }, [onReply, triggerFlash]);
 
@@ -329,7 +330,7 @@ export default function MessageList({ messages, currentUsername, onDeleteMessage
                 onOpenContextMenu={openContextMenu}
                 onReact={onReactToMessage}
                 editSignal={editSignalId?.id === item.id ? editSignalId.n : 0}
-                flashSignal={flashState?.id === item.id ? flashState.n : 0}
+                flashSignal={flashState && flashState.id === String(item.id ?? item._id) ? flashState.n : 0}
               />
             </div>
           );

@@ -360,7 +360,7 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
             <span
               key={flashSignal}
               aria-hidden="true"
-              className="reply-flash-overlay pointer-events-none absolute inset-0 rounded-[inherit]"
+              className="reply-flash-overlay pointer-events-none absolute inset-0 z-10 rounded-[inherit]"
             />
           )}
           {msg.replyPreview && (

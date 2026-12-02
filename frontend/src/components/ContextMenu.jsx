@@ -106,6 +106,10 @@ export default function ContextMenu({
   // اگر آیتمی وجود نداشت، منو را رندر نکن
   if (!isOpen) return null;
 
+  // چیدمان تلگرامی: بخش ایموجی‌ها همیشه بالای منو و جدا از گزینه‌های متنی
+  const reactionItems = items.filter((item) => item.type === 'reactions');
+  const actionItems = items.filter((item) => item.type !== 'reactions');
+
   return createPortal(
     <div
       ref={menuRef}
@@ -114,7 +118,7 @@ export default function ContextMenu({
       role="menu"
       aria-orientation="vertical"
     >
-      <div 
+      <div
         ref={panelRef}
         className={`
           bg-surface-800/95 backdrop-blur-md rounded-xl border border-white/10 shadow-2xl p-1 min-w-[180px]
@@ -124,86 +128,101 @@ export default function ContextMenu({
         `}
         onAnimationEnd={(e) => e.currentTarget.classList.remove('context-menu-animating')}
       >
-        {items.map((item, index) => {
-          if (item.type === 'reactions') {
-            const pickerKey = `reactions-${index}`;
-            const pickerOpen = openPickerFor === pickerKey;
-            return (
-              <div key={pickerKey}>
-                <div className="flex items-center justify-between gap-0.5 px-1.5 py-2">
-                  {item.emojis.map((emoji) => (
-                    <button
-                      key={emoji}
-                      onClick={() => {
+        {/* بخش ایموجی‌ها — div مستقل با گوشه‌های گرد */}
+        {reactionItems.length > 0 && (
+          <div className="rounded-lg bg-surface-900/40 border border-white/5 p-1">
+            {reactionItems.map((item, index) => {
+              const pickerKey = `reactions-${index}`;
+              const pickerOpen = openPickerFor === pickerKey;
+              return (
+                <div key={pickerKey}>
+                  <div className="flex items-center justify-between gap-0.5 px-0.5">
+                    {item.emojis.map((emoji) => (
+                      <button
+                        key={emoji}
+                        onClick={() => {
+                          item.onSelect?.(emoji);
+                          onClose?.();
+                        }}
+                        className="text-xl leading-none w-8 h-8 grid place-items-center rounded-lg hover:bg-white/10 active:scale-90 transition-all cursor-pointer"
+                        role="menuitem"
+                        tabIndex={-1}
+                        aria-label={`واکنش ${emoji}`}
+                      >
+                        {emoji}
+                      </button>
+                    ))}
+                    {Array.isArray(item.moreEmojis) && item.moreEmojis.length > 0 && (
+                      <button
+                        onClick={() => setOpenPickerFor((prev) => (prev === pickerKey ? null : pickerKey))}
+                        className={`text-lg leading-none w-8 h-8 grid place-items-center rounded-lg transition-all cursor-pointer active:scale-90 ${pickerOpen ? 'bg-surface-700 text-white' : 'text-surface-300 hover:bg-white/10'
+                          }`}
+                        role="menuitem"
+                        tabIndex={-1}
+                        aria-haspopup="true"
+                        aria-expanded={pickerOpen}
+                        aria-label="ایموجی‌های بیشتر"
+                      >
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 5v14M5 12h14" />
+                        </svg>
+                      </button>
+                    )}
+                  </div>
+                  {pickerOpen && (
+                    <EmojiPicker
+                      emojis={item.moreEmojis}
+                      onSelect={(emoji) => {
                         item.onSelect?.(emoji);
+                        setOpenPickerFor(null);
                         onClose?.();
                       }}
-                      className="text-xl leading-none w-8 h-8 grid place-items-center rounded-lg hover:bg-white/10 active:scale-90 transition-all cursor-pointer"
-                      role="menuitem"
-                      tabIndex={-1}
-                      aria-label={`واکنش ${emoji}`}
-                    >
-                      {emoji}
-                    </button>
-                  ))}
-                  {Array.isArray(item.moreEmojis) && item.moreEmojis.length > 0 && (
-                    <button
-                      onClick={() => setOpenPickerFor((prev) => (prev === pickerKey ? null : pickerKey))}
-                      className={`text-lg leading-none w-8 h-8 grid place-items-center rounded-lg transition-all cursor-pointer active:scale-90 ${pickerOpen ? 'bg-surface-700 text-white' : 'text-surface-300 hover:bg-white/10'
-                        }`}
-                      role="menuitem"
-                      tabIndex={-1}
-                      aria-haspopup="true"
-                      aria-expanded={pickerOpen}
-                      aria-label="ایموجی‌های بیشتر"
-                    >
-                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 5v14M5 12h14" />
-                      </svg>
-                    </button>
+                      onClose={() => setOpenPickerFor(null)}
+                    />
                   )}
                 </div>
-                {pickerOpen && (
-                  <EmojiPicker
-                    emojis={item.moreEmojis}
-                    onSelect={(emoji) => {
-                      item.onSelect?.(emoji);
-                      setOpenPickerFor(null);
-                      onClose?.();
-                    }}
-                    onClose={() => setOpenPickerFor(null)}
-                  />
+              );
+            })}
+          </div>
+        )}
+
+        {/* جداکننده بین بخش ایموجی و گزینه‌های متنی */}
+        {reactionItems.length > 0 && actionItems.length > 0 && (
+          <div className="border-t border-white/10 my-1" role="separator" />
+        )}
+
+        {/* بخش گزینه‌های متنی — div مستقل */}
+        {actionItems.length > 0 && (
+          <div className="rounded-lg">
+            {actionItems.map((item, index) => (
+              <button
+                key={`${item.label}-${index}`}
+                onClick={() => {
+                  item.onClick?.();
+                  onClose?.();
+                }}
+                disabled={item.disabled}
+                className={`
+                  w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-left transition-colors duration-150
+                  ${item.danger
+                    ? 'text-red-400 hover:bg-red-500/10 hover:text-red-300'
+                    : 'text-surface-300 hover:bg-white/5 hover:text-white'
+                  }
+                  ${item.disabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'}
+                `}
+                role="menuitem"
+                tabIndex={-1}
+              >
+                {item.icon && <span className="w-5 h-5 flex-shrink-0">{item.icon}</span>}
+                <span className="truncate">{item.label}</span>
+                {item.shortcut && (
+                  <span className="ml-auto text-xs text-surface-500 font-mono">{item.shortcut}</span>
                 )}
-              </div>
-            );
-          }
-          return (
-            <button
-              key={`${item.label}-${index}`}
-              onClick={() => {
-                item.onClick?.();
-                onClose?.();
-              }}
-              disabled={item.disabled}
-              className={`
-                w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-left transition-colors duration-150
-                ${item.danger
-                  ? 'text-red-400 hover:bg-red-500/10 hover:text-red-300'
-                  : 'text-surface-300 hover:bg-white/5 hover:text-white'
-                }
-                ${item.disabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'}
-              `}
-              role="menuitem"
-              tabIndex={-1}
-            >
-              {item.icon && <span className="w-5 h-5 flex-shrink-0">{item.icon}</span>}
-              <span className="truncate">{item.label}</span>
-              {item.shortcut && (
-                <span className="ml-auto text-xs text-surface-500 font-mono">{item.shortcut}</span>
-              )}
-            </button>
-          );
-        })}
+              </button>
+            ))}
+          </div>
+        )}
+
         {children && (
           <>
             <div className="border-t border-white/10 my-1" />
