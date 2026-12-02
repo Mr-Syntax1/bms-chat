@@ -89,35 +89,14 @@ async function setVideoSenderParameters(sender, profile = 'camera') {
   }
 }
 
-function buildIceServers(custom) {
-  if (Array.isArray(custom) && custom.length) return custom;
+async function buildIceServers(custom) {
+  const base = Array.isArray(custom) && custom.length
+    ? custom
+    : [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
 
-  const servers = [
-    { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
-    { urls: 'stun:stun.relay.metered.ca:80' },
-  ];
-
-  const user = import.meta.env.VITE_METERED_USERNAME;
-  const credential = import.meta.env.VITE_METERED_CREDENTIAL;
-
-  if (user && credential) {
-    servers.push(
-      { urls: 'turn:global.relay.metered.ca:80', username: user, credential },
-      { urls: 'turn:global.relay.metered.ca:80?transport=tcp', username: user, credential },
-      { urls: 'turn:global.relay.metered.ca:443', username: user, credential },
-      { urls: 'turns:global.relay.metered.ca:443?transport=tcp', username: user, credential }
-    );
-  }
-
-  const turnUrl = import.meta.env.VITE_TURN_URL;
-  if (turnUrl && import.meta.env.VITE_TURN_USERNAME && import.meta.env.VITE_TURN_CREDENTIAL) {
-    servers.push({
-      urls: turnUrl.split(',').map((u) => u.trim()),
-      username: import.meta.env.VITE_TURN_USERNAME,
-      credential: import.meta.env.VITE_TURN_CREDENTIAL,
-    });
-  }
-  return mergeTurnServers(servers);
+  // اعتبارنامه‌ی TURN از بک‌اند (پروکسی HF → Cloudflare) گرفته و با STUN ادغام می‌شود
+  const turnServers = await primeIceServers();
+  return mergeTurnServers(base, turnServers);
 }
 
 const newCallId = () =>
@@ -498,9 +477,13 @@ export function useWebRTC({ currentUser, connected = true, iceServers, ringTimeo
     return pc.addTrack(track, stream);
   }
 
-  function createPeerConnection() {
+  async function createPeerConnection() {
+    const activeId = callRef.current?.id;
+    const iceServers = await buildIceServers(iceServersRef.current);
+    // ممکن است در فاصله‌ی await تماس بسته شده باشد؛ اتصال یتیم نساز
+    if (!activeId || callRef.current?.id !== activeId || pcRef.current) return null;
     const pc = new RTCPeerConnection({
-      iceServers: buildIceServers(iceServersRef.current),
+      iceServers,
       bundlePolicy: 'max-bundle',
     });
     pcRef.current = pc;
@@ -802,7 +785,7 @@ export function useWebRTC({ currentUser, connected = true, iceServers, ringTimeo
     try {
       await prepareLocalMedia(call.id, effectiveType);
       await openChannel(call.id);
-      createPeerConnection();
+      await createPeerConnection();
       sendSignal('call-accepted', {
         avatarIndex: userRef.current?.avatarIndex ?? null,
         username: userRef.current?.username ?? null,
@@ -1113,7 +1096,8 @@ export function useWebRTC({ currentUser, connected = true, iceServers, ringTimeo
     }
 
     try {
-      createPeerConnection();
+      const pc = await createPeerConnection();
+      if (!pc) return;
       await createAndSendOffer({ renegotiate: false });
     } catch (err) {
       const r = failCall(call.id, err);

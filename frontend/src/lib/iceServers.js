@@ -62,11 +62,13 @@ export function primeIceServers({ force = false } = {}) {
   return inflight;
 }
 
-// فهرست محلی (STUN + TURN های env) را با TURN های کش‌شده ادغام می‌کند
-export function mergeTurnServers(servers) {
-  const merged = [...servers];
-  const seen = new Set(servers.map(serverKey));
-  for (const entry of getCachedTurnIceServers()) {
+// فهرست پایه (STUN) را با TURN ها ادغام و موارد تکراری را حذف می‌کند
+export function mergeTurnServers(base, turn) {
+  const sources = [...(base || []), ...(turn ?? getCachedTurnIceServers())];
+  const seen = new Set();
+  const merged = [];
+  for (const entry of sources) {
+    if (!entry) continue;
     const key = serverKey(entry);
     if (seen.has(key)) continue;
     seen.add(key);
