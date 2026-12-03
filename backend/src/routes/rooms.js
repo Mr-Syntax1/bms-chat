@@ -423,40 +423,68 @@ roomsRouter.post('/delete', authMiddleware, async (req, res) => {
 
 // ---------------------------------------------------------------------------
 // اطلاعات اتاق
+// خصوصی: جزئیات + اعضا فقط برای عضوها
+// عمومی: فقط جزئیات (بدون لیست اعضا)
 // ---------------------------------------------------------------------------
-roomsRouter.get('/info', authMiddleware, async (req, res) => {
+async function handleRoomInfo(req, res) {
   try {
-    const { roomName } = req.query;
+    const roomName = req.params?.name || req.query.roomName;
     const room = await Room.findOne({ name: roomName })
       .populate('createdBy', 'username')
       .populate('members.userId', 'username avatarIndex')
       .lean();
     if (!room) return res.status(404).json({ error: 'اتاق پیدا نشد.' });
 
-    res.json({
-      success: true,
-      room: {
-        id: room._id.toString(),
-        name: room.name,
-        createdBy: room.createdBy._id.toString(),
-        createdByUsername: room.createdBy.username,
-        members: (room.members || []).map((m) => {
-          const populated = m.userId && typeof m.userId === 'object' && m.userId._id;
-          return {
-            id: populated ? m.userId._id.toString() : getMemberId(m),
-            username: populated ? m.userId.username : undefined,
-            role: m.role || 'member',
-            joinedAt: m.joinedAt,
-          };
-        }),
-        isPrivate: room.isPrivate,
-      },
-    });
+    const role = (() => {
+      const id = String(req.userId);
+      const entry = (room.members || []).find((m) => getMemberId(m) === id);
+      return entry ? entry.role || 'member' : null;
+    })();
+    const isMember = Boolean(role);
+    const isPrivate = Boolean(room.isPrivate);
+
+    const payload = {
+      id: room._id.toString(),
+      name: room.name,
+      description: room.description || '',
+      createdBy: room.createdBy?._id?.toString() || String(room.createdBy),
+      createdByUsername: room.createdBy?.username || null,
+      createdAt: room.createdAt || null,
+      memberCount: (room.members || []).length,
+      isPrivate,
+      isMember,
+      role,
+    };
+
+    // لیست اعضا فقط برای اتاق خصوصی و فقط برای اعضای آن
+    if (isPrivate && isMember) {
+      payload.members = (room.members || []).map((m) => {
+        const populated = m.userId && typeof m.userId === 'object' && m.userId._id;
+        return {
+          id: populated ? m.userId._id.toString() : getMemberId(m),
+          username: populated ? m.userId.username : undefined,
+          avatarIndex: populated ? m.userId.avatarIndex ?? null : null,
+          role: m.role || 'member',
+          joinedAt: m.joinedAt,
+        };
+      });
+      payload.invite = {
+        code: role === 'admin' ? room.inviteCode || null : null,
+        expiresAt: room.inviteCodeExpires || null,
+        maxUses: room.inviteCodeMaxUses || 0,
+        uses: room.inviteCodeUses || 0,
+      };
+    }
+
+    res.json({ success: true, room: payload });
   } catch (err) {
     console.error('Get room info error:', err);
     res.status(500).json({ error: 'خطای سرور' });
   }
-});
+}
+
+roomsRouter.get('/info', authMiddleware, handleRoomInfo);
+roomsRouter.get('/:name/info', authMiddleware, handleRoomInfo);
 
 // ---------------------------------------------------------------------------
 // مدیریت دعوت — فقط ادمین اتاق
@@ -581,6 +609,34 @@ roomsRouter.post('/:name/invite-user', authMiddleware, requireRoomAdmin, async (
     });
   } catch (err) {
     console.error('Invite user error:', err);
+    res.status(500).json({ error: 'خطای سرور' });
+  }
+});
+
+// حذف یک عضو — فقط ادمین اتاق خصوصی
+roomsRouter.post('/:name/remove-member', authMiddleware, requireRoomAdmin, async (req, res) => {
+  try {
+    const { userId } = req.body || {};
+    if (!userId || !isObjectId(userId)) {
+      return res.status(400).json({ error: 'کاربر نامعتبر است.' });
+    }
+    const room = req.room;
+    if (!room.isPrivate) {
+      return res.status(400).json({ error: 'حذف عضو فقط در اتاق‌های خصوصی ممکن است.' });
+    }
+    if (String(userId) === String(room.createdBy)) {
+      return res.status(400).json({ error: 'سازنده اتاق را نمی‌توان حذف کرد.' });
+    }
+    if (!room.isMember(userId)) {
+      return res.status(404).json({ error: 'این کاربر عضو اتاق نیست.' });
+    }
+
+    room.members = room.members.filter((m) => getMemberId(m) !== String(userId));
+    await room.save();
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error('Remove member error:', err);
     res.status(500).json({ error: 'خطای سرور' });
   }
 });

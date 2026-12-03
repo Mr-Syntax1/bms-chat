@@ -781,3 +781,100 @@ re-measure on picker open all still work because the panel ref is unchanged.
 - Emoji scan of all new/modified frontend files → none.
 - Not verified in a real browser: clipboard permission flow, the actual
   offline→online auto-redirect timing, and cross-tab invite join.
+
+
+## Three UX Improvements — InviteModal / public invites / RoomInfoModal
+
+### Task 1 — InvitePanel is now a full-screen modal
+
+- `frontend/src/components/InvitePanel.jsx`: converted from an inline panel to a
+  self-contained modal. Root is
+  `fixed inset-0 z-[100] flex items-center justify-center p-4` with
+  `bg-black/60 backdrop-blur-md animate-fade-in`; the card is
+  `glass-panel-strong rounded-3xl p-6 sm:p-8 max-w-2xl w-[90vw] max-h-[90vh]
+  overflow-y-auto cozy-pop-in relative`. Backdrop click and a top-left close
+  button close it; Escape also closes (document keydown listener).
+- Sizing/typography upgraded: header lock/users icon in a 48px tile + title +
+  `#roomName`; copy button is a large full-width `btn-primary rounded-xl px-6
+  py-3 text-base hover:scale-105` with icon+label; expiry/max-uses selects use
+  `rounded-xl px-4 py-3 text-sm`; regenerate / disable are side-by-side
+  (`flex-col sm:flex-row`) with the danger button styled
+  `bg-error-500/10 hover:bg-error-500/20 text-error-500 border-error-500/20`;
+  the username invite is a large input + button (`input-sm rounded-xl px-4 py-3`);
+  the member list shows `@username`, join date, and admin/member role badges.
+- New `onClose` prop (required by callers) and `isPrivate` prop.
+- `frontend/src/components/RoomList.jsx`: removed the old inline modal wrapper
+  (backdrop + close button + max-w-md card) — `RoomList` now just renders
+  `<InvitePanel ... />` when `inviteRoom` is set. `inviteRoom` state changed from
+  a string name to `{ name, isPrivate }`. The "مدیریت دعوت" context item and the
+  bottom-of-sidebar button both pass `{ name, isPrivate }`.
+- All existing behaviour preserved: load members, copy link, generate/regenerate,
+  revoke, invite by username, member list.
+
+### Task 2 — invites enabled for public rooms too
+
+- Backend `routes/rooms.js` invite endpoints (`/:name/invite-link`,
+  `/:name/revoke-invite`, `/:name/members`, `/:name/invite-user`) never had an
+  `isPrivate` guard — they gate on room admin/member role only, so they already
+  work for public rooms. No backend change was required.
+- `RoomList.jsx`: the "مدیریت دعوت" and "کپی لینک دعوت" context items now show
+  for every non-DM room where the user is admin (was private-only). The
+  current-room "مدیریت دعوت" button drops the `isPrivate` check (still hidden for
+  DMs). `canManageInvite` = not DM + admin.
+- `InvitePanel.jsx`: works for both; for public rooms shows an info note
+  «این اتاق عمومی است و همه می‌توانند آن را ببینند. لینک دعوت همچنان قابل
+  استفاده است.» and uses the `UsersIcon` instead of the lock icon in the header.
+- Unchanged: private rooms stay hidden from search for non-members; public rooms
+  stay visible to everyone; both can have invite links.
+
+### Task 3 — RoomInfoModal (public vs private)
+
+- `frontend/src/components/RoomInfoModal.jsx` (new): full-screen modal in the
+  same style as the invite modal (`bg-black/60 backdrop-blur-md`, glass card
+  `rounded-3xl max-w-2xl w-[90vw]`, `cozy-pop-in`, close button + Escape +
+  backdrop click). Props: `roomName`, `onClose`, `onGetRoomInfo`, `onCreateInvite`,
+  `onJoin`, `onRemoveMember`, `currentUserId`.
+  - Shared: description (if any), member count, created date, creator username.
+  - PRIVATE + member: full member list with `Avatar`, `@username`, join date,
+    admin/member badge. Admins get an `XCircleIcon` remove button per non-admin,
+    non-self member (confirm dialog → `POST /:name/remove-member`, optimistic
+    list/count update). Admins also get a "کپی لینک دعوت" button (existing code)
+    or a "ساخت لینک دعوت" button when no code exists yet.
+  - PRIVATE + non-member: member list is replaced by "برای مشاهده اعضای این کانال
+    خصوصی باید عضو آن باشید."
+  - PUBLIC: shows the "این اتاق عمومی است — همه می‌توانند عضو شوند." note, a
+    "عضویت در اتاق" button when not a member, or a "شما عضو هستید" badge when a
+    member. Member list is never shown.
+- `ChatHeader.jsx`: new `onOpenRoomInfo` prop; the room title (`displayTitle`)
+  is now a button (only for group/channel rooms, `isGroupRoom`) that calls
+  `onOpenRoomInfo(roomName)`. DMs keep the plain title.
+- `Chat.jsx`: new `roomInfoName` state, passes `onOpenRoomInfo` to `ChatHeader`,
+  renders `<RoomInfoModal>` wired to `getRoomInfo`, `createInviteLink`,
+  `handleSwitchRoom` (join) and `removeRoomMember`.
+- `hooks/useChat.js`: added `getRoomInfo(roomName)` →
+  `GET /api/rooms/:name/info` and `removeRoomMember(roomName, userId)` →
+  `POST /api/rooms/:name/remove-member`; both exported.
+
+### Backend changes
+
+- `models/Room.js`: added optional `description` (String, trim, max 300, default '').
+- `routes/rooms.js`: `/info` rewritten as `handleRoomInfo` and mounted on both
+  `GET /info` (query `roomName`) and `GET /:name/info` for backwards-compat.
+  Returns `{ id, name, description, createdBy, createdByUsername, createdAt,
+  memberCount, isPrivate, isMember, role }`; includes `members[]` + `invite`
+  (admin-only `code`) **only** when the room is private AND the caller is a
+  member. Public rooms never expose members.
+- New `POST /:name/remove-member` (auth + `requireRoomAdmin`): validates the id,
+  rejects public rooms, the creator, and non-members, then filters the member
+  out. Returns `{ success: true }`.
+
+### Verification
+
+- `npx eslint src` → same 17 pre-existing errors / 4 warnings as before
+  (CallModal, ChatInput, Login, Register, VoiceMessage, useWebRTC, Profile,
+  Settings). Zero issues in InvitePanel, RoomInfoModal, RoomList, ChatHeader,
+  Chat.
+- `npm run build` → success (index 597.19 kB, CSS 183.74 kB).
+- `node --check` on `routes/rooms.js` and `models/Room.js` → OK.
+- Not verified in a real browser: the click-through from header → RoomInfoModal,
+  the remove-member confirm flow, and inviting into a public room end-to-end.

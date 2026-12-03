@@ -6,6 +6,7 @@ import ChatInput from './ChatInput';
 import ReplyBar from './ReplyBar';
 import TypingIndicator from './TypingIndicator';
 import RoomList from './RoomList';
+import RoomInfoModal from './RoomInfoModal';
 import NotificationDropdown from './NotificationDropdown';
 import WelcomeScreen from './WelcomeScreen';
 import LoadingSpinner from './LoadingSpinner';
@@ -30,6 +31,8 @@ export default function Chat({ chat, user, onLogout }) {
     createInviteLink,
     revokeInvite,
     getRoomMembers,
+    getRoomInfo,
+    removeRoomMember,
     inviteUserByUsername,
     switchRoom,
     leaveRoom,
@@ -58,6 +61,7 @@ export default function Chat({ chat, user, onLogout }) {
   const [gameRoomId, setGameRoomId] = useState(null);
   const [campsitesOpen, setCampsitesOpen] = useState(false);
   const [replyingTo, setReplyingTo] = useState(null);
+  const [roomInfoName, setRoomInfoName] = useState(null);
 
   const closeSidebar = useCallback(() => setSidebar(null), []);
 
@@ -267,6 +271,7 @@ export default function Chat({ chat, user, onLogout }) {
           inGroupCall={groupCall.callState !== 'idle'}
           onOpenGame={handleOpenGame}
           onBrowseCampsites={() => setCampsitesOpen(true)}
+          onOpenRoomInfo={(name) => { if (name) setRoomInfoName(name); }}
         />
       </div>
 
@@ -413,6 +418,19 @@ export default function Chat({ chat, user, onLogout }) {
           currentRoomId={currentRoom}
         />
       </Suspense>
+
+      {/* مودال اطلاعات اتاق */}
+      {roomInfoName && (
+        <RoomInfoModal
+          roomName={roomInfoName}
+          onClose={() => setRoomInfoName(null)}
+          onGetRoomInfo={getRoomInfo}
+          onCreateInvite={createInviteLink}
+          onJoin={(name) => handleSwitchRoom(name)}
+          onRemoveMember={removeRoomMember}
+          currentUserId={user?.id}
+        />
+      )}
 
       {/* سایدبار موبایل */}
       {sidebar && (

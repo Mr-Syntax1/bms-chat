@@ -18,6 +18,7 @@ export default function ChatHeader({
   inGroupCall = false,
   onOpenGame,
   onBrowseCampsites,
+  onOpenRoomInfo,
 }) {
 
   const handleProfileClick = () => {
@@ -72,7 +73,18 @@ export default function ChatHeader({
 
         <div className="min-w-0 flex flex-col justify-center">
           <h1 className="font-bold text-surface-50 truncate text-xs sm:text-sm lg:text-base max-w-[100px] sm:max-w-xs md:max-w-md lg:max-w-xl transition-all duration-300">
-            {displayTitle}
+            {isGroupRoom ? (
+              <button
+                type="button"
+                onClick={() => onOpenRoomInfo?.(roomName)}
+                className="truncate max-w-full text-right hover:text-primary-300 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 rounded"
+                title="اطلاعات اتاق"
+              >
+                {displayTitle}
+              </button>
+            ) : (
+              displayTitle
+            )}
           </h1>
 
           {/* 👈 این بخش از سایز sm به بالا نمایش داده می‌شود (تبلت و دسکتاپ) */}

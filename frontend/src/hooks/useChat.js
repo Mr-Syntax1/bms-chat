@@ -997,6 +997,28 @@ export function useChat() {
     }
   }, []);
 
+  const getRoomInfo = useCallback(async (roomName) => {
+    try {
+      return await apiRequest(`/api/rooms/${encodeURIComponent(roomName)}/info`);
+    } catch (err) {
+      console.error('[Chat] Get room info error:', err);
+      return { error: err.message };
+    }
+  }, []);
+
+  const removeRoomMember = useCallback(async (roomName, userId) => {
+    try {
+      const res = await apiRequest(`/api/rooms/${encodeURIComponent(roomName)}/remove-member`, {
+        method: 'POST',
+        body: JSON.stringify({ userId }),
+      });
+      return res;
+    } catch (err) {
+      console.error('[Chat] Remove member error:', err);
+      return { error: err.message };
+    }
+  }, []);
+
   const inviteUserByUsername = useCallback(async (roomName, username) => {
     try {
       return await apiRequest(`/api/rooms/${encodeURIComponent(roomName)}/invite-user`, {
@@ -1307,6 +1329,8 @@ export function useChat() {
     createInviteLink,
     revokeInvite,
     getRoomMembers,
+    getRoomInfo,
+    removeRoomMember,
     inviteUserByUsername,
     joinByInvite,
     searchRooms,

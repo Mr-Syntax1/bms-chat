@@ -38,6 +38,12 @@ const roomSchema = new mongoose.Schema({
         type: Boolean,
         default: false
     },
+    description: {
+        type: String,
+        trim: true,
+        maxlength: 300,
+        default: ''
+    },
     inviteCode: {
         type: String,
         unique: true,

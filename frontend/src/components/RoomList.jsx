@@ -341,7 +341,6 @@ export default function RoomList({
     const isCreator = room.createdBy === currentUser;
     const isMember = room.isMember !== false;
     const isDm = isDmRoom(room);
-    const isPrivateChannel = Boolean(room.isPrivate && !isDm);
     const isAdmin = room.role === 'admin' || isCreator;
 
     if (!isMember) {
@@ -350,11 +349,11 @@ export default function RoomList({
 
     const items = [];
 
-    if (isPrivateChannel && isAdmin) {
+    if (!isDm && isAdmin) {
       items.push({
         label: 'مدیریت دعوت',
         icon: <ManageIcon />,
-        onClick: () => setInviteRoom(room.name),
+        onClick: () => setInviteRoom({ name: room.name, isPrivate: Boolean(room.isPrivate) }),
       });
       items.push({
         label: 'کپی لینک دعوت',
@@ -385,7 +384,7 @@ export default function RoomList({
 
   const currentRoomIsDm = Boolean(currentRoomObj && isDmRoom(currentRoomObj));
   const canManageInvite = Boolean(
-    currentRoomObj && currentRoomObj.isPrivate && !currentRoomIsDm
+    currentRoomObj && !currentRoomIsDm
     && (currentRoomObj.role === 'admin' || currentRoomObj.createdBy === currentUser)
   );
 
@@ -546,12 +545,12 @@ export default function RoomList({
         )}
       </ul>
 
-      {/* مدیریت دعوت برای کانال خصوصی فعلی */}
+      {/* مدیریت دعوت برای اتاق فعلی */}
       {canManageInvite && (
         <div className="px-3 pt-3">
           <button
             type="button"
-            onClick={() => setInviteRoom(currentRoom)}
+            onClick={() => setInviteRoom({ name: currentRoom, isPrivate: Boolean(currentRoomObj?.isPrivate) })}
             className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-medium bg-primary-600/90 hover:bg-primary-600 text-white shadow-glow-primary transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
           >
             <UsersIcon className="w-4 h-4" />
@@ -648,37 +647,17 @@ export default function RoomList({
         onClose={closeContextMenu}
       />
 
-      {/* پنل مدیریت دعوت */}
+      {/* مودال مدیریت دعوت — تمام‌صفحه */}
       {inviteRoom && (
-        <div
-          className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in"
-          role="dialog"
-          aria-modal="true"
-          aria-label="مدیریت دعوت"
-          onClick={() => setInviteRoom(null)}
-        >
-          <div className="w-full max-w-md max-h-[90vh] overflow-y-auto scrollbar-thin" onClick={(e) => e.stopPropagation()}>
-            <div className="flex justify-end mb-2">
-              <button
-                type="button"
-                onClick={() => setInviteRoom(null)}
-                className="p-2 rounded-xl text-surface-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-                aria-label="بستن"
-              >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
-            <InvitePanel
-              roomName={inviteRoom}
-              onCreateInvite={onCreateInvite}
-              onRevokeInvite={onRevokeInvite}
-              onGetMembers={onGetMembers}
-              onInviteUser={onInviteUser}
-            />
-          </div>
-        </div>
+        <InvitePanel
+          roomName={inviteRoom.name}
+          isPrivate={inviteRoom.isPrivate}
+          onClose={() => setInviteRoom(null)}
+          onCreateInvite={onCreateInvite}
+          onRevokeInvite={onRevokeInvite}
+          onGetMembers={onGetMembers}
+          onInviteUser={onInviteUser}
+        />
       )}
     </div>
   );
