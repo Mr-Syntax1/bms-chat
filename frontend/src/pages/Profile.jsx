@@ -306,31 +306,60 @@ export default function Profile({ onClose, currentUser }) {
 
   if (loading) return <ProfileSkeleton />;
 
+  import { useNavigate } from "react-router-dom";
+
+  // بالای کامپوننت:
+  const navigate = useNavigate();
+
   if (error) {
     return (
-      <div className="flex flex-col items-center justify-center h-full text-center p-8 gap-5">
-        <div className="w-16 h-16 rounded-2xl bg-red-500/10 ring-1 ring-red-500/20 grid place-items-center text-red-400">
-          <Icon name="warning" className="w-8 h-8" />
-        </div>
-        <div>
-          <h3 className="font-bold text-surface-50">خطا در دریافت پروفایل</h3>
-          <p className="text-sm text-surface-400 mt-1">{error}</p>
-        </div>
-        <div className="flex flex-wrap justify-center gap-2">
-          <button
-            onClick={fetchProfile}
-            className="btn-primary px-6 py-2 rounded-xl cursor-pointer"
-          >
-            تلاش مجدد
-          </button>
-          {onClose && (
+      <div className="relative flex flex-col items-center justify-center h-full text-center p-8 overflow-hidden">
+        {/* درخشش پس‌زمینه */}
+        <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-72 h-72 rounded-full bg-red-500/10 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-24 right-0 w-56 h-56 rounded-full bg-primary-500/10 blur-3xl" />
+
+        <div className="relative flex flex-col items-center gap-6 max-w-sm w-full animate-fade-in">
+          {/* آیکون با حلقه‌های هاله‌ای */}
+          <div className="relative">
+            <span className="absolute inset-0 rounded-3xl bg-red-500/20 blur-xl animate-pulse" />
+            <div className="relative w-20 h-20 rounded-3xl bg-gradient-to-br from-red-500/20 to-red-500/5 ring-1 ring-red-500/30 grid place-items-center text-red-400 shadow-lg shadow-red-500/10 backdrop-blur-sm">
+              <Icon name="warning" className="w-10 h-10" />
+            </div>
+          </div>
+
+          {/* متن */}
+          <div className="space-y-2">
+            <h3 className="text-xl font-extrabold text-surface-50 tracking-tight">
+              خطا در دریافت پروفایل
+            </h3>
+            <p className="text-sm leading-6 text-surface-400">{error}</p>
+          </div>
+
+          {/* جداکننده */}
+          <div className="w-full h-px bg-gradient-to-r from-transparent via-white/10 to-transparent" />
+
+          {/* دکمه‌ها */}
+          <div className="flex flex-wrap justify-center gap-3 w-full">
             <button
-              onClick={onClose}
-              className="btn-ghost px-6 py-2 rounded-xl border border-white/10 cursor-pointer"
+              onClick={() => navigate("/chat")}
+              className="btn-primary group inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl font-medium cursor-pointer shadow-lg shadow-primary-500/20 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-primary-500/30 active:translate-y-0 active:scale-95"
             >
-              بستن
+              <Icon
+                name="home"
+                className="w-4 h-4 transition-transform duration-200 group-hover:-translate-x-0.5"
+              />
+              بازگشت به صفحه اصلی
             </button>
-          )}
+
+            {onClose && (
+              <button
+                onClick={onClose}
+                className="btn-ghost inline-flex items-center justify-center px-6 py-2.5 rounded-xl font-medium border border-white/10 bg-white/5 backdrop-blur-sm cursor-pointer transition-all duration-200 hover:bg-white/10 hover:border-white/20 active:scale-95"
+              >
+                بستن
+              </button>
+            )}
+          </div>
         </div>
       </div>
     );
