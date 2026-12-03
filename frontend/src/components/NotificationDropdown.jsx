@@ -27,9 +27,9 @@ export default function NotificationDropdown({
 
   // کلاس‌های ظاهری: اگر showNotifications false باشد، کامپوننت نامرئی می‌شود
   const containerClasses = `
-    fixed start-4 top-20 w-[min(24rem,calc(100vw-2rem))] 
+    fixed left-4 top-20 w-[min(24rem,calc(100vw-2rem))] 
     bg-surface-900 border border-white/10 rounded-2xl shadow-2xl z-50 
-    overflow-hidden origin-top-start
+    overflow-hidden origin-top-left
     transition-all duration-200 ease-out
     ${showNotifications && isVisible
       ? 'opacity-100 scale-100 translate-y-0 pointer-events-auto'
