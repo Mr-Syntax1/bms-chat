@@ -109,7 +109,16 @@ function App() {
         }
         setAuthLoading(false);
       })
-      .catch(() => setAuthLoading(false));
+      .catch((err) => {
+        // خطای شبکه (نه 401) → صفحه آفلاین، نه صفحه ورود
+        const networkFailure = err instanceof TypeError
+          || err?.message?.includes('Failed to fetch')
+          || (typeof navigator !== 'undefined' && navigator.onLine === false);
+        if (networkFailure && window.location.pathname !== '/offline') {
+          window.location.href = `/offline?from=${encodeURIComponent(window.location.pathname)}`;
+        }
+        setAuthLoading(false);
+      });
   }, []);
 
   const handleUserUpdate = (user, token) => {

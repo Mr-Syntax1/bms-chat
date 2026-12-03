@@ -971,3 +971,118 @@ re-measure on picker open all still work because the panel ref is unchanged.
 - Not verified in a real browser: the portal renders over the sidebar from the
   mobile drawer, the public-room join round-trip, and invite state surviving a
   hard refresh (needs the live backend/DB).
+
+
+## Three UI Refinements — invite modal / member profiles / public-room bio
+
+### Task 1 — members section hidden in the public-room invite modal
+
+- `frontend/src/components/InvitePanel.jsx`: the whole members block (divider,
+  «اعضا (N)» heading, «به‌روزرسانی» button, list, empty state) is now wrapped in
+  `{isPrivate && (...)}`. Public rooms show only: invite link, expiry/max-uses
+  settings, regenerate/disable, and the invite-by-username form. Private rooms
+  are unchanged.
+
+### Task 2 — clickable member avatar/username → profile
+
+- `frontend/src/components/RoomInfoModal.jsx`: added `useNavigate`. Each private
+  member row's avatar + `@username` + join date are wrapped in a `<button>` that
+  calls `navigate('/profile/<username>')` (same pattern as MessageBubble). The
+  role badge and the admin remove button remain OUTSIDE that button (siblings in
+  the row's right-hand column), so they never trigger navigation. Added
+  `cursor-pointer`, `hover:bg-white/5`, `rounded-lg`, RTL `text-right`, and
+  disabled the button when a legacy member has no username.
+
+### Task 3 — public-room info: editable bio + copyable invite link
+
+Backend:
+- `models/Room.js`: `description` maxlength tightened 300 → 200.
+- `routes/rooms.js`: new `PUT /:name/description` (auth + `requireRoomAdmin`):
+  validates `typeof description === 'string'` and `trim().length <= 200`, saves
+  the trimmed value, returns `{ success, description }`.
+- `handleRoomInfo` now attaches `invite` to any *member* (previously only private
+  admins): public-room members and private-room admins see the plaintext
+  `code`; private-room plain members still get `code: null`. `/info` already
+  returned `description`.
+- `GET /:name/invite-info` requirement relaxed from `requireRoomAdmin` to
+  `requireRoomMember` so any member can read the current invite code/url.
+
+Frontend:
+- `hooks/useChat.js`: new `updateRoomDescription(roomName, description)` →
+  `PUT /:name/description`; exported.
+- `Chat.jsx`: passes `getInviteInfo` and `updateRoomDescription` to
+  `RoomInfoModal` (`onGetInviteInfo`, `onUpdateDescription`).
+- `RoomInfoModal.jsx`:
+  - Bio section replaces the old static «این اتاق عمومی است…» text: admins get a
+    `textarea` (maxLength 200, 2 rows) + «ذخیره توضیحات» button (disabled while
+    saving or unchanged); non-admins see the description read-only or «توضیحاتی
+    برای این اتاق ثبت نشده است.».
+  - Fetches the invite link on open via `onGetInviteInfo` for every member and
+    renders a copyable `glass-panel` row (monospace url + `CopyIcon`) for BOTH
+    public and private info modals, replacing the dead green «شما عضو هستید»
+    badge. Clicking copies via the clipboard helper and fires a sileo toast. If
+    no link exists yet: admins get «ساخت لینک دعوت», others get a hint.
+  - Public non-members still see the «عضویت در اتاق» button.
+
+### Verification
+
+- `node --check` on `routes/rooms.js` and `models/Room.js` → OK.
+- `npx eslint` on InvitePanel / RoomInfoModal / Chat / useChat → 0 errors
+  (1 pre-existing `exhaustive-deps` warning in useChat). Full `npx eslint src`
+  unchanged at the 17-error / 4-warning baseline.
+- `npm run build` → success (index chunk re-built; no new chunk).
+- Not verified in a real browser: profile navigation from the member row, the
+  bio save round-trip between admin and non-admin, and clipboard copy of the
+  public-room invite link.
+
+
+## Two Fixes — username `@` removal + offline redirect
+
+### Fix 1 — removed `@` prefix from member usernames (two modals only)
+
+- `frontend/src/components/InvitePanel.jsx`: member row now renders
+  `{m.username}` instead of `@{m.username}`.
+- `frontend/src/components/RoomInfoModal.jsx`: member row now renders
+  `{m.username || 'کاربر'}` instead of `@{m.username || 'کاربر'}`.
+- No other files touched; DM titles (`گفتگو با …`) and other `@` usages are
+  unchanged.
+
+### Fix 2 — network failures now go to `/offline`, not `/login`
+
+Root cause: `apiRequest` only redirected to `/offline` when
+`navigator.onLine === false`. Real browser failures like
+`ERR_PROXY_CONNECTION_FAILED` / `ERR_NETWORK_CHANGED` (and Ably's
+`token request … Failed to fetch`) throw `TypeError` while `navigator.onLine`
+is still `true`, so the redirect was skipped. The failed `/auth/me` in `App.jsx`
+then left `authUser` null and the `/chat` route rendered `<Navigate to="/login">`.
+
+- `hooks/useChat.js`:
+  - `isNetworkError()` now also matches messages containing `Failed to fetch`,
+    `NetworkError`, `ERR_NETWORK`, `ERR_PROXY_CONNECTION_FAILED` (TypeError /
+    TypeError-name still matched).
+  - `redirectToOffline()` no longer requires the SPA navigator: if
+    `chatNavigator` is unset (before `NavigationBridge` mounts) it falls back to
+    `window.location.href`.
+  - `apiRequest` catch now redirects to `/offline` on ANY network error (removed
+    the `navigator.onLine === false` gate).
+- `App.jsx`: the `/auth/me` `.catch` inspects the error; a network failure
+  (TypeError / `Failed to fetch` / `navigator.onLine === false`) hard-redirects
+  to `/offline?from=…` instead of silently setting `authLoading=false` (which
+  led to `/login`). Non-network failures still just stop loading.
+- `main.jsx`: added a global `window` `offline` listener that hard-redirects to
+  `/offline?from=…` from any route. The `online` → back-navigation stays owned by
+  `OfflinePage` (which already auto-returns after 1.5s), avoiding a double
+  reload.
+- Existing pieces reused: `OfflinePage` (status dot, retry, back button, 1.5s
+  auto-redirect on `online`), `NetworkGuard`, the `/offline` route and the
+  `ErrorBoundary → OfflinePage` fallback. `Login.jsx` already routed a login
+  `TypeError` to `/offline`.
+
+### Verification
+
+- `npx eslint` on InvitePanel / RoomInfoModal / App / main / useChat → 0 errors
+  (2 pre-existing `exhaustive-deps` warnings on untouched lines). Full
+  `npx eslint src` unchanged at the 17-error / 4-warning baseline.
+- `npm run build` → success (PWA precache regenerated).
+- Not verified in a real browser: hard disconnect → `/offline` from a live
+  session, and reconnect auto-return timing.

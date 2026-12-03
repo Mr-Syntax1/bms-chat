@@ -513,8 +513,13 @@ async function handleRoomInfo(req, res) {
           joinedAt: m.joinedAt,
         };
       });
+    }
+
+    // لینک دعوت: برای اعضای اتاق عمومی همه، و برای اتاق خصوصی فقط ادمین
+    if (isMember) {
+      const canSeeCode = !isPrivate || role === 'admin';
       payload.invite = {
-        code: role === 'admin' ? room.inviteCode || null : null,
+        code: canSeeCode ? room.inviteCode || null : null,
         expiresAt: room.inviteCodeExpires || null,
         maxUses: room.inviteCodeMaxUses || 0,
         uses: room.inviteCodeUses || 0,
@@ -530,6 +535,23 @@ async function handleRoomInfo(req, res) {
 
 roomsRouter.get('/info', authMiddleware, handleRoomInfo);
 roomsRouter.get('/:name/info', authMiddleware, handleRoomInfo);
+
+// ویرایش توضیحات اتاق — فقط ادمین
+roomsRouter.put('/:name/description', authMiddleware, requireRoomAdmin, async (req, res) => {
+  try {
+    const { description } = req.body || {};
+    if (typeof description !== 'string' || description.trim().length > 200) {
+      return res.status(400).json({ error: 'توضیحات نامعتبر است' });
+    }
+    const room = req.room;
+    room.description = description.trim();
+    await room.save();
+    res.json({ success: true, description: room.description });
+  } catch (err) {
+    console.error('Update description error:', err);
+    res.status(500).json({ error: 'خطای سرور' });
+  }
+});
 
 // ---------------------------------------------------------------------------
 // مدیریت دعوت — فقط ادمین اتاق
@@ -566,8 +588,8 @@ roomsRouter.post('/:name/invite-link', authMiddleware, requireRoomAdmin, async (
   }
 });
 
-// وضعیت فعلی لینک دعوت — فقط ادمین (برای ماندگاری پس از رفرش)
-roomsRouter.get('/:name/invite-info', authMiddleware, requireRoomAdmin, async (req, res) => {
+// وضعیت فعلی لینک دعوت — برای همه اعضا (ادمین و عضو)
+roomsRouter.get('/:name/invite-info', authMiddleware, requireRoomMember, async (req, res) => {
   try {
     const room = req.room;
     const code = room.inviteCode || null;

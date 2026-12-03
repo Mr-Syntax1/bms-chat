@@ -50,15 +50,26 @@ export function setUnauthorizedHandler(fn) {
 function isNetworkError(err) {
   if (!err) return false;
   if (err.name === 'AbortError') return false;
-  // fetch در مرورگر هنگام قطع شبکه TypeError پرتاب می‌کند
-  return err instanceof TypeError || err.name === 'TypeError';
+  if (err instanceof TypeError || err.name === 'TypeError') return true;
+  const msg = typeof err.message === 'string' ? err.message : '';
+  return (
+    msg.includes('Failed to fetch') ||
+    msg.includes('NetworkError') ||
+    msg.includes('ERR_NETWORK') ||
+    msg.includes('ERR_PROXY_CONNECTION_FAILED')
+  );
 }
 
 function redirectToOffline() {
-  if (typeof window === 'undefined' || !chatNavigator) return;
+  if (typeof window === 'undefined') return;
   if (window.location.pathname === '/offline') return;
   const from = `${window.location.pathname}${window.location.search}`;
-  chatNavigator(`/offline?from=${encodeURIComponent(from)}`, { replace: true });
+  if (chatNavigator) {
+    chatNavigator(`/offline?from=${encodeURIComponent(from)}`, { replace: true });
+    return;
+  }
+  // اگر NavigationBridge هنوز mount نشده، مستقیم با location برو
+  window.location.href = `/offline?from=${encodeURIComponent(from)}`;
 }
 
 export async function apiRequest(endpoint, options = {}) {
@@ -90,8 +101,7 @@ export async function apiRequest(endpoint, options = {}) {
   } catch (err) {
     if (err.name === 'AbortError') throw new Error('زمان درخواست به پایان رسید', err);
     if (isNetworkError(err)) {
-      const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
-      if (offline) redirectToOffline();
+      redirectToOffline();
     }
     throw err;
   } finally {
@@ -1015,6 +1025,18 @@ export function useChat() {
     }
   }, []);
 
+  const updateRoomDescription = useCallback(async (roomName, description) => {
+    try {
+      return await apiRequest(`/api/rooms/${encodeURIComponent(roomName)}/description`, {
+        method: 'PUT',
+        body: JSON.stringify({ description }),
+      });
+    } catch (err) {
+      console.error('[Chat] Update description error:', err);
+      return { error: err.message };
+    }
+  }, []);
+
   const joinRoomByName = useCallback(async (roomName) => {
     try {
       const res = await apiRequest(`/api/rooms/${encodeURIComponent(roomName)}/join`, {
@@ -1360,6 +1382,7 @@ export function useChat() {
     getRoomInfo,
     getInviteInfo,
     joinRoomByName,
+    updateRoomDescription,
     removeRoomMember,
     inviteUserByUsername,
     joinByInvite,

@@ -17,6 +17,14 @@ if (typeof window !== 'undefined') {
   window.addEventListener('appinstalled', () => {
     window.__deferredInstallPrompt = null;
   });
+
+  // قطع شبکه: به صفحه آفلاین برو (بازگشت پس از وصل شدن در OfflinePage انجام می‌شود)
+  window.addEventListener('offline', () => {
+    if (window.location.pathname !== '/offline') {
+      const from = `${window.location.pathname}${window.location.search}`;
+      window.location.href = `/offline?from=${encodeURIComponent(from)}`;
+    }
+  });
 }
 
 createRoot(document.getElementById('root')).render(

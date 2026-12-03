@@ -34,6 +34,7 @@ export default function Chat({ chat, user, onLogout }) {
     getRoomInfo,
     getInviteInfo,
     joinRoomByName,
+    updateRoomDescription,
     removeRoomMember,
     inviteUserByUsername,
     switchRoom,
@@ -439,7 +440,9 @@ export default function Chat({ chat, user, onLogout }) {
           roomName={roomInfoName}
           onClose={() => setRoomInfoName(null)}
           onGetRoomInfo={getRoomInfo}
+          onGetInviteInfo={getInviteInfo}
           onCreateInvite={createInviteLink}
+          onUpdateDescription={updateRoomDescription}
           onJoin={handleJoinRoomByName}
           onRemoveMember={removeRoomMember}
           currentUserId={user?.id}

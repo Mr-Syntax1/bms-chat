@@ -406,52 +406,55 @@ export default function InvitePanel({
           </form>
         </section>
 
-        <div className="border-t border-white/10 mb-6" />
-
-        {/* بخش ۵: اعضا */}
-        <section className="space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-medium text-surface-300">اعضا ({members.length})</span>
-            <button
-              type="button"
-              onClick={loadMembers}
-              className="text-xs text-primary-300 hover:text-primary-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 rounded"
-            >
-              به‌روزرسانی
-            </button>
-          </div>
-          {loading ? (
-            <p className="text-sm text-surface-500">در حال بارگذاری...</p>
-          ) : members.length === 0 ? (
-            <p className="text-sm text-surface-500">عضوی یافت نشد.</p>
-          ) : (
-            <ul className="space-y-2 max-h-64 overflow-y-auto scrollbar-thin">
-              {members.map((m) => (
-                <li
-                  key={m.userId}
-                  className="flex items-center justify-between gap-3 bg-surface-900/50 border border-white/5 rounded-xl px-4 py-3"
+        {/* بخش ۵: اعضا — فقط برای اتاق خصوصی */}
+        {isPrivate && (
+          <>
+            <div className="border-t border-white/10 mb-6" />
+            <section className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium text-surface-300">اعضا ({members.length})</span>
+                <button
+                  type="button"
+                  onClick={loadMembers}
+                  className="text-xs text-primary-300 hover:text-primary-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 rounded"
                 >
-                  <div className="min-w-0">
-                    <span className="block text-sm text-surface-100 truncate">@{m.username}</span>
-                    {m.joinedAt && (
-                      <span className="block text-[11px] text-surface-500 mt-0.5">
-                        عضویت از {formatJoined(m.joinedAt)}
+                  به‌روزرسانی
+                </button>
+              </div>
+              {loading ? (
+                <p className="text-sm text-surface-500">در حال بارگذاری...</p>
+              ) : members.length === 0 ? (
+                <p className="text-sm text-surface-500">عضوی یافت نشد.</p>
+              ) : (
+                <ul className="space-y-2 max-h-64 overflow-y-auto scrollbar-thin">
+                  {members.map((m) => (
+                    <li
+                      key={m.userId}
+                      className="flex items-center justify-between gap-3 bg-surface-900/50 border border-white/5 rounded-xl px-4 py-3"
+                    >
+                      <div className="min-w-0">
+                        <span className="block text-sm text-surface-100 truncate">{m.username}</span>
+                        {m.joinedAt && (
+                          <span className="block text-[11px] text-surface-500 mt-0.5">
+                            عضویت از {formatJoined(m.joinedAt)}
+                          </span>
+                        )}
+                      </div>
+                      <span
+                        className={`shrink-0 text-[11px] px-2.5 py-1 rounded-lg font-medium ${m.role === 'admin'
+                          ? 'bg-primary-500/15 text-primary-300 ring-1 ring-inset ring-primary-500/30'
+                          : 'bg-surface-800 text-surface-400 ring-1 ring-inset ring-white/5'
+                          }`}
+                      >
+                        {m.role === 'admin' ? 'مدیر' : 'عضو'}
                       </span>
-                    )}
-                  </div>
-                  <span
-                    className={`shrink-0 text-[11px] px-2.5 py-1 rounded-lg font-medium ${m.role === 'admin'
-                      ? 'bg-primary-500/15 text-primary-300 ring-1 ring-inset ring-primary-500/30'
-                      : 'bg-surface-800 text-surface-400 ring-1 ring-inset ring-white/5'
-                      }`}
-                  >
-                    {m.role === 'admin' ? 'مدیر' : 'عضو'}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </>
+        )}
       </div>
     </div>,
     document.body,

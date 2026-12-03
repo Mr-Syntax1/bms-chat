@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useNavigate } from 'react-router-dom';
 import { sileo } from 'sileo';
 import Avatar from './Avatar';
 import {
@@ -8,7 +9,6 @@ import {
   LockIcon,
   ClockIcon,
   AlertTriangleIcon,
-  CheckCircleIcon,
   XCircleIcon,
 } from './icons';
 
@@ -19,27 +19,25 @@ function formatDate(value) {
   return date.toLocaleDateString('fa-IR', { year: 'numeric', month: 'long', day: 'numeric' });
 }
 
-function CopyLinkButton({ url }) {
-  const [copied, setCopied] = useState(false);
+function copyToClipboard(text) {
+  if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(text);
+  const el = document.createElement('textarea');
+  el.value = text;
+  el.setAttribute('readonly', '');
+  el.style.position = 'absolute';
+  el.style.left = '-9999px';
+  document.body.appendChild(el);
+  el.select();
+  document.execCommand('copy');
+  document.body.removeChild(el);
+  return Promise.resolve();
+}
 
+function CopyableInviteLink({ url }) {
   const handleCopy = useCallback(async () => {
     try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(url);
-      } else {
-        const el = document.createElement('textarea');
-        el.value = url;
-        el.setAttribute('readonly', '');
-        el.style.position = 'absolute';
-        el.style.left = '-9999px';
-        document.body.appendChild(el);
-        el.select();
-        document.execCommand('copy');
-        document.body.removeChild(el);
-      }
-      setCopied(true);
-      sileo.success({ title: 'کپی شد', description: 'لینک دعوت کپی شد.' });
-      setTimeout(() => setCopied(false), 1800);
+      await copyToClipboard(url);
+      sileo.success({ title: 'لینک دعوت کپی شد' });
     } catch {
       sileo.error({ title: 'خطا', description: 'کپی لینک ممکن نشد.' });
     }
@@ -49,14 +47,11 @@ function CopyLinkButton({ url }) {
     <button
       type="button"
       onClick={handleCopy}
-      className={`inline-flex items-center justify-center gap-2 w-full rounded-xl px-6 py-3 text-base font-medium transition-all duration-200 hover:scale-[1.02] active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 ${
-        copied
-          ? 'bg-success-500/15 text-success-500 ring-1 ring-inset ring-success-500/30'
-          : 'btn-primary'
-      }`}
+      className="w-full glass-panel rounded-xl px-4 py-3 flex items-center justify-between gap-2 cursor-pointer hover:bg-white/5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+      aria-label="کپی لینک دعوت"
     >
-      {copied ? <CheckCircleIcon className="w-5 h-5" /> : <CopyIcon className="w-5 h-5" />}
-      {copied ? 'کپی شد' : 'کپی لینک دعوت'}
+      <span className="truncate text-sm text-surface-300 font-mono" dir="ltr">{url}</span>
+      <CopyIcon className="w-5 h-5 shrink-0 text-primary-400" />
     </button>
   );
 }
@@ -77,16 +72,22 @@ export default function RoomInfoModal({
   roomName,
   onClose,
   onGetRoomInfo,
+  onGetInviteInfo,
   onCreateInvite,
+  onUpdateDescription,
   onJoin,
   onRemoveMember,
   currentUserId,
 }) {
+  const navigate = useNavigate();
   const [info, setInfo] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [removingId, setRemovingId] = useState(null);
+  const [inviteInfo, setInviteInfo] = useState(null);
+  const [bioDraft, setBioDraft] = useState('');
+  const [savingBio, setSavingBio] = useState(false);
 
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
 
@@ -95,12 +96,25 @@ export default function RoomInfoModal({
     (async () => {
       const res = await onGetRoomInfo?.(roomName);
       if (cancelled) return;
-      if (res?.room) setInfo(res.room);
-      else if (res?.error) setError(res.error);
+      if (res?.room) {
+        setInfo(res.room);
+        setBioDraft(res.room.description || '');
+      } else if (res?.error) setError(res.error);
       setLoading(false);
     })();
     return () => { cancelled = true; };
   }, [roomName, onGetRoomInfo]);
+
+  // لینک دعوت را برای همه اعضا می‌گیریم تا قابل کپی باشد
+  useEffect(() => {
+    let cancelled = false;
+    if (!roomName || !onGetInviteInfo) return undefined;
+    (async () => {
+      const res = await onGetInviteInfo(roomName);
+      if (!cancelled && res?.success) setInviteInfo(res);
+    })();
+    return () => { cancelled = true; };
+  }, [roomName, onGetInviteInfo]);
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -122,7 +136,10 @@ export default function RoomInfoModal({
     }
     sileo.success({ title: 'عضو شدید', description: 'با موفقیت به اتاق پیوستید.' });
     const infoRes = await onGetRoomInfo?.(roomName);
-    if (infoRes?.room) setInfo(infoRes.room);
+    if (infoRes?.room) {
+      setInfo(infoRes.room);
+      setBioDraft(infoRes.room.description || '');
+    }
     setBusy(false);
   }, [roomName, onJoin, onGetRoomInfo]);
 
@@ -143,12 +160,28 @@ export default function RoomInfoModal({
     setRemovingId(null);
   }, [roomName, onRemoveMember]);
 
+  const handleSaveBio = useCallback(async () => {
+    if (!roomName) return;
+    setSavingBio(true);
+    const res = await onUpdateDescription?.(roomName, bioDraft.trim());
+    if (res?.error) {
+      sileo.error({ title: 'خطا', description: res.error });
+    } else {
+      const value = res?.description ?? bioDraft.trim();
+      setInfo((prev) => (prev ? { ...prev, description: value } : prev));
+      setBioDraft(value);
+      sileo.success({ title: 'ذخیره شد', description: 'توضیحات اتاق به‌روزرسانی شد.' });
+    }
+    setSavingBio(false);
+  }, [roomName, onUpdateDescription, bioDraft]);
+
   const isPrivate = Boolean(info?.isPrivate);
   const isMember = Boolean(info?.isMember);
   const isAdmin = info?.role === 'admin';
-  const inviteUrl = info?.invite?.code ? `${origin}/invite/${info.invite.code}` : '';
+  const inviteCode = inviteInfo?.inviteCode || info?.invite?.code || null;
+  const inviteUrl = inviteCode ? `${origin}/invite/${inviteCode}` : '';
 
-  const handleCopyInvite = useCallback(async () => {
+  const handleCreateInvite = useCallback(async () => {
     if (inviteUrl) return;
     setBusy(true);
     const res = await onCreateInvite?.(roomName, { expiresIn: '7d', maxUses: 0 });
@@ -156,6 +189,7 @@ export default function RoomInfoModal({
       sileo.error({ title: 'خطا', description: res.error });
     } else if (res?.inviteCode) {
       setInfo((prev) => prev ? { ...prev, invite: { ...prev.invite, code: res.inviteCode } } : prev);
+      setInviteInfo((prev) => ({ ...(prev || {}), success: true, inviteCode: res.inviteCode }));
     }
     setBusy(false);
   }, [inviteUrl, roomName, onCreateInvite]);
@@ -209,11 +243,34 @@ export default function RoomInfoModal({
           <p className="text-sm text-surface-500 text-center py-8">در حال بارگذاری...</p>
         ) : info ? (
           <>
-            {info.description && (
-              <p className="text-sm text-surface-300 bg-surface-900/40 border border-white/5 rounded-xl px-4 py-3 mb-4">
-                {info.description}
-              </p>
-            )}
+            {/* توضیحات اتاق — ادمین قابل ویرایش، بقیه فقط خواندنی */}
+            <section className="mb-6 space-y-2">
+              <label className="block text-xs text-surface-400">توضیحات اتاق</label>
+              {isAdmin ? (
+                <>
+                  <textarea
+                    value={bioDraft}
+                    onChange={(e) => setBioDraft(e.target.value)}
+                    maxLength={200}
+                    rows={2}
+                    placeholder="درباره این اتاق بنویسید..."
+                    className="w-full bg-surface-800/60 border border-white/10 rounded-xl px-4 py-3 text-sm text-surface-50 focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none resize-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleSaveBio}
+                    disabled={savingBio || bioDraft.trim() === (info.description || '')}
+                    className="btn-primary rounded-xl px-5 py-2.5 text-sm cursor-pointer disabled:opacity-50"
+                  >
+                    {savingBio ? 'در حال ذخیره...' : 'ذخیره توضیحات'}
+                  </button>
+                </>
+              ) : (
+                <p className="text-sm text-surface-300 leading-relaxed">
+                  {info.description || 'توضیحاتی برای این اتاق ثبت نشده است.'}
+                </p>
+              )}
+            </section>
 
             <div className="space-y-2 mb-6">
               <InfoRow icon={<UsersIcon className="w-4 h-4" />} label="تعداد اعضا" value={`${info.memberCount} نفر`} />
@@ -240,15 +297,21 @@ export default function RoomInfoModal({
                             key={m.id}
                             className="flex items-center justify-between gap-3 bg-surface-900/50 border border-white/5 rounded-xl px-3 py-2.5"
                           >
-                            <div className="flex items-center gap-2.5 min-w-0">
+                            <button
+                              type="button"
+                              onClick={() => m.username && navigate(`/profile/${encodeURIComponent(m.username)}`)}
+                              disabled={!m.username}
+                              className="flex items-center gap-2.5 min-w-0 flex-1 text-right cursor-pointer hover:bg-white/5 rounded-lg p-1.5 -m-1.5 transition-colors disabled:cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+                              aria-label={`مشاهده پروفایل ${m.username || ''}`}
+                            >
                               <Avatar username={m.username} avatarIndex={m.avatarIndex} size="xs" />
                               <div className="min-w-0">
-                                <span className="block text-sm text-surface-100 truncate">@{m.username || 'کاربر'}</span>
+                                <span className="block text-sm text-surface-100 truncate">{m.username || 'کاربر'}</span>
                                 <span className="block text-[11px] text-surface-500">
                                   عضویت از {formatDate(m.joinedAt)}
                                 </span>
                               </div>
-                            </div>
+                            </button>
                             <div className="flex items-center gap-2 shrink-0">
                               <span
                                 className={`text-[11px] px-2.5 py-1 rounded-lg font-medium ${m.role === 'admin'
@@ -277,50 +340,56 @@ export default function RoomInfoModal({
                     </ul>
                   </section>
 
-                  {isAdmin && (
-                    <section className="space-y-2">
-                      <h3 className="text-sm font-semibold text-surface-200">لینک دعوت</h3>
-                      {inviteUrl ? (
-                        <CopyLinkButton url={inviteUrl} />
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={handleCopyInvite}
-                          disabled={busy}
-                          className="btn-primary w-full rounded-xl px-6 py-3 text-base disabled:opacity-50 cursor-pointer"
-                        >
-                          ساخت لینک دعوت
-                        </button>
-                      )}
-                    </section>
-                  )}
+                  <section className="space-y-2">
+                    <h3 className="text-sm font-semibold text-surface-200">لینک دعوت</h3>
+                    {inviteUrl ? (
+                      <CopyableInviteLink url={inviteUrl} />
+                    ) : isAdmin ? (
+                      <button
+                        type="button"
+                        onClick={handleCreateInvite}
+                        disabled={busy}
+                        className="btn-primary w-full rounded-xl px-6 py-3 text-base disabled:opacity-50 cursor-pointer"
+                      >
+                        ساخت لینک دعوت
+                      </button>
+                    ) : (
+                      <p className="text-xs text-surface-500">لینک دعوتی هنوز ساخته نشده است.</p>
+                    )}
+                  </section>
                 </>
               ) : (
                 <p className="text-sm text-surface-400 bg-surface-900/40 border border-dashed border-white/10 rounded-xl px-4 py-4">
                   برای مشاهده اعضای این کانال خصوصی باید عضو آن باشید.
                 </p>
               )
-            ) : (
-              <>
-                <p className="text-sm text-primary-200 bg-primary-500/10 border border-primary-500/20 rounded-xl px-4 py-3 mb-6">
-                  این اتاق عمومی است — همه می‌توانند عضو شوند.
-                </p>
-                {isMember ? (
-                  <div className="inline-flex items-center justify-center gap-2 w-full rounded-xl px-6 py-3 text-base font-medium bg-success-500/10 text-success-500 ring-1 ring-inset ring-success-500/30">
-                    <CheckCircleIcon className="w-5 h-5" />
-                    شما عضو هستید
-                  </div>
-                ) : (
+            ) : isMember ? (
+              <section className="space-y-2">
+                <h3 className="text-sm font-semibold text-surface-200">لینک دعوت</h3>
+                {inviteUrl ? (
+                  <CopyableInviteLink url={inviteUrl} />
+                ) : isAdmin ? (
                   <button
                     type="button"
-                    onClick={handleJoin}
+                    onClick={handleCreateInvite}
                     disabled={busy}
                     className="btn-primary w-full rounded-xl px-6 py-3 text-base disabled:opacity-50 cursor-pointer"
                   >
-                    عضویت در اتاق
+                    ساخت لینک دعوت
                   </button>
+                ) : (
+                  <p className="text-xs text-surface-500">لینک دعوتی هنوز ساخته نشده است.</p>
                 )}
-              </>
+              </section>
+            ) : (
+              <button
+                type="button"
+                onClick={handleJoin}
+                disabled={busy}
+                className="btn-primary w-full rounded-xl px-6 py-3 text-base disabled:opacity-50 cursor-pointer"
+              >
+                عضویت در اتاق
+              </button>
             )}
           </>
         ) : null}
