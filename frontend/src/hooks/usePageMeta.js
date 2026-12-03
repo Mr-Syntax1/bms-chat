@@ -2,8 +2,8 @@ import { useEffect } from 'react';
 
 export const BASE_OG_IMAGE = '/NeonPurpleBMSCosmicWelcomeBanner.webp';
 export const BASE_ICON = '/pwa-192x192.png';
-export const THEME_COLOR = '#09090b';
-export const BACKGROUND_COLOR = '#09090b';
+export const THEME_COLOR = '#6366f1';
+export const BACKGROUND_COLOR = '#0f172a';
 
 function setMeta(name, content, property = false) {
   if (typeof content !== 'string') return;
