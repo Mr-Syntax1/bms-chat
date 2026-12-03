@@ -5,6 +5,7 @@ import dotenv from 'dotenv';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { connectDB } from './config/db.js';
+import { migrateLegacyRoomMembers } from './utils/migrateRoomMembers.js';
 // Routes
 import { authRouter } from './routes/auth.js';
 import { uploadRouter } from './routes/upload.js';
@@ -64,6 +65,11 @@ app.get('*', (req, res, next) => {
 
 async function start() {
   await connectDB();
+  try {
+    await migrateLegacyRoomMembers();
+  } catch (err) {
+    console.error('[Migration] Room members migration failed:', err.message);
+  }
   const PORT = process.env.PORT || 3000;
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`Server listening on port ${PORT}`);

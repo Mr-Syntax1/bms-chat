@@ -1,6 +1,15 @@
 import { useState, useRef, useEffect, useCallback, useMemo, memo } from 'react';
 import ContextMenu from './ContextMenu';
 import Avatar from './Avatar';
+import InvitePanel from './InvitePanel';
+import { sileo } from 'sileo';
+import { LockIcon, CopyIcon, UsersIcon } from './icons';
+
+const isDmRoom = (room) => {
+  if (!room) return false;
+  if (typeof room.isDm === 'boolean') return room.isDm;
+  return Boolean(room.isPrivate && (room.dmPartnerId || room.dmPartnerUsername));
+};
 
 // RoomItem با memo — فقط وقتی props تغییر کنه رندر می‌شه
 const RoomItem = memo(function RoomItem({
@@ -15,21 +24,22 @@ const RoomItem = memo(function RoomItem({
   onlineUserMap = new Map(),
 }) {
   const isCurrentRoom = room.name === currentRoom;
-  const isPrivate = room.isPrivate;
+  const isDm = isDmRoom(room);
+  const isPrivateChannel = Boolean(room.isPrivate && !isDm);
 
   // O(1) lookup به جای O(n) .some()
-  const partnerOnline = isPrivate && room.dmPartnerUsername
+  const partnerOnline = isDm && room.dmPartnerUsername
     ? onlineUserMap.has(room.dmPartnerUsername)
     : false;
 
   const handleItemClick = useCallback(() => {
-    if (isPrivate && room.dmPartnerId && onOpenDM) {
+    if (isDm && room.dmPartnerId && onOpenDM) {
       onOpenDM(room.dmPartnerId, room.dmPartnerUsername);
       onAfterClick?.();
     } else {
       onSwitch(room.name);
     }
-  }, [isPrivate, room.dmPartnerId, room.dmPartnerUsername, onOpenDM, onAfterClick, onSwitch, room.name]);
+  }, [isDm, room.dmPartnerId, room.dmPartnerUsername, onOpenDM, onAfterClick, onSwitch, room.name]);
 
   const handleProfileClick = useCallback((e) => {
     e.stopPropagation();
@@ -56,9 +66,10 @@ const RoomItem = memo(function RoomItem({
           onClick={handleItemClick}
           className="flex-1 min-w-0 text-right px-3 py-2.5 flex items-center gap-2 cursor-pointer"
           aria-current={isCurrentRoom ? 'true' : 'false'}
+          aria-label={isPrivateChannel ? `کانال خصوصی ${room.name}` : room.name}
         >
           <div className="relative shrink-0">
-            {isPrivate ? (
+            {isDm ? (
               <Avatar
                 username={room.dmPartnerUsername}
                 avatarIndex={room.avatarIndex}
@@ -66,18 +77,20 @@ const RoomItem = memo(function RoomItem({
                 size="sm"
                 status={partnerOnline ? 'online' : 'offline'}
               />
+            ) : isPrivateChannel ? (
+              <LockIcon className="w-5 h-5 opacity-70 group-hover:opacity-100 transition-opacity" />
             ) : (
-              <svg className="w-5 h-5 opacity-60 group-hover:opacity-100 transition-opacity" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-5 h-5 opacity-60 group-hover:opacity-100 transition-opacity" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
               </svg>
             )}
           </div>
 
           <span className="min-w-0 flex-1">
-            <span className="block truncate">
-              {isPrivate ? room.dmPartnerUsername || '@' : `#${room.name}`}
+            <span className={`block truncate ${isPrivateChannel ? 'italic' : ''}`}>
+              {isDm ? room.dmPartnerUsername || '@' : `#${room.name}`}
             </span>
-            {isPrivate && showPartnerStatus && (
+            {isDm && showPartnerStatus && (
               <span className={`inline-flex items-center gap-1 mt-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-medium w-fit ${partnerOnline ? 'bg-green-500/15 text-green-300 ring-1 ring-inset ring-green-500/30' : 'bg-surface-700/60 text-surface-300 ring-1 ring-inset ring-white/5'}`}>
                 <span className={`w-1.5 h-1.5 rounded-full ${partnerOnline ? 'bg-green-400' : 'bg-surface-400'}`} />
                 {partnerOnline ? 'آنلاین' : 'آفلاین'}
@@ -86,7 +99,7 @@ const RoomItem = memo(function RoomItem({
           </span>
         </button>
 
-        {isPrivate && onOpenProfile && room.dmPartnerUsername && (
+        {isDm && onOpenProfile && room.dmPartnerUsername && (
           <button
             type="button"
             onClick={handleProfileClick}
@@ -94,7 +107,7 @@ const RoomItem = memo(function RoomItem({
             title="مشاهده پروفایل"
             aria-label="مشاهده پروفایل"
           >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
             </svg>
           </button>
@@ -106,22 +119,25 @@ const RoomItem = memo(function RoomItem({
 
 //  آیکون‌های memo شده
 const DeleteIcon = memo(() => (
-  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
   </svg>
 ));
 
 const LeaveIcon = memo(() => (
-  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
   </svg>
 ));
 
 const JoinIcon = memo(() => (
-  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
   </svg>
 ));
+
+const ManageIcon = memo(() => <UsersIcon className="w-5 h-5" />);
+const CopyLinkIcon = memo(() => <CopyIcon className="w-5 h-5" />);
 
 // ============================================================
 // کامپوننت اصلی
@@ -137,10 +153,15 @@ export default function RoomList({
   onOpenDM,
   onSearchRooms,
   onOpenProfile,
+  onCreateInvite,
+  onRevokeInvite,
+  onGetMembers,
+  onInviteUser,
   currentUser,
   onClose
 }) {
   const [newRoom, setNewRoom] = useState('');
+  const [newRoomPrivate, setNewRoomPrivate] = useState(false);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
   const [showCreate, setShowCreate] = useState(false);
@@ -148,6 +169,7 @@ export default function RoomList({
   const [searchResults, setSearchResults] = useState([]);
   const [userResults, setUserResults] = useState([]);
   const [showSearch, setShowSearch] = useState(false);
+  const [inviteRoom, setInviteRoom] = useState(null);
   const searchTimeoutRef = useRef(null);
   const inputRef = useRef(null);
   const [contextMenu, setContextMenu] = useState({ x: null, y: null, room: null });
@@ -168,13 +190,18 @@ export default function RoomList({
     [showSearch, searchResults, rooms]
   );
 
-  const privateRooms = useMemo(
-    () => displayRooms.filter(r => r.isPrivate),
+  const dmRooms = useMemo(
+    () => displayRooms.filter((r) => isDmRoom(r)),
+    [displayRooms]
+  );
+
+  const privateChannels = useMemo(
+    () => displayRooms.filter((r) => r.isPrivate && !isDmRoom(r)),
     [displayRooms]
   );
 
   const publicRooms = useMemo(
-    () => displayRooms.filter(r => !r.isPrivate),
+    () => displayRooms.filter((r) => !r.isPrivate),
     [displayRooms]
   );
 
@@ -188,10 +215,12 @@ export default function RoomList({
     [currentRoomObj, currentUser]
   );
 
-  const hasPrivateRooms = privateRooms.length > 0;
+  const hasDmRooms = dmRooms.length > 0;
+  const hasPrivateChannels = privateChannels.length > 0;
   const hasPublicRooms = publicRooms.length > 0;
   const hasSearchResults = searchResults.length > 0;
   const hasUserResults = userResults.length > 0;
+  const hasGroupedRooms = hasDmRooms || hasPrivateChannels || hasPublicRooms;
 
   useEffect(() => {
     if (showCreate) {
@@ -204,14 +233,15 @@ export default function RoomList({
     if (!newRoom.trim()) return;
     setCreating(true);
     setError('');
-    const res = await onCreate(newRoom.trim());
+    const res = await onCreate(newRoom.trim(), newRoomPrivate);
     if (res.error) setError(res.error);
     else {
       setNewRoom('');
+      setNewRoomPrivate(false);
       setShowCreate(false);
     }
     setCreating(false);
-  }, [newRoom, onCreate]);
+  }, [newRoom, newRoomPrivate, onCreate]);
 
   const clearSearch = useCallback(() => {
     setSearchQuery('');
@@ -271,22 +301,77 @@ export default function RoomList({
     setContextMenu({ x: null, y: null, room: null });
   }, []);
 
+  const copyText = useCallback(async (url) => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+      } else {
+        const el = document.createElement('textarea');
+        el.value = url;
+        el.setAttribute('readonly', '');
+        el.style.position = 'absolute';
+        el.style.left = '-9999px';
+        document.body.appendChild(el);
+        el.select();
+        document.execCommand('copy');
+        document.body.removeChild(el);
+      }
+      sileo.success({ title: 'کپی شد', description: 'لینک دعوت در کلیپ‌بورد کپی شد.' });
+    } catch {
+      sileo.info({ title: 'لینک دعوت', description: url });
+    }
+  }, []);
+
+  const handleCopyInvite = useCallback(async (room) => {
+    // اگر از قبل لینک فعالی هست، همان را کپی کن؛ در غیر این صورت لینک تازه بساز
+    const existing = await onGetMembers?.(room.name);
+    let code = existing?.invite?.code;
+    if (!code) {
+      const res = await onCreateInvite?.(room.name, { expiresIn: '7d', maxUses: 0 });
+      if (res?.error) {
+        sileo.error({ title: 'خطا', description: res.error });
+        return;
+      }
+      code = res?.inviteCode;
+    }
+    if (code) await copyText(`${window.location.origin}/invite/${code}`);
+  }, [onGetMembers, onCreateInvite, copyText]);
+
   const getContextMenuItems = useCallback((room) => {
     const isCreator = room.createdBy === currentUser;
     const isMember = room.isMember !== false;
+    const isDm = isDmRoom(room);
+    const isPrivateChannel = Boolean(room.isPrivate && !isDm);
+    const isAdmin = room.role === 'admin' || isCreator;
 
     if (!isMember) {
       return [{ label: 'پیوستن به اتاق', icon: <JoinIcon />, onClick: () => handleRoomClick(room.name) }];
     }
-    if (!room.isPrivate && isCreator) {
-      return [
-        { label: 'حذف گروه (کامل)', icon: <DeleteIcon />, danger: true, onClick: () => handleDelete(room.name) },
-        { label: 'خروج از گروه', icon: <LeaveIcon />, danger: true, onClick: () => onLeave(room.name) },
-      ];
-    }
-    return [{ label: 'حذف از لیست من', icon: <LeaveIcon />, danger: true, onClick: () => onLeave(room.name) }];
-  }, [currentUser, handleRoomClick, handleDelete, onLeave]);
 
+    const items = [];
+
+    if (isPrivateChannel && isAdmin) {
+      items.push({
+        label: 'مدیریت دعوت',
+        icon: <ManageIcon />,
+        onClick: () => setInviteRoom(room.name),
+      });
+      items.push({
+        label: 'کپی لینک دعوت',
+        icon: <CopyLinkIcon />,
+        onClick: () => handleCopyInvite(room),
+      });
+    }
+
+    if (!room.isPrivate && isCreator) {
+      items.push({ label: 'حذف گروه (کامل)', icon: <DeleteIcon />, danger: true, onClick: () => handleDelete(room.name) });
+      items.push({ label: 'خروج از گروه', icon: <LeaveIcon />, danger: true, onClick: () => onLeave(room.name) });
+    } else {
+      items.push({ label: 'حذف از لیست من', icon: <LeaveIcon />, danger: true, onClick: () => onLeave(room.name) });
+    }
+
+    return items;
+  }, [currentUser, handleRoomClick, handleDelete, onLeave, handleCopyInvite]);
   const contextMenuItems = useMemo(
     () => (contextMenu.room ? getContextMenuItems(contextMenu.room) : []),
     [contextMenu.room, getContextMenuItems]
@@ -297,6 +382,12 @@ export default function RoomList({
     if (isCurrentRoomCreator) handleDelete(currentRoom);
     else onLeave(currentRoom);
   }, [currentRoom, isCurrentRoomCreator, handleDelete, onLeave]);
+
+  const currentRoomIsDm = Boolean(currentRoomObj && isDmRoom(currentRoomObj));
+  const canManageInvite = Boolean(
+    currentRoomObj && currentRoomObj.isPrivate && !currentRoomIsDm
+    && (currentRoomObj.role === 'admin' || currentRoomObj.createdBy === currentUser)
+  );
 
   return (
     <div className="flex flex-col h-full bg-surface-950/40 backdrop-blur-sm relative">
@@ -311,11 +402,12 @@ export default function RoomList({
           <h2 className="font-bold text-sm text-surface-300 uppercase tracking-wider">اتاق‌ها</h2>
         </div>
         <button
-          onClick={() => setShowCreate(true)}
-          className="btn-ghost p-2 rounded-xl text-surface-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+          onClick={() => setShowCreate((v) => !v)}
+          className="btn-ghost p-2 rounded-xl text-surface-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
           aria-label="ایجاد اتاق جدید"
+          aria-expanded={showCreate}
         >
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
           </svg>
         </button>
@@ -330,8 +422,9 @@ export default function RoomList({
             value={searchQuery}
             onChange={(e) => handleSearch(e.target.value)}
             className="w-full bg-surface-900/50 border border-white/10 text-white rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary-500 focus:border-transparent pr-10"
+            aria-label="جستجوی اتاق یا کاربر"
           />
-          <svg className="w-4 h-4 text-surface-500 absolute right-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg className="w-4 h-4 text-surface-500 absolute right-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>
         </div>
@@ -372,7 +465,7 @@ export default function RoomList({
                       title="مشاهده پروفایل"
                       aria-label="مشاهده پروفایل"
                     >
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                       </svg>
                     </button>
@@ -395,10 +488,10 @@ export default function RoomList({
           <p className="text-center text-surface-500 text-xs mt-4">اتاق یا کاربری با این نام یافت نشد.</p>
         )}
 
-        {hasPrivateRooms && (
+        {hasDmRooms && (
           <>
             {!showSearch && <li className="px-2 py-1 text-xs text-surface-500 uppercase tracking-wider">چت‌های خصوصی</li>}
-            {privateRooms.map((r) => (
+            {dmRooms.map((r) => (
               <RoomItem
                 key={r.id}
                 room={r}
@@ -416,9 +509,28 @@ export default function RoomList({
           </>
         )}
 
+        {hasPrivateChannels && (
+          <>
+            {!showSearch && <li className="px-2 py-1 text-xs text-surface-500 uppercase tracking-wider">کانال‌های خصوصی</li>}
+            {privateChannels.map((r) => (
+              <RoomItem
+                key={r.id}
+                room={r}
+                currentRoom={currentRoom}
+                currentUser={currentUser}
+                onSwitch={handleRoomClick}
+                onContextMenu={handleContextMenu}
+                onlineUserMap={onlineUserMap}
+              />
+            ))}
+          </>
+        )}
+
         {hasPublicRooms && (
           <>
-            {!showSearch && hasPrivateRooms && <li className="px-2 py-1 text-xs text-surface-500 uppercase tracking-wider">کانال‌های عمومی</li>}
+            {!showSearch && hasGroupedRooms && (hasDmRooms || hasPrivateChannels) && (
+              <li className="px-2 py-1 text-xs text-surface-500 uppercase tracking-wider">کانال‌های عمومی</li>
+            )}
             {publicRooms.map((r) => (
               <RoomItem
                 key={r.id}
@@ -434,14 +546,28 @@ export default function RoomList({
         )}
       </ul>
 
+      {/* مدیریت دعوت برای کانال خصوصی فعلی */}
+      {canManageInvite && (
+        <div className="px-3 pt-3">
+          <button
+            type="button"
+            onClick={() => setInviteRoom(currentRoom)}
+            className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-medium bg-primary-600/90 hover:bg-primary-600 text-white shadow-glow-primary transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+          >
+            <UsersIcon className="w-4 h-4" />
+            مدیریت دعوت
+          </button>
+        </div>
+      )}
+
       {/* Leave/Delete current room */}
-      {currentRoom && !rooms.find(r => r.name === currentRoom && r.isPrivate) && (
+      {currentRoom && !currentRoomIsDm && (
         <div className="p-3 border-t border-white/10">
           <button
             onClick={handleLeaveCurrent}
             className="w-full text-center text-sm text-red-400 hover:text-red-300 py-2.5 rounded-xl hover:bg-red-500/10 transition-colors flex items-center justify-center gap-2"
           >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
             </svg>
             {isCurrentRoomCreator ? `حذف گروه #${currentRoom}` : `حذف #${currentRoom} از لیست من`}
@@ -451,29 +577,61 @@ export default function RoomList({
 
       {/* Create room form */}
       {showCreate && (
-        <form onSubmit={handleCreate} className="p-3 border-t border-white/10 animate-slide-down">
+        <form onSubmit={handleCreate} className="p-3 border-t border-white/10 animate-slide-down space-y-2.5">
           <div className="relative">
             <input
               ref={inputRef}
               value={newRoom}
               onChange={(e) => setNewRoom(e.target.value)}
               placeholder="نام اتاق جدید..."
-              className="input-sm w-full pr-12 bg-surface-800 border border-white/10 text-white rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              className="input-sm w-full bg-surface-800 border border-white/10 text-white rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary-500 focus:border-transparent"
               disabled={creating}
               autoComplete="off"
+              aria-label="نام اتاق جدید"
             />
-            <button
-              type="submit"
-              disabled={creating || !newRoom.trim()}
-              className="absolute inset-y-0 left-3 flex items-center text-surface-400 hover:text-white disabled:opacity-50"
-              aria-label="ایجاد اتاق"
-            >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-              </svg>
-            </button>
           </div>
-          {error && <p className="text-red-400 text-xs mt-2 animate-fade-in">{error}</p>}
+
+          <fieldset className="space-y-1.5">
+            <legend className="sr-only">نوع اتاق</legend>
+            <label className={`flex items-start gap-2 px-3 py-2 rounded-xl border cursor-pointer transition-colors ${!newRoomPrivate ? 'border-primary-500/50 bg-primary-500/10' : 'border-white/10 hover:bg-white/5'}`}>
+              <input
+                type="radio"
+                name="room-visibility"
+                checked={!newRoomPrivate}
+                onChange={() => setNewRoomPrivate(false)}
+                className="mt-0.5 accent-primary-500"
+              />
+              <span className="min-w-0">
+                <span className="block text-xs font-medium text-surface-100">عمومی</span>
+                <span className="block text-[10px] text-surface-500">همه می‌توانند ببینند و بپیوندند.</span>
+              </span>
+            </label>
+            <label className={`flex items-start gap-2 px-3 py-2 rounded-xl border cursor-pointer transition-colors ${newRoomPrivate ? 'border-primary-500/50 bg-primary-500/10' : 'border-white/10 hover:bg-white/5'}`}>
+              <input
+                type="radio"
+                name="room-visibility"
+                checked={newRoomPrivate}
+                onChange={() => setNewRoomPrivate(true)}
+                className="mt-0.5 accent-primary-500"
+              />
+              <span className="min-w-0">
+                <span className="flex items-center gap-1.5 text-xs font-medium text-surface-100">
+                  <LockIcon className="w-3.5 h-3.5" />
+                  خصوصی
+                </span>
+                <span className="block text-[10px] text-surface-500">فقط با دعوت می‌توان عضو شد.</span>
+              </span>
+            </label>
+          </fieldset>
+
+          <button
+            type="submit"
+            disabled={creating || !newRoom.trim()}
+            className="w-full py-2.5 rounded-xl text-sm font-medium bg-primary-600 hover:bg-primary-700 text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+          >
+            {creating ? 'در حال ساخت...' : 'ساخت اتاق'}
+          </button>
+          {error && <p className="text-red-400 text-xs animate-fade-in">{error}</p>}
         </form>
       )}
 
@@ -489,6 +647,39 @@ export default function RoomList({
         items={contextMenuItems}
         onClose={closeContextMenu}
       />
+
+      {/* پنل مدیریت دعوت */}
+      {inviteRoom && (
+        <div
+          className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in"
+          role="dialog"
+          aria-modal="true"
+          aria-label="مدیریت دعوت"
+          onClick={() => setInviteRoom(null)}
+        >
+          <div className="w-full max-w-md max-h-[90vh] overflow-y-auto scrollbar-thin" onClick={(e) => e.stopPropagation()}>
+            <div className="flex justify-end mb-2">
+              <button
+                type="button"
+                onClick={() => setInviteRoom(null)}
+                className="p-2 rounded-xl text-surface-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+                aria-label="بستن"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+            <InvitePanel
+              roomName={inviteRoom}
+              onCreateInvite={onCreateInvite}
+              onRevokeInvite={onRevokeInvite}
+              onGetMembers={onGetMembers}
+              onInviteUser={onInviteUser}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,12 +1,15 @@
 import { setAblyAuthToken } from './lib/ably';
 import { setApiToken } from './hooks/useChat';
-import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
-import { useState, useEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
+import { useState, useEffect, Component } from 'react';
 import Login from './components/Login';
 import Register from './components/Register';
 import Chat from './components/Chat';
 import Profile from './pages/Profile';
 import Settings from './pages/Settings';
+import InvitePage from './pages/InvitePage';
+import NotFoundPage from './pages/NotFoundPage';
+import OfflinePage from './pages/OfflinePage';
 import { useChat, setChatNavigator } from './hooks/useChat';
 import ToastProvider from './providers/ToastProvider';
 import HalloweenBackground from './components/HalloweenBackground';
@@ -22,6 +25,54 @@ function NavigationBridge() {
     return () => setChatNavigator(null);
   }, [navigate]);
   return null;
+}
+
+// هدایت به صفحه‌ی آفلاین وقتی مرورگر قطع بودن اینترنت را گزارش می‌دهد
+function NetworkGuard() {
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  useEffect(() => {
+    const goOffline = () => {
+      if (location.pathname === '/offline') return;
+      const from = `${location.pathname}${location.search}`;
+      navigate(`/offline?from=${encodeURIComponent(from)}`, { replace: true });
+    };
+
+    const handleOffline = () => goOffline();
+
+    // اگر صفحه در حالت آفلاین باز شده باشد، رویداد offline شلیک نمی‌شود
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      goOffline();
+    }
+
+    window.addEventListener('offline', handleOffline);
+    return () => window.removeEventListener('offline', handleOffline);
+  }, [navigate, location.pathname, location.search]);
+
+  return null;
+}
+
+class ErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error, info) {
+    console.error('[App] Unhandled render error:', error, info?.componentStack);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return <OfflinePage />;
+    }
+    return this.props.children;
+  }
 }
 
 function App() {
@@ -123,7 +174,9 @@ function App() {
       <ToastProvider>
         <BrowserRouter>
           <NavigationBridge />
-          <Routes>
+          <NetworkGuard />
+          <ErrorBoundary>
+            <Routes>
             <Route
               path="/login"
               element={
@@ -177,10 +230,17 @@ function App() {
               }
             />
             <Route
+              path="/invite/:code"
+              element={<InvitePage user={authUser} chat={chat} />}
+            />
+            <Route path="/offline" element={<OfflinePage />} />
+            <Route
               path="/"
               element={<Navigate to={authUser ? '/chat' : '/login'} replace />}
             />
-          </Routes>
+            <Route path="*" element={<NotFoundPage />} />
+            </Routes>
+          </ErrorBoundary>
         </BrowserRouter>
       </ToastProvider>
     </div>

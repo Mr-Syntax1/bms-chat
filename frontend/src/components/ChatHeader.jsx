@@ -25,11 +25,12 @@ export default function ChatHeader({
   };
 
   const currentRoomObj = rooms.find((r) => r.name === roomName);
-  const resolvedDmName = currentRoomObj?.isPrivate
-    ? currentRoomObj.dmPartnerUsername
-    : null;
+  const isDmRoom = Boolean(
+    currentRoomObj && (currentRoomObj.isDm ?? (currentRoomObj.isPrivate && currentRoomObj.dmPartnerId))
+  );
+  const resolvedDmName = isDmRoom ? currentRoomObj.dmPartnerUsername : null;
 
-  const dmPartner = currentRoomObj?.isPrivate
+  const dmPartner = isDmRoom
     ? {
       userId: currentRoomObj.dmPartnerId,
       username: currentRoomObj.dmPartnerUsername,
@@ -38,7 +39,7 @@ export default function ChatHeader({
     }
     : null;
 
-  const isGroupRoom = Boolean(currentRoomObj && !currentRoomObj.isPrivate && !roomName?.startsWith('dm_'));
+  const isGroupRoom = Boolean(currentRoomObj && !isDmRoom && !roomName?.startsWith('dm_'));
 
   const displayTitle = resolvedDmName
     ? `گفتگو با ${resolvedDmName}`

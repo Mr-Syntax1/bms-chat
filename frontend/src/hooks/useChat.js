@@ -47,6 +47,20 @@ export function setUnauthorizedHandler(fn) {
   unauthorizedHandler = fn;
 }
 
+function isNetworkError(err) {
+  if (!err) return false;
+  if (err.name === 'AbortError') return false;
+  // fetch در مرورگر هنگام قطع شبکه TypeError پرتاب می‌کند
+  return err instanceof TypeError || err.name === 'TypeError';
+}
+
+function redirectToOffline() {
+  if (typeof window === 'undefined' || !chatNavigator) return;
+  if (window.location.pathname === '/offline') return;
+  const from = `${window.location.pathname}${window.location.search}`;
+  chatNavigator(`/offline?from=${encodeURIComponent(from)}`, { replace: true });
+}
+
 export async function apiRequest(endpoint, options = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
@@ -75,6 +89,10 @@ export async function apiRequest(endpoint, options = {}) {
     return data;
   } catch (err) {
     if (err.name === 'AbortError') throw new Error('زمان درخواست به پایان رسید', err);
+    if (isNetworkError(err)) {
+      const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+      if (offline) redirectToOffline();
+    }
     throw err;
   } finally {
     clearTimeout(timer);
@@ -922,14 +940,14 @@ export function useChat() {
     [enterRoom]
   );
 
-  const createRoom = useCallback(async (name) => {
+  const createRoom = useCallback(async (name, isPrivate = false) => {
     if (typeof name === 'string' && name.trim().toLowerCase().startsWith('dm_')) {
       return { error: 'نام اتاق نمی‌تواند با dm_ شروع شود' };
     }
     try {
       const res = await apiRequest('/api/rooms/create', {
         method: 'POST',
-        body: JSON.stringify({ name }),
+        body: JSON.stringify({ name, isPrivate: Boolean(isPrivate) }),
       });
       if (res.success && res.room) {
         setRooms((prev) => {
@@ -943,6 +961,70 @@ export function useChat() {
       return { error: err.message };
     }
   }, []);
+
+  // -------------------------------------------------------------------------
+  // دعوت به کانال خصوصی
+  // -------------------------------------------------------------------------
+  const createInviteLink = useCallback(async (roomName, options = {}) => {
+    try {
+      return await apiRequest(`/api/rooms/${encodeURIComponent(roomName)}/invite-link`, {
+        method: 'POST',
+        body: JSON.stringify(options),
+      });
+    } catch (err) {
+      console.error('[Chat] Create invite link error:', err);
+      return { error: err.message };
+    }
+  }, []);
+
+  const revokeInvite = useCallback(async (roomName) => {
+    try {
+      return await apiRequest(`/api/rooms/${encodeURIComponent(roomName)}/revoke-invite`, {
+        method: 'POST',
+      });
+    } catch (err) {
+      console.error('[Chat] Revoke invite error:', err);
+      return { error: err.message };
+    }
+  }, []);
+
+  const getRoomMembers = useCallback(async (roomName) => {
+    try {
+      return await apiRequest(`/api/rooms/${encodeURIComponent(roomName)}/members`);
+    } catch (err) {
+      console.error('[Chat] Get members error:', err);
+      return { error: err.message };
+    }
+  }, []);
+
+  const inviteUserByUsername = useCallback(async (roomName, username) => {
+    try {
+      return await apiRequest(`/api/rooms/${encodeURIComponent(roomName)}/invite-user`, {
+        method: 'POST',
+        body: JSON.stringify({ username }),
+      });
+    } catch (err) {
+      console.error('[Chat] Invite user error:', err);
+      return { error: err.message };
+    }
+  }, []);
+
+  const joinByInvite = useCallback(async (inviteCode) => {
+    try {
+      const res = await apiRequest(`/api/rooms/join/${encodeURIComponent(inviteCode)}`, {
+        method: 'POST',
+      });
+      if (res?.success && res.room?.name) {
+        await refreshRooms();
+        await switchRoom(res.room.name);
+      }
+      return res;
+    } catch (err) {
+      console.error('[Chat] Join by invite error:', err);
+      return { error: err.message };
+    }
+  }, [refreshRooms, switchRoom]);
+
 
   const searchRooms = useCallback(async (query) => {
     const q = typeof query === 'string' ? query : query?.query ?? '';
@@ -1222,6 +1304,11 @@ export function useChat() {
     sendMessage,
     setTyping,
     createRoom,
+    createInviteLink,
+    revokeInvite,
+    getRoomMembers,
+    inviteUserByUsername,
+    joinByInvite,
     searchRooms,
     switchRoom,
     openDM,

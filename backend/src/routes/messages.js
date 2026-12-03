@@ -81,14 +81,10 @@ messagesRouter.post('/send', async (req, res) => {
     if (!roomDoc) return res.status(404).json({ error: 'اتاق پیدا نشد.' });
 
     if (roomDoc.isPrivate) {
-      const isMember = roomDoc.members?.some(m => m.toString() === req.userId);
-      if (!isMember) return res.status(403).json({ error: 'شما عضو این اتاق نیستید.' });
-    } else {
-      const isMember = roomDoc.members?.some(m => m.toString() === req.userId);
-      if (!isMember) {
-        roomDoc.members.push(req.userId);
-        await roomDoc.save();
-      }
+      if (!roomDoc.isMember(req.userId)) return res.status(403).json({ error: 'شما عضو این اتاق نیستید.' });
+    } else if (!roomDoc.isMember(req.userId)) {
+      roomDoc.members.push({ userId: req.userId, role: 'member' });
+      await roomDoc.save();
     }
 
     const safeText = typeof text === 'string' ? text.trim() : '';
@@ -144,8 +140,9 @@ messagesRouter.post('/send', async (req, res) => {
     await ably.channels.get(channelName).publish('new-message', message);
 
     if (roomDoc) {
-      for (const memberId of roomDoc.members) {
-        if (memberId.toString() === req.userId) continue;
+      for (const member of roomDoc.members) {
+        const memberId = member?.userId ?? member;
+        if (String(memberId) === req.userId) continue;
 
         const notification = await Notification.create({
           userId: memberId, senderId: req.userId, senderName: req.username,

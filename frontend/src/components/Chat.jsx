@@ -27,6 +27,10 @@ export default function Chat({ chat, user, onLogout }) {
     sendMessage,
     setTyping,
     createRoom,
+    createInviteLink,
+    revokeInvite,
+    getRoomMembers,
+    inviteUserByUsername,
     switchRoom,
     leaveRoom,
     deleteRoom,
@@ -301,6 +305,10 @@ export default function Chat({ chat, user, onLogout }) {
             onOpenDM={handleOpenDM}
             onSearchRooms={searchRooms}
             onOpenProfile={handleOpenProfile}
+            onCreateInvite={createInviteLink}
+            onRevokeInvite={revokeInvite}
+            onGetMembers={getRoomMembers}
+            onInviteUser={inviteUserByUsername}
             currentUser={user?.id}
           />
         </aside>
@@ -426,6 +434,10 @@ export default function Chat({ chat, user, onLogout }) {
                 onOpenDM={handleOpenDM}
                 onSearchRooms={searchRooms}
                 onOpenProfile={handleOpenProfile}
+                onCreateInvite={createInviteLink}
+                onRevokeInvite={revokeInvite}
+                onGetMembers={getRoomMembers}
+                onInviteUser={inviteUserByUsername}
                 currentUser={user?.id}
                 onClose={closeSidebar}
               />

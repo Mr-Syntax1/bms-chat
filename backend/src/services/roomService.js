@@ -14,7 +14,7 @@ export async function isRoomMember(userId, roomName) {
   if (roomName.startsWith('dm_')) return false;
 
   try {
-    const found = await Room.exists({ name: roomName, members: String(userId) });
+    const found = await Room.exists({ name: roomName, 'members.userId': String(userId) });
     return Boolean(found);
   } catch (err) {
     // id غیرقابل تبدیل به ObjectId = عضو نیست (خطای دیتابیس واقعی دوباره throw می‌شود)

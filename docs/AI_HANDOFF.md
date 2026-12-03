@@ -628,3 +628,156 @@ re-measure on picker open all still work because the panel ref is unchanged.
   success (GameCanvas chunk 116.05 kB, index 549.80 kB).
 - Not verified here (needs two browsers in the same room): end-to-end P2P
   handshake and measured Ably-message drop.
+
+
+## Private Channels + 404 + Offline pages
+
+### Feature 1 — private channels with invite system
+
+**Backend**
+
+- `backend/src/models/Room.js`: `members` changed from `[ObjectId]` to a
+  subdocument array `{ userId, role: 'admin'|'member', joinedAt, invitedBy }`
+  (`_id: false`). Added `inviteCode` (unique, sparse), `inviteCodeHash`,
+  `inviteCodeExpires`, `inviteCodeMaxUses` (0 = unlimited), `inviteCodeUses`.
+  New instance methods `isMember(userId)` / `memberRole(userId)` that tolerate
+  legacy raw-ObjectId entries too. Index changed from `members` to
+  `members.userId`; added `inviteCodeHash`. `isPrivate` already existed.
+- `backend/src/utils/invite.js` (new): `generateInviteCode()` (12 chars from
+  `crypto.randomBytes`, base62 — nanoid(12) equivalent without a new dep),
+  `hashInviteCode()` (SHA-256 hex), `resolveInviteExpiry('24h'|'7d'|'30d'|
+  'never')`, and `getInviteError(room)` → `null|'invalid'|'expired'|
+  'max_uses'`.
+- `backend/src/utils/roomMembers.js` (new): `getMemberId`,
+  `isRoomMemberDoc`, `findMemberEntry`, `memberFilter`. The filter only uses
+  `'members.userId'` — querying `{ members: '<id>' }` against a subdocument
+  array makes Mongoose throw `ObjectParameterError`, which a smoke test caught.
+- `backend/src/utils/migrateRoomMembers.js` (new): startup migration using the
+  raw collection (so Mongoose never casts legacy docs). Converts
+  `[ObjectId]` → subdocuments, dedupes, always promotes `createdBy` to `admin`,
+  and is a no-op on already-migrated rooms. Called from `server.js` after
+  `connectDB()`, wrapped in try/catch so a migration failure can't block boot.
+- `backend/src/routes/rooms.js`: rewritten around the new member shape.
+  `requireRoomAdmin` / `requireRoomMember` middleware resolve `:name` (or
+  `body.roomName`) and attach `req.room`. `rateLimitInvite` is an in-memory
+  sliding window (10/min per IP, `Retry-After` header, periodic prune via
+  `setInterval(...).unref()`).
+  - `POST /:name/invite-link` (admin): regenerates code, stores hash + expiry +
+    max uses, resets uses, returns `{ inviteCode, url, expiresAt, maxUses,
+    uses }`. The hash is never returned.
+  - `POST /:name/revoke-invite` (admin): unsets all invite fields.
+  - `GET /:name/members` (member): populated member list with roles + invite
+    meta; falls back to a manual user lookup for legacy docs that don't
+    populate. The plaintext `invite.code` is included **only** when the caller is
+    an admin (so the panel can show/copy the link after a refresh); plain
+    members get `code: null` plus expiry/uses meta.
+  - `POST /:name/invite-user` (admin): `{ username }` → adds member, 409 on
+    duplicate, 404 on unknown user.
+  - `GET /invite/:code/info` (public, optional auth): `{ room: { name,
+    memberCount, inviterUsername }, isMember, isAuthenticated }`; 404
+    `invalid`, 410 `expired` / `max_uses`.
+  - `POST /join/:inviteCode` (auth + rate limited): idempotent
+    (`alreadyMember`), enforces expiry/max-uses, increments `inviteCodeUses`.
+  - `/search` now hides private rooms from non-members
+    (`$or: [{ isPrivate: { $ne: true } }, { isPrivate: true, 'members.userId' }]`)
+    and excludes `dm_*` rooms. `/list`, `/create` (`isPrivate` body flag,
+    creator stored as `admin`), `/join`, `/leave`, `/delete`, `/info`,
+    `/open-dm` all updated. `/create`, `/join`, `/list` now share `authMiddleware`
+    (previously router-level).
+  - `/list` and `/join` now return `isDm` (explicit DM flag) and `role`, so the
+    frontend no longer has to guess DMs from `isPrivate`.
+- `backend/src/routes/messages.js`: member checks use `roomDoc.isMember()`;
+  new members are pushed as `{ userId, role: 'member' }`; the notification loop
+  reads `member.userId ?? member` for legacy tolerance.
+- `backend/src/routes/calls.js`: member checks use
+  `String(member.userId ?? member)`.
+- `backend/src/services/roomService.js`: `isRoomMember` queries
+  `'members.userId'`.
+
+**Frontend**
+
+- `frontend/src/components/icons/index.jsx` (new): 13 inline stroke SVGs
+  (Lock, Users, Copy, XCircle, Refresh, Clock, CheckCircle, AlertTriangle,
+  Home, Mail, ArrowRight, WifiOff, Compass), all 24px viewBox, no emojis, no
+  icon library.
+- `frontend/src/components/InvitePanel.jsx` (new): admin-only panel —
+  invite URL + copy button (`navigator.clipboard` with `execCommand`
+  fallback + toast), regenerate / disable, expiry select (24h/7d/30d/never),
+  max-uses select (5/10/25/unlimited), invite-by-username form, member list
+  with admin/member badges.
+- `frontend/src/components/RoomList.jsx`: room creation now has public/private
+  radio choice and passes `isPrivate` to `onCreate`; groups into
+  «چت‌های خصوصی» (DMs) / «کانال‌های خصوصی» / «کانال‌های عمومی»; private
+  channels render a lock SVG + italic name; context menu gained «مدیریت دعوت»
+  and «کپی لینک دعوت» for admins; an InvitePanel modal opens from the panel
+  and from a «مدیریت دعوت» button shown for the current private channel.
+  DM detection uses the server's `isDm` flag with a legacy fallback.
+- `frontend/src/pages/InvitePage.jsx` (new): route `/invite/:code`. Glass card
+  on aurora background with the ready / loading / expired / max-uses / invalid /
+  already-member states; guest sees Login + Sign up. Uses `apiRequest` (added
+  to the existing export) so the Bearer token is sent when logged in.
+- `frontend/src/hooks/useChat.js`: `createRoom(name, isPrivate)`; new
+  `createInviteLink`, `revokeInvite`, `getRoomMembers`, `inviteUserByUsername`,
+  `joinByInvite` (joins then refreshes rooms + switches).
+- `frontend/src/components/Chat.jsx` + `ChatHeader.jsx`: pass invite handlers
+  to both sidebar instances; DM/private-channel detection switched to `isDm`
+  so private channels get group-call/game buttons.
+- `frontend/src/App.jsx`: `/invite/:code` route (works logged in or out).
+
+### Feature 2 — custom 404
+
+- `frontend/src/pages/NotFoundPage.jsx` (new): full-viewport glass card,
+  gradient `404`, Persian copy, compass illustration with floating geometric
+  accents, 4 drifting particles (`animate-float` + delays), Home + Mail CTAs
+  with `cozy-pop-in` stagger.
+- `frontend/src/App.jsx`: `<Route path="*" element={<NotFoundPage />} />` as the
+  last route.
+
+### Feature 3 — offline page
+
+- `frontend/src/pages/OfflinePage.jsx` (new): route `/offline`, reads
+  `?from=`. WiFi-off illustration with a slow `animate-ping-slow` ring,
+  live status dot (red «آفلاین» / green «آنلاین — در حال اتصال...»), retry
+  button with spinning icon, back button, and a 1.5 s auto-redirect to `from`
+  on the `online` event.
+- `frontend/src/index.css`: `@keyframes ping-slow` + `.animate-ping-slow`
+  (3 s pulse), disabled under `prefers-reduced-motion`.
+- `frontend/src/App.jsx`: `NetworkGuard` redirects to `/offline?from=…` on the
+  `offline` event **and** on mount when `navigator.onLine === false`;
+  `ErrorBoundary` renders `OfflinePage` on unhandled render errors.
+- `frontend/src/hooks/useChat.js`: `apiRequest` detects network `TypeError`s
+  when `navigator.onLine === false` and redirects to `/offline` through the
+  existing chat navigator bridge.
+- `frontend/src/components/Login.jsx`: a `TypeError` on the login POST now
+  navigates to `/offline?from=/login` instead of only showing a toast.
+
+### Verification
+
+- `node --check` on every touched backend file → OK.
+- Backend smoke test against the real DB (temp users/rooms, cleaned up after):
+  25 assertions covering room creation, admin/member permission gating,
+  private-room search visibility both ways, invite-link auth, 12-char code,
+  hash not leaked, anon invite info, invalid code, member listing, join by
+  invite, idempotent re-join, max-uses 410, invite-by-username + 409 + 404,
+  revoke → 404, list `isDm`/`role`, DM `isDm: true`, and leave. All passed.
+- Legacy migration test: inserted a raw `[ObjectId]` room, ran the migration,
+  confirmed dedupe + creator promoted to `admin`, `isMember()` correct, and
+  `'members.userId'` query working. Test data removed (0 leftover users/rooms).
+- Invite info member-state test: `isMember`/`isAuthenticated` flip correctly,
+  member count updates, `never` expiry stays valid.
+- Invite-code visibility test: admin's `/members` returns the plaintext code
+  (survives refresh, no forced regeneration), a plain member gets `code: null`
+  with expiry/uses intact, and copying a link reuses the existing code instead
+  of invalidating a previously shared one.
+- Frontend: `npx eslint src` → same 17 pre-existing errors / 4 warnings as
+  before this work (CallModal, ChatInput, Login, Register, VoiceMessage,
+  useWebRTC, Profile, Settings); zero new issues in any touched/new file.
+  `npm run build` → success (index 585.10 kB, CSS 183.02 kB).
+- Routes and modules served by a temporary Vite dev server (all 200). SSR
+  render checks confirmed NotFoundPage (404 text, «صفحه پیدا نشد», `dir="rtl"`,
+  3 SVGs, no emoji) and OfflinePage («اتصال به اینترنت برقرار نیست», «آفلاین»,
+  RTL, 3 SVGs) produce real markup; InvitePage shell renders with
+  glass/rounded-3xl/RTL and all six states + CTA/login/signup paths present.
+- Emoji scan of all new/modified frontend files → none.
+- Not verified in a real browser: clipboard permission flow, the actual
+  offline→online auto-redirect timing, and cross-tab invite join.

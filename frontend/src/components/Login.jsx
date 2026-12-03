@@ -276,10 +276,12 @@ export default function Login({ onAuth }) {
       setLoading(false);
       setPassword('');
       triggerShake();
-      const text =
-        err instanceof TypeError
-          ? 'ارتباط با سرور برقرار نشد. اینترنتت رو بررسی کن و دوباره امتحان کن.'
-          : err.message;
+      if (err instanceof TypeError) {
+        // قطع شبکه: رفتن به صفحه‌ی آفلاین و بازگشت خودکار پس از وصل شدن
+        navigate('/offline?from=/login', { replace: true });
+        return;
+      }
+      const text = err.message;
       await botSay(text, { tone: 'error' });
       setLocked(false);
     }
