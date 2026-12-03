@@ -1086,3 +1086,34 @@ then left `authUser` null and the `/chat` route rendered `<Navigate to="/login">
 - `npm run build` → success (PWA precache regenerated).
 - Not verified in a real browser: hard disconnect → `/offline` from a live
   session, and reconnect auto-return timing.
+
+
+## Fix — Toast notifications hidden behind modal backdrop
+
+Root cause was **two** issues, not just a low z-index:
+
+1. Sileo's `[data-sileo-viewport]` ships with `z-index: 50` (below the modals'
+   `z-[100]`).
+2. More importantly, `ToastProvider` rendered `<Toaster>` inline inside the React
+   tree, and `#root` is a stacking context (`position: relative; z-index: 1` in
+   `index.css`). The modals portal to `document.body` at `z-[100]`, so a toast
+   trapped inside `#root`'s context could never paint above them no matter its
+   own z-index.
+
+### Changes
+
+- `frontend/src/providers/ToastProvider.jsx`: the `<Toaster>` element is now
+  rendered via `createPortal(..., document.body)`, lifting it out of `#root`'s
+  stacking context so it competes at the body level with the portaled modals.
+  Props/options (position, theme, duration 4000, fill, styles) are unchanged, so
+  auto-dismiss and appearance are intact.
+- `frontend/src/index.css`: added `[data-sileo-viewport] { z-index: 9999
+  !important; }` to beat sileo's injected `z-index:50` (its stylesheet is
+  injected at runtime; `!important` guarantees the win).
+
+### Verification
+
+- `npx eslint src/providers/ToastProvider.jsx` → clean.
+- `npm run build` → success (PWA precache regenerated).
+- Not verified in a real browser: toast visibility above the modal backdrop for
+  copy-invite-link / save-description / create-link actions.

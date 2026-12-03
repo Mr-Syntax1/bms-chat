@@ -1657,6 +1657,11 @@ body {
   touch-action: manipulation;
 }
 
+/* Sileo toast viewport defaults to z-index:50; keep toasts above modals (z-[100]) */
+[data-sileo-viewport] {
+  z-index: 9999 !important;
+}
+
 /* Surgical will-change: only during active animations, cleaned up on animationend */
 .date-floating-badge.is-animating,
 .go-to-latest-btn:active,
