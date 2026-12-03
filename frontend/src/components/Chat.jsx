@@ -15,10 +15,16 @@ import { useGroupWebRTC } from '../hooks/useGroupWebRTC';
 import CallModal from './CallModal';
 import GroupCallModal from './GroupCallModal';
 import GroupCallBanner from './GroupCallBanner';
+import { usePageMeta } from '../hooks/usePageMeta';
 const GameOverlay = lazy(() => import('../game/GameOverlay'));
 const CampsiteBrowser = lazy(() => import('../game/ui/CampsiteBrowser'));
 
 export default function Chat({ chat, user, onLogout }) {
+  usePageMeta({
+    title: 'BMS Chat — چت امن و سریع',
+    description: 'با دوستان خود در اتاق‌های عمومی و خصوصی چت کنید. تماس تصویری، بازی سه‌بعدی و امکانات بیشتر.',
+  });
+
   const {
     messages,
     onlineUsers,

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { sileo } from 'sileo';
 import Avatar from '../components/Avatar';
 import { loadUiPrefs, saveUiPrefs } from '../lib/uiPrefs';
+import { usePageMeta } from '../hooks/usePageMeta';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -10,16 +11,16 @@ const BIO_MAX = 200;
 const USERNAME_RE = /^\S{3,24}$/;
 
 const AVATAR_IMAGES = [
-    '/avatars/red.png',
-    '/avatars/orange.png',
-    '/avatars/yellow.png',
-    '/avatars/green.png',
-    '/avatars/teal.png',
-    '/avatars/blue.png',
-    '/avatars/indigo.png',
-    '/avatars/purple.png',
-    '/avatars/pink.png',
-    '/avatars/slate.png',
+    '/avatars/red.webp',
+    '/avatars/orange.webp',
+    '/avatars/yellow.webp',
+    '/avatars/green.webp',
+    '/avatars/teal.webp',
+    '/avatars/blue.webp',
+    '/avatars/indigo.webp',
+    '/avatars/purple.webp',
+    '/avatars/pink.webp',
+    '/avatars/slate.webp',
 ];
 
 const AVATAR_COLORS = [
@@ -338,6 +339,11 @@ function Modal({ open, onClose, title, description, icon = 'warning', tone = 'da
 export default function Settings({ currentUser, onLogout, onUserUpdate }) {
     const navigate = useNavigate();
     const user = currentUser;
+
+    usePageMeta({
+        title: 'تنظیمات — BMS Chat',
+        description: 'تنظیمات حساب کاربری و حریم خصوصی.',
+    });
 
     const defaultAvatarIndex = getAvatarIndex(user?.username);
     

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Avatar from '../components/Avatar';
+import { usePageMeta } from '../hooks/usePageMeta';
 import { sileo } from "sileo";
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -203,6 +204,18 @@ export default function Profile({ onClose, currentUser }) {
 
   const isMyProfile = !username || username === currentUser?.username;
   const targetUsername = username || currentUser?.username;
+
+  usePageMeta(
+    isMyProfile
+      ? {
+          title: 'پروفایل من — BMS Chat',
+          description: 'پروفایل و تنظیمات حساب کاربری شما.',
+        }
+      : {
+          title: `پروفایل ${username} — BMS Chat`,
+          description: `پروفایل کاربر ${username} در BMS Chat.`,
+        }
+  );
 
   // fetchProfile دیگر setState ندارد — فقط داده برمی‌گرداند
   const fetchProfile = useCallback(async () => {

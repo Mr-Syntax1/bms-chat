@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import * as yup from 'yup';
 import { sileo } from 'sileo';
+import { usePageMeta } from '../hooks/usePageMeta';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -140,6 +141,11 @@ const chipClass =
 /* ───────────────────────── صفحه ورود ───────────────────────── */
 export default function Login({ onAuth }) {
   const navigate = useNavigate();
+
+  usePageMeta({
+    title: 'ورود به BMS Chat',
+    description: 'وارد حساب کاربری خود شوید و به گفتگو بپیوندید.',
+  });
 
   const [messages, setMessages] = useState([]);
   const [typing, setTyping] = useState(false);

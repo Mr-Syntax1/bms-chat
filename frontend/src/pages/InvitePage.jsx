@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { apiRequest } from '../hooks/useChat';
+import { usePageMeta } from '../hooks/usePageMeta';
 import {
   UsersIcon,
   LockIcon,
@@ -67,6 +68,11 @@ function ErrorState({ kind }) {
 export default function InvitePage({ user, chat }) {
   const { code } = useParams();
   const navigate = useNavigate();
+
+  usePageMeta({
+    title: 'دعوت به اتاق — BMS Chat',
+    description: 'شما به یک اتاق چت دعوت شده‌اید. برای پیوستن کلیک کنید.',
+  });
   const [state, setState] = useState(STATE.LOADING);
   const [info, setInfo] = useState(null);
   const [joining, setJoining] = useState(false);

@@ -19,7 +19,23 @@ export default defineConfig(({ mode }) => {
 
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png'],
+        includeAssets: [
+          'favicon.ico',
+          'apple-touch-icon.png',
+          'pwa-192x192.png',
+          'pwa-512x512.png',
+          'NeonPurpleBMSCosmicWelcomeBanner.webp',
+          'avatars/red.webp',
+          'avatars/orange.webp',
+          'avatars/yellow.webp',
+          'avatars/green.webp',
+          'avatars/teal.webp',
+          'avatars/blue.webp',
+          'avatars/indigo.webp',
+          'avatars/purple.webp',
+          'avatars/pink.webp',
+          'avatars/slate.webp',
+        ],
 
         devOptions: {
           enabled: true,
@@ -30,9 +46,9 @@ export default defineConfig(({ mode }) => {
         manifest: {
           name: 'BMS Real-time Chat',
           short_name: 'BMS Chat',
-          description: 'سیستم چت بلادری مدرن',
-          theme_color: '#6366f1',
-          background_color: '#0f172a',
+          description: 'با دوستان خود در اتاق‌های عمومی و خصوصی چت کنید. تماس تصویری، بازی سه‌بعدی و امکانات بیشتر.',
+          theme_color: '#09090b',
+          background_color: '#09090b',
           display: 'standalone',
           start_url: '/',
 

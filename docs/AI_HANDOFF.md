@@ -1237,3 +1237,99 @@ format (see `rooms.js` `open-dm`).
 - `npx eslint src` → only the same pre-existing errors as before this change
   (CallModal, ChatInput, useWebRTC, Profile line 72, Settings); no new issues.
 - Not tested against a live DB/Ably — verified by code paths only.
+
+## Task 2 — Avatar format PNG -> WebP
+
+### Changes
+- `frontend/src/components/Avatar.jsx`: `AVATAR_IMAGES` now points to `/avatars/*.webp`.
+- `frontend/src/components/CallModal.jsx`: `AVATAR_IMAGES` -> `.webp`.
+- `frontend/src/components/GroupCallModal.jsx`: `AVATAR_IMAGES` -> `.webp`.
+- `frontend/src/pages/Settings.jsx`: `AVATAR_IMAGES` -> `.webp`.
+- `frontend/public/avatars/blue.webp`: **created** (was missing). Generated from the
+  existing `blue.png` (still in git history / `dist/avatars/blue.png`) with sharp
+  (`webp({ quality: 82 })`, 325x414, same dimensions as the source).
+- No other `/avatars/` references exist in `frontend/src` (game HUD + RemotePlayers
+  render avatars via the shared `Avatar` component, so they inherit the fix).
+
+### Notes
+- The public folder now holds 10 webp avatars (`red, orange, yellow, green, teal,
+  blue, indigo, purple, pink, slate`), matching the 10-colour index order used by
+  `getAvatarIndex()`.
+- PWA workbox `globPatterns` already includes `webp`, so the new files are
+  precached automatically (73 entries in the rebuilt SW).
+
+### Verification
+- `npx eslint src` -> 21 problems (17 errors / 4 warnings), all pre-existing
+  (CallModal internals, ChatInput, useWebRTC, Profile, Settings line 48/355);
+  no new errors from the edited files.
+- `npm run build` -> success; `dist/avatars/` contains only `.webp` files and the
+  service worker regenerated.
+
+## Task 1 — SEO meta tags per route
+
+### New file
+- `frontend/src/hooks/usePageMeta.js`: `usePageMeta({ title, description })` sets
+  `document.title`, `description`, `theme-color` (#09090b), `color-scheme`,
+  Open Graph (`og:title/description/image/type`), Twitter card
+  (`summary_large_image`), and rewrites the favicon to `/pwa-192x192.png`.
+  OG image constant is `/NeonPurpleBMSCosmicWelcomeBanner.webp` (the real file in
+  `public/`; the name in the brief had spaces, which is invalid in a URL).
+
+### Wired into pages
+- `components/Chat.jsx` -> `/chat` meta
+- `components/Login.jsx` -> `/login`
+- `components/Register.jsx` -> `/register`
+- `pages/Profile.jsx` -> `/profile` and dynamic `/profile/:username`
+  (reads `useParams().username`, falls back to "my profile" copy when absent/self)
+- `pages/Settings.jsx` -> `/settings`
+- `pages/InvitePage.jsx` -> `/invite/:code`
+- `pages/OfflinePage.jsx` -> `/offline`
+- `pages/NotFoundPage.jsx` -> 404 copy
+
+### index.html
+- Replaced the old generic description/title with the `/chat` defaults plus
+  `theme-color`, `color-scheme`, OG and Twitter tags so crawlers/no-JS get sane
+  metadata. Favicon `type` corrected from `image/svg+xml` to `image/png`.
+
+### Verification
+- `npx eslint src` -> 21 problems (17 errors / 4 warnings), unchanged from the
+  pre-existing baseline (CallModal/ChatInput/useWebRTC/Profile:73/Settings).
+- `npm run build` -> success.
+
+## Task 3 — Performance
+
+### 3a Draw calls
+Skipped: the scene already batches repeated objects. `InstancedMesh` is used in
+Decorations, Bugs, Butterflies, CanopyFX, CozyScene, CookingStation, PickupFX and
+Character (eat particles), plus `Beach.jsx` groups palms per model type. No
+individual-mesh loops worth merging were found.
+
+### 3b PWA precache
+- `vite.config.js` `VitePWA.includeAssets` extended with
+  `NeonPurpleBMSCosmicWelcomeBanner.webp` and all 10 `avatars/*.webp` files.
+- Workbox `globPatterns` already covered `webp`, so the generated SW precache
+  went from 73 -> 84 entries (all avatars + banner now pre-cached on install).
+- Manifest `description` / `theme_color` / `background_color` aligned with the
+  new branding (`#09090b`).
+
+### 3c Remote player LOD
+Already present in `game/components/RemotePlayers.jsx`: squared-distance cull at
+`LOD_FAR = 70` units — beyond that the group is hidden and no lerp/rotation/
+skeleton work runs. Verified, no change needed (thresholds are sane vs. the 150
+unit fog distance).
+
+### Verification
+- `npm run build` -> success; `dist/sw.js` confirmed to contain the banner and
+  `avatars/blue.webp`.
+
+## Task 4 — Mobile logo animation freeze
+
+- `index.css`: added `@media (max-width: 767px) { .logo-animated { animation: none !important; } }`.
+- `components/WelcomeScreen.jsx`: logo wrapper now `animate-float logo-animated`.
+- `game/ui/GameLoadingScreen.jsx`: logo wrapper now `gentle-float logo-animated`.
+- Desktop (>=768px) keeps the float animation; mobile renders the logo static.
+
+### Verification
+- `npx eslint src` -> baseline only (21 problems, no new issues).
+- `npm run build` -> success; built CSS contains `.logo-animated`.
+- Not verified on a physical mobile device.

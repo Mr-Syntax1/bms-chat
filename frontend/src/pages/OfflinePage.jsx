@@ -1,9 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { WifiOffIcon, RefreshIcon, ArrowRightIcon } from '../components/icons';
+import { usePageMeta } from '../hooks/usePageMeta';
 
 export default function OfflinePage() {
   const navigate = useNavigate();
+
+  usePageMeta({
+    title: 'اتصال برقرار نیست — BMS Chat',
+    description: 'اتصال به اینترنت برقرار نیست. لطفاً بررسی کنید.',
+  });
   const [searchParams] = useSearchParams();
   const from = searchParams.get('from') || '';
 

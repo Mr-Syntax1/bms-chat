@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { CompassIcon, HomeIcon, MailIcon } from '../components/icons';
+import { usePageMeta } from '../hooks/usePageMeta';
 
 const FLOATERS = [
   { top: '12%', left: '14%', size: 10, delay: '0s', color: 'bg-primary-400/40' },
@@ -9,6 +10,11 @@ const FLOATERS = [
 ];
 
 export default function NotFoundPage() {
+  usePageMeta({
+    title: 'صفحه پیدا نشد — BMS Chat',
+    description: 'صفحه‌ای که به دنبال آن هستید پیدا نشد.',
+  });
+
   return (
     <div
       className="min-h-[100dvh] w-full flex items-center justify-center p-4 sm:p-6 relative bg-transparent text-surface-50 overflow-hidden"

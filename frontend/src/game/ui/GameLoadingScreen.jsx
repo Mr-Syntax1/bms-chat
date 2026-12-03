@@ -105,7 +105,7 @@ export default function GameLoadingScreen({
 
       <div className="relative z-10 flex w-full max-w-sm flex-col items-center px-6 text-center">
         {/* لوگو */}
-        <div className="gentle-float mb-6">
+        <div className="gentle-float logo-animated mb-6">
           <div className="relative">
             <div className="absolute inset-0 -z-10 scale-125 rounded-full bg-[#ff9a4d]/18 blur-2xl" />
             <img

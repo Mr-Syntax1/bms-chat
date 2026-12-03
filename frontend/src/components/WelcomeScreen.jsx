@@ -45,7 +45,7 @@ export default function WelcomeScreen({ user, rooms, onSelectRoom, onCreateRoom 
       <div className="relative z-10 max-w-md">
 
         {/* لوگوی درخشان */}
-        <div className="mb-6 flex justify-center animate-float">
+        <div className="mb-6 flex justify-center animate-float logo-animated">
           <div
             className="group relative p-3 rounded-2xl bg-surface-900 ring-2 ring-primary-500/50 shadow-[0_0_20px_-4px] shadow-primary-500/60 hover:ring-primary-600 hover:shadow-primary-400/80 transition-all duration-200 cursor-default"
           >

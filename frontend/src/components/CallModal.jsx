@@ -21,10 +21,10 @@ const AVATAR_COLORS = [
 ];
 
 const AVATAR_IMAGES = [
-  '/avatars/red.png', '/avatars/orange.png', '/avatars/yellow.png',
-  '/avatars/green.png', '/avatars/teal.png', '/avatars/blue.png',
-  '/avatars/indigo.png', '/avatars/purple.png', '/avatars/pink.png',
-  '/avatars/slate.png',
+  '/avatars/red.webp', '/avatars/orange.webp', '/avatars/yellow.webp',
+  '/avatars/green.webp', '/avatars/teal.webp', '/avatars/blue.webp',
+  '/avatars/indigo.webp', '/avatars/purple.webp', '/avatars/pink.webp',
+  '/avatars/slate.webp',
 ];
 
 function getAvatarIndex(username) {

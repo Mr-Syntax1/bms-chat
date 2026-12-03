@@ -1148,6 +1148,13 @@ body {
   animation: float 6s ease-in-out infinite;
 }
 
+/* لوگو در موبایل ثابت می‌ماند تا مصرف CPU/GPU کم شود */
+@media (max-width: 767px) {
+  .logo-animated {
+    animation: none !important;
+  }
+}
+
 @keyframes ping-slow {
   0% {
     transform: scale(1);

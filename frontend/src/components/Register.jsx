@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import * as yup from 'yup';
 import { sileo } from 'sileo';
+import { usePageMeta } from '../hooks/usePageMeta';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -160,6 +161,11 @@ const chipClass =
 
 export default function Register({ onAuth }) {
   const navigate = useNavigate();
+
+  usePageMeta({
+    title: 'ثبت‌نام در BMS Chat',
+    description: 'حساب کاربری جدید بسازید و به جامعه BMS بپیوندید.',
+  });
 
   const [messages, setMessages] = useState([]);
   const [typing, setTyping] = useState(false);
