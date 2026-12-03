@@ -306,11 +306,6 @@ export default function Profile({ onClose, currentUser }) {
 
   if (loading) return <ProfileSkeleton />;
 
-  import { useNavigate } from "react-router-dom";
-
-  // بالای کامپوننت:
-  const navigate = useNavigate();
-
   if (error) {
     return (
       <div className="relative flex flex-col items-center justify-center h-full text-center p-8 overflow-hidden">

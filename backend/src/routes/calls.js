@@ -249,6 +249,16 @@ function getRoomChannelName(roomName) {
   return `presence:room-${encodeChannelPart(roomName)}`;
 }
 
+// اتاق‌های DM هم isPrivate هستند؛ تماس گروهی فقط برای کانال‌های خصوصی/عمومی مجاز است
+function isDmRoomName(roomName) {
+  return typeof roomName === 'string' && roomName.startsWith('dm_');
+}
+
+function canUseGroupCall(room, userId) {
+  if (!room || isDmRoomName(room.name)) return false;
+  return Boolean(room.members?.some((member) => String(member.userId ?? member) === String(userId)));
+}
+
 // اعلام تغییر وضعیت تماس گروهی به همه‌ی اعضای اتاق (بدون پاپ‌آپ؛ فقط برای بنر)
 async function publishRoomCallState(roomName, session) {
   if (!roomName) return;
@@ -392,7 +402,7 @@ callsRouter.get('/group/active', requireAuth, groupRateLimit, async (req, res) =
   try {
     const room = await Room.findOne({ name: roomName }).select('name isPrivate members').lean();
     if (!room) return deny(res, 404, 'اتاق پیدا نشد');
-    if (room.isPrivate || !room.members?.some((member) => String(member.userId ?? member) === req.user.id)) {
+    if (!canUseGroupCall(room, req.user.id)) {
       return deny(res, 403, 'دسترسی به این اتاق وجود ندارد');
     }
     const call = await resolveActiveGroupCall(room.name);
@@ -416,8 +426,7 @@ callsRouter.post('/group/start', requireAuth, groupRateLimit, async (req, res) =
   try {
     const room = await Room.findOne({ name: roomName.trim() }).lean();
     if (!room) return deny(res, 404, 'اتاق پیدا نشد');
-    const isMember = room.members?.some((member) => String(member.userId ?? member) === req.user.id);
-    if (room.isPrivate || !isMember) return deny(res, 403, 'دسترسی به این اتاق وجود ندارد');
+    if (!canUseGroupCall(room, req.user.id)) return deny(res, 403, 'دسترسی به این اتاق وجود ندارد');
 
     const existing = await GroupCall.findOne({ roomName: room.name, active: true }).lean();
     if (existing) return deny(res, 409, 'تماس گروهی فعالی در این اتاق وجود دارد');
@@ -456,7 +465,7 @@ callsRouter.post('/group/join', requireAuth, groupRateLimit, async (req, res) =>
   try {
     const room = await Room.findOne({ name: roomName.trim() }).select('name isPrivate members').lean();
     if (!room) return deny(res, 404, 'اتاق پیدا نشد');
-    if (room.isPrivate || !room.members?.some((member) => String(member.userId ?? member) === req.user.id)) {
+    if (!canUseGroupCall(room, req.user.id)) {
       return deny(res, 403, 'دسترسی به این اتاق وجود ندارد');
     }
 

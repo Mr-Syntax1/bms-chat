@@ -1193,3 +1193,47 @@ Root cause was **two** issues, not just a low z-index:
 - `npm run build` ? success (PWA precache regenerated).
 - Not verified in a real browser: Tab cycling inside modals, focus restore to
   the trigger, and Escape behaviour in a live call.
+
+## Fix — Group calls in private channels
+
+### Root cause
+All group-call endpoints in `backend/src/routes/calls.js` rejected any room with
+`room.isPrivate === true`:
+- `GET /api/calls/group/active`
+- `POST /api/calls/group/start`
+- `POST /api/calls/group/join`
+
+The condition `if (room.isPrivate || !isMember) return 403` was meant to keep
+DMs (which are also `isPrivate`) from starting group calls, but it also blocked
+genuine private channels. The frontend (`ChatHeader.jsx` `isGroupRoom`,
+`useGroupWebRTC.js`) already showed the call button for private channels — only
+the backend rejected them.
+
+Note: `useGroupWebRTC.js` gates on `currentRoom.startsWith('dm_')`, not on
+`isPrivate`, so it was NOT the cause; DM rooms use the `dm_<idA>_<idB>` name
+format (see `rooms.js` `open-dm`).
+
+### Fix
+- Added `isDmRoomName(name)` (`name.startsWith('dm_')`) and
+  `canUseGroupCall(room, userId)` helpers. A room can start/join/read group calls
+  only when it is NOT a DM and the user is a member. This allows both public and
+  private channels while still blocking DMs.
+- Replaced the three `room.isPrivate || !isMember` checks with
+  `!canUseGroupCall(room, req.user.id)`.
+- Removed a stray mid-component `import { useNavigate }` + duplicate
+  `const navigate` in `frontend/src/pages/Profile.jsx` that was breaking the build
+  (pre-existing, unrelated to calls; `useNavigate` was already imported at the top
+  and `navigate` already declared).
+
+### Behaviour after fix
+- Public channel → group call works (unchanged).
+- Private channel → group call works (fixed).
+- DM → group call still blocked (rooms named `dm_*` rejected); DM keeps its
+  existing 1-to-1 call path.
+
+### Verification
+- `node --check backend/src/routes/calls.js` → OK.
+- `npm run build` (frontend) → success.
+- `npx eslint src` → only the same pre-existing errors as before this change
+  (CallModal, ChatInput, useWebRTC, Profile line 72, Settings); no new issues.
+- Not tested against a live DB/Ably — verified by code paths only.
