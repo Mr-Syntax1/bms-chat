@@ -61,7 +61,7 @@ export default function ChatHeader({
         <button
           type="button"
           onClick={onGoHome}
-          className="group ml-1 sm:ml-0 relative p-1.5 sm:p-2 rounded-lg sm:rounded-xl bg-surface-900 ring-2 ring-primary-500/50 shadow-[0_0_20px_-4px] shadow-primary-500/60 hover:ring-primary-600 hover:shadow-primary-400/80 transition-all duration-200 cursor-pointer shrink-0"
+          className="group ms-1 sm:ms-0 relative p-1.5 sm:p-2 rounded-lg sm:rounded-xl bg-surface-900 ring-2 ring-primary-500/50 shadow-[0_0_20px_-4px] shadow-primary-500/60 hover:ring-primary-600 hover:shadow-primary-400/80 transition-all duration-200 cursor-pointer shrink-0"
         >
           <img
             className="w-7 h-7 sm:w-9 sm:h-9 rounded-md sm:rounded-lg object-contain drop-shadow"
@@ -77,7 +77,7 @@ export default function ChatHeader({
               <button
                 type="button"
                 onClick={() => onOpenRoomInfo?.(roomName)}
-                className="truncate max-w-full text-right hover:text-primary-300 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 rounded"
+                className="truncate max-w-full text-start hover:text-primary-300 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 rounded"
                 title="اطلاعات اتاق"
               >
                 {displayTitle}
@@ -115,7 +115,7 @@ export default function ChatHeader({
         {/* دکمه منو (همبرگری) - فقط موبایل و تبلت */}
         <button
           onClick={onToggleSidebar}
-          className="lg:hidden btn-ghost p-1.5 sm:p-2 rounded-lg sm:rounded-xl ml-1 text-surface-400 cursor-pointer hover:text-white hover:bg-white/10 transition-colors"
+          className="lg:hidden btn-ghost p-1.5 sm:p-2 rounded-lg sm:rounded-xl ms-1 text-surface-400 cursor-pointer hover:text-white hover:bg-white/10 transition-colors"
           title="اتاق‌ها"
           aria-label="منوی اتاق‌ها"
         >
@@ -129,7 +129,7 @@ export default function ChatHeader({
           type="button"
           data-notification-toggle
           onClick={onOpenNotifications}
-          className="relative btn-ghost ml-1 p-1.5 sm:p-2 rounded-lg sm:rounded-xl text-surface-400 cursor-pointer hover:text-white hover:bg-white/10 transition-colors"
+          className="relative btn-ghost ms-1 p-1.5 sm:p-2 rounded-lg sm:rounded-xl text-surface-400 cursor-pointer hover:text-white hover:bg-white/10 transition-colors"
           title="اعلان‌ها"
           aria-label="اعلان‌ها"
         >
@@ -147,7 +147,7 @@ export default function ChatHeader({
         {dmPartner && (
           <button
             onClick={() => onStartCall(dmPartner.userId, dmPartner.username, undefined, dmPartner.avatarIndex ?? null)}
-            className="btn-ghost p-1.5 sm:p-2 rounded-lg sm:rounded-xl ml-1 text-green-400 hover:text-green-300 hover:bg-green-500/10 transition-colors cursor-pointer"
+            className="btn-ghost p-1.5 sm:p-2 rounded-lg sm:rounded-xl ms-1 text-green-400 hover:text-green-300 hover:bg-green-500/10 transition-colors cursor-pointer"
             title={`تماس با ${dmPartner.username}`}
             aria-label="تماس تصویری"
           >
@@ -162,7 +162,7 @@ export default function ChatHeader({
           <button
             type="button"
             onClick={handleGroupCall}
-            className={`btn-ghost p-1.5 sm:p-2 rounded-lg sm:rounded-xl ml-1 transition-colors cursor-pointer ${inGroupCall
+            className={`btn-ghost p-1.5 sm:p-2 rounded-lg sm:rounded-xl ms-1 transition-colors cursor-pointer ${inGroupCall
               ? 'text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/10'
               : 'text-primary-400 hover:text-primary-300 hover:bg-primary-500/10'
               }`}
@@ -190,7 +190,7 @@ export default function ChatHeader({
           <button
             type="button"
             onClick={() => onOpenGame?.(roomName)}
-            className="btn-ghost p-1.5 sm:p-2 rounded-lg sm:rounded-xl ml-1 text-amber-400 hover:text-amber-300 hover:bg-amber-500/10 transition-colors cursor-pointer"
+            className="btn-ghost p-1.5 sm:p-2 rounded-lg sm:rounded-xl ms-1 text-amber-400 hover:text-amber-300 hover:bg-amber-500/10 transition-colors cursor-pointer"
             title="ورود به کمپ آتش"
             aria-label="ورود به کمپ آتش"
           >
@@ -206,7 +206,7 @@ export default function ChatHeader({
           <button
             type="button"
             onClick={() => onBrowseCampsites?.()}
-            className="btn-ghost p-1.5 sm:p-2 rounded-lg sm:rounded-xl ml-1 text-sky-400 hover:text-sky-300 hover:bg-sky-500/10 transition-colors cursor-pointer"
+            className="btn-ghost p-1.5 sm:p-2 rounded-lg sm:rounded-xl ms-1 text-sky-400 hover:text-sky-300 hover:bg-sky-500/10 transition-colors cursor-pointer"
             title="مرور کمپ‌ها"
             aria-label="مرور کمپ‌های فعال"
           >

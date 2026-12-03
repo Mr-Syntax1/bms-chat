@@ -31,7 +31,7 @@ function Avatar({ username }) {
   return (
     <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#5d9b78] to-[#3d6b52] text-sm font-extrabold text-[#f5ebdd] shadow-inner">
       {initial}
-      <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#171426] bg-[#65F5A0]" />
+      <span className="absolute -bottom-0.5 -end-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#171426] bg-[#65F5A0]" />
     </div>
   );
 }

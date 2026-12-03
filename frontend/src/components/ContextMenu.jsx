@@ -203,7 +203,7 @@ export default function ContextMenu({
                 }}
                 disabled={item.disabled}
                 className={`
-                  w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-left transition-colors duration-150
+                  w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-start transition-colors duration-150
                   ${item.danger
                     ? 'text-red-400 hover:bg-red-500/10 hover:text-red-300'
                     : 'text-surface-300 hover:bg-white/5 hover:text-white'
@@ -216,7 +216,7 @@ export default function ContextMenu({
                 {item.icon && <span className="w-5 h-5 flex-shrink-0">{item.icon}</span>}
                 <span className="truncate">{item.label}</span>
                 {item.shortcut && (
-                  <span className="ml-auto text-xs text-surface-500 font-mono">{item.shortcut}</span>
+                  <span className="ms-auto text-xs text-surface-500 font-mono">{item.shortcut}</span>
                 )}
               </button>
             ))}
@@ -241,7 +241,7 @@ export const MenuItem = ({ label, onClick, icon, danger, disabled, shortcut }) =
     onClick={onClick}
     disabled={disabled}
     className={`
-      w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-left transition-colors duration-150
+      w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-start transition-colors duration-150
       ${danger 
         ? 'text-red-400 hover:bg-red-500/10 hover:text-red-300' 
         : 'text-surface-300 hover:bg-white/5 hover:text-white'
@@ -253,7 +253,7 @@ export const MenuItem = ({ label, onClick, icon, danger, disabled, shortcut }) =
   >
     {icon && <span className="w-5 h-5 flex-shrink-0">{icon}</span>}
     <span className="truncate">{label}</span>
-    {shortcut && <span className="ml-auto text-xs text-surface-500 font-mono">{shortcut}</span>}
+    {shortcut && <span className="ms-auto text-xs text-surface-500 font-mono">{shortcut}</span>}
   </button>
 );
 

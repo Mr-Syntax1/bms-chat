@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useCallback, useMemo, memo } from 'react';
 import ContextMenu from './ContextMenu';
+import ConfirmDialog from './ConfirmDialog';
 import Avatar from './Avatar';
 import InvitePanel from './InvitePanel';
 import { sileo } from 'sileo';
@@ -174,6 +175,7 @@ export default function RoomList({
   const searchTimeoutRef = useRef(null);
   const inputRef = useRef(null);
   const [contextMenu, setContextMenu] = useState({ x: null, y: null, room: null });
+  const [confirmState, setConfirmState] = useState(null);
 
   //  Map برای lookup سریع — O(1) به جای O(n)
   const onlineUserMap = useMemo(() => {
@@ -251,11 +253,33 @@ export default function RoomList({
     setUserResults([]);
   }, []);
 
-  const handleDelete = useCallback(async (roomName) => {
-    if (window.confirm(`آیا از حذف اتاق "${roomName}" مطمئن هستید؟`)) {
-      await onDelete(roomName);
+  const handleDelete = useCallback((roomName) => {
+    setConfirmState({ type: 'delete', roomName });
+  }, []);
+
+  const handleLeave = useCallback((roomName) => {
+    setConfirmState({ type: 'leave', roomName });
+  }, []);
+
+  const confirmDialogContent = useMemo(() => {
+    if (!confirmState) return null;
+    if (confirmState.type === 'delete') {
+      return {
+        title: 'حذف گروه',
+        message: `آیا از حذف اتاق «${confirmState.roomName}» مطمئن هستید؟ این کار قابل بازگشت نیست.`,
+        confirmLabel: 'حذف',
+        danger: true,
+        onConfirm: () => onDelete(confirmState.roomName),
+      };
     }
-  }, [onDelete]);
+    return {
+      title: 'خروج از گروه',
+      message: `آیا از حذف اتاق «${confirmState.roomName}» از لیست خود مطمئن هستید؟`,
+      confirmLabel: 'خروج',
+      danger: true,
+      onConfirm: () => onLeave(confirmState.roomName),
+    };
+  }, [confirmState, onDelete, onLeave]);
 
   const handleSearch = useCallback((query) => {
     setSearchQuery(query);
@@ -365,13 +389,13 @@ export default function RoomList({
 
     if (!room.isPrivate && isCreator) {
       items.push({ label: 'حذف گروه (کامل)', icon: <DeleteIcon />, danger: true, onClick: () => handleDelete(room.name) });
-      items.push({ label: 'خروج از گروه', icon: <LeaveIcon />, danger: true, onClick: () => onLeave(room.name) });
+      items.push({ label: 'خروج از گروه', icon: <LeaveIcon />, danger: true, onClick: () => handleLeave(room.name) });
     } else {
-      items.push({ label: 'حذف از لیست من', icon: <LeaveIcon />, danger: true, onClick: () => onLeave(room.name) });
+      items.push({ label: 'حذف از لیست من', icon: <LeaveIcon />, danger: true, onClick: () => handleLeave(room.name) });
     }
 
     return items;
-  }, [currentUser, handleRoomClick, handleDelete, onLeave, handleCopyInvite]);
+  }, [currentUser, handleRoomClick, handleDelete, handleLeave, handleCopyInvite]);
   const contextMenuItems = useMemo(
     () => (contextMenu.room ? getContextMenuItems(contextMenu.room) : []),
     [contextMenu.room, getContextMenuItems]
@@ -380,8 +404,8 @@ export default function RoomList({
   const handleLeaveCurrent = useCallback(() => {
     if (!currentRoom) return;
     if (isCurrentRoomCreator) handleDelete(currentRoom);
-    else onLeave(currentRoom);
-  }, [currentRoom, isCurrentRoomCreator, handleDelete, onLeave]);
+    else handleLeave(currentRoom);
+  }, [currentRoom, isCurrentRoomCreator, handleDelete, handleLeave]);
 
   const currentRoomIsDm = Boolean(currentRoomObj && isDmRoom(currentRoomObj));
   const canManageInvite = Boolean(
@@ -647,6 +671,18 @@ export default function RoomList({
         items={contextMenuItems}
         onClose={closeContextMenu}
       />
+
+      {confirmDialogContent && (
+        <ConfirmDialog
+          isOpen={Boolean(confirmState)}
+          onClose={() => setConfirmState(null)}
+          onConfirm={confirmDialogContent.onConfirm}
+          title={confirmDialogContent.title}
+          message={confirmDialogContent.message}
+          confirmLabel={confirmDialogContent.confirmLabel}
+          danger={confirmDialogContent.danger}
+        />
+      )}
 
       {/* مودال مدیریت دعوت — تمام‌صفحه */}
       {inviteRoom && (

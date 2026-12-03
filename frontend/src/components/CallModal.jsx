@@ -718,8 +718,8 @@ function MiniCall({
       <div className="flex items-center gap-2 p-2.5">
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold">{name}</p>
-          <p className="text-xs text-white/60" dir="ltr" style={{ textAlign: 'right' }}>
-            {connecting ? 'در حال اتصال…' : formatDuration(duration)}
+          <p className="text-xs text-white/60 text-start">
+            {connecting ? 'در حال اتصال…' : <span dir="ltr">{formatDuration(duration)}</span>}
           </p>
         </div>
         <button
@@ -937,6 +937,20 @@ export default function CallModal({ call, user, title }) {
     if (document.fullscreenElement) document.exitFullscreen?.();
     else rootRef.current?.requestFullscreen?.().catch(() => { });
   };
+
+  useEffect(() => {
+    if (!active) return undefined;
+    const onKey = (e) => {
+      if (e.key !== 'Escape' || isEditable(e.target)) return;
+      if (minimized) {
+        setMinimized(false);
+      } else {
+        endCall?.();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [active, minimized, endCall]);
 
   if (!call) return null;
 

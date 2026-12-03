@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useSettingsStore, QUALITY_PRESETS, suggestQuality } from '../stores/useSettingsStore';
 import { GlassPanel, Slider, SegmentedControl, Toggle, GhostButton, PrimaryButton } from './primitives';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 
 const QUALITY_OPTIONS = [
   { value: 'low', label: 'کم' },
@@ -20,6 +21,7 @@ export default function SettingsPanel({ onClose }) {
   const setQuality = useSettingsStore((s) => s.setQuality);
   const setAudio = useSettingsStore((s) => s.setAudio);
   const setControls = useSettingsStore((s) => s.setControls);
+  const trapRef = useFocusTrap(true);
 
   // بستن با ESC
   useEffect(() => {
@@ -45,7 +47,13 @@ export default function SettingsPanel({ onClose }) {
         className="absolute inset-0 cursor-default bg-[#0d0b16]/80 backdrop-blur-sm cozy-fade-in"
       />
 
-      <GlassPanel className="relative z-10 w-full max-w-md max-h-[86vh] overflow-y-auto p-5 cozy-pop-in">
+      <GlassPanel
+        ref={trapRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="تنظیمات"
+        className="relative z-10 w-full max-w-md max-h-[86vh] overflow-y-auto p-5 cozy-pop-in"
+      >
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-base font-extrabold text-[#f5ebdd]">تنظیمات</h2>
           <button

@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { sileo } from 'sileo';
 import Avatar from './Avatar';
+import ConfirmDialog from './ConfirmDialog';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 import {
   CopyIcon,
   UsersIcon,
@@ -88,6 +90,8 @@ export default function RoomInfoModal({
   const [inviteInfo, setInviteInfo] = useState(null);
   const [bioDraft, setBioDraft] = useState('');
   const [savingBio, setSavingBio] = useState(false);
+  const [confirmState, setConfirmState] = useState(null);
+  const trapRef = useFocusTrap(!confirmState);
 
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
 
@@ -118,11 +122,11 @@ export default function RoomInfoModal({
 
   useEffect(() => {
     const onKeyDown = (e) => {
-      if (e.key === 'Escape') onClose?.();
+      if (e.key === 'Escape' && !confirmState) onClose?.();
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  }, [onClose, confirmState]);
 
   const handleJoin = useCallback(async () => {
     if (!roomName) return;
@@ -144,7 +148,6 @@ export default function RoomInfoModal({
   }, [roomName, onJoin, onGetRoomInfo]);
 
   const handleRemove = useCallback(async (memberId, memberName) => {
-    if (!window.confirm(`آیا «${memberName}» از اتاق حذف شود؟`)) return;
     setRemovingId(memberId);
     const res = await onRemoveMember?.(roomName, memberId);
     if (res?.error) {
@@ -205,6 +208,7 @@ export default function RoomInfoModal({
       onClick={() => onClose?.()}
     >
       <div
+        ref={trapRef}
         dir="rtl"
         className="glass-panel-strong rounded-3xl p-6 sm:p-8 max-w-2xl w-[90vw] max-h-[90vh] overflow-y-auto scrollbar-thin cozy-pop-in relative"
         onClick={(e) => e.stopPropagation()}
@@ -212,7 +216,7 @@ export default function RoomInfoModal({
         <button
           type="button"
           onClick={() => onClose?.()}
-          className="absolute top-4 left-4 p-2 rounded-xl text-surface-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+          className="absolute top-4 start-4 p-2 rounded-xl text-surface-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
           aria-label="بستن"
         >
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -220,7 +224,7 @@ export default function RoomInfoModal({
           </svg>
         </button>
 
-        <div className="flex items-center gap-3 mb-6 pl-10">
+        <div className="flex items-center gap-3 mb-6 ps-10">
           <span className="w-12 h-12 rounded-2xl bg-linear-to-br from-primary-500/25 to-accent-500/25 flex items-center justify-center text-primary-300 shrink-0">
             {isPrivate ? <LockIcon className="w-6 h-6" /> : <UsersIcon className="w-6 h-6" />}
           </span>
@@ -301,7 +305,7 @@ export default function RoomInfoModal({
                               type="button"
                               onClick={() => m.username && navigate(`/profile/${encodeURIComponent(m.username)}`)}
                               disabled={!m.username}
-                              className="flex items-center gap-2.5 min-w-0 flex-1 text-right cursor-pointer hover:bg-white/5 rounded-lg p-1.5 -m-1.5 transition-colors disabled:cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+                              className="flex items-center gap-2.5 min-w-0 flex-1 text-start cursor-pointer hover:bg-white/5 rounded-lg p-1.5 -m-1.5 transition-colors disabled:cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
                               aria-label={`مشاهده پروفایل ${m.username || ''}`}
                             >
                               <Avatar username={m.username} avatarIndex={m.avatarIndex} size="xs" />
@@ -324,7 +328,7 @@ export default function RoomInfoModal({
                               {canRemove && (
                                 <button
                                   type="button"
-                                  onClick={() => handleRemove(m.id, m.username)}
+                                  onClick={() => setConfirmState({ memberId: m.id, memberName: m.username, type: 'remove' })}
                                   disabled={removingId === m.id}
                                   className="p-1.5 rounded-lg text-error-500 bg-error-500/10 hover:bg-error-500/20 transition-colors disabled:opacity-50 cursor-pointer"
                                   title="حذف عضو"
@@ -394,6 +398,16 @@ export default function RoomInfoModal({
           </>
         ) : null}
       </div>
+
+      <ConfirmDialog
+        isOpen={confirmState?.type === 'remove'}
+        onClose={() => setConfirmState(null)}
+        onConfirm={() => handleRemove(confirmState?.memberId, confirmState?.memberName)}
+        title="حذف عضو"
+        message={`آیا از حذف «${confirmState?.memberName || ''}» از اتاق مطمئن هستید؟`}
+        confirmLabel="حذف"
+        danger
+      />
     </div>,
     document.body,
   );

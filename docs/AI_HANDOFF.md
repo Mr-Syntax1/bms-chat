@@ -1117,3 +1117,79 @@ Root cause was **two** issues, not just a low z-index:
 - `npm run build` â†’ success (PWA precache regenerated).
 - Not verified in a real browser: toast visibility above the modal backdrop for
   copy-invite-link / save-description / create-link actions.
+
+
+
+## Accessibility Batch 1 + RTL Batch 2
+
+### Fix 1 — focus trap for modals (A1, A2)
+
+- New `frontend/src/hooks/useFocusTrap.js`: `useFocusTrap(isOpen)` returns a
+  `containerRef`. On open it saves `document.activeElement`, focuses the first
+  focusable element inside the container, and traps Tab / Shift+Tab within the
+  container. On close (and on unmount) it restores focus to the previously
+  focused element (guarded by `document.contains`). Focusable lookup skips
+  disabled elements, `aria-hidden` and invisible (`offsetParent === null`) nodes.
+- Applied to: `RoomInfoModal.jsx`, `InvitePanel.jsx` (the "InviteModal"
+  equivalent — there is no separate `InviteModal.jsx`), `game/ui/SettingsPanel.jsx`,
+  and both call surfaces `CallModal.jsx` / `GroupCallModal.jsx` already expose
+  `role="dialog"` + `aria-modal="true"` on their full-screen roots.
+  `SettingsPanel`'s `GlassPanel` gained `ref`, `role`, `aria-modal`, `aria-label`.
+  `RoomInfoModal` and `InvitePanel` now put the trap ref on the inner card (the
+  actual dialog content) inside their `createPortal` root.
+- Escape handling for `RoomInfoModal` is suppressed while the remove-member
+  `ConfirmDialog` is open, so Escape closes only the top-most dialog.
+
+### Fix 2 — replace window.confirm with a custom ConfirmDialog (G1)
+
+- New `frontend/src/components/ConfirmDialog.jsx`: portal-rendered dialog with
+  backdrop, `role="dialog"`, `aria-modal`, `aria-label={title}`, focus trap,
+  Escape-to-close, and danger/normal confirm styling. Renders `null` when closed.
+- `RoomInfoModal.jsx`: member removal no longer uses `window.confirm`. The
+  delete button opens `confirmState = { memberId, memberName, type: 'remove' }`
+  and the member is removed via `<ConfirmDialog onConfirm={...}>`.
+- `RoomList.jsx`: `handleDelete` / `handleLeave` now only set
+  `confirmState = { type: 'delete' | 'leave', roomName }`; a single
+  `<ConfirmDialog>` (title/message/label/danger from `confirmDialogContent`)
+  calls `onDelete` / `onLeave` on confirm. Context-menu items and the bottom
+  "leave/delete current room" button both route through it.
+
+### Fix 3 — Escape in call modals (J2)
+
+- `CallModal.jsx`: new effect on `[active, minimized, endCall]` — Escape while
+  minimized restores the full call (`setMinimized(false)`); otherwise it ends the
+  call (`endCall`), matching the X / hang-up button. Ignores Escape typed inside
+  editable fields.
+- `GroupCallModal.jsx`: same pattern on `[active, minimized, endCall, onExpand]`
+  — minimized Escape calls `onExpand()`, otherwise `endCall()`.
+
+### RTL Batch 2 (B1–B8) — physical ? logical properties
+
+- `RoomInfoModal.jsx`: close button `left-4` ? `start-4`; header `pl-10` ?
+  `ps-10`; member row `text-right` ? `text-start`.
+- `InvitePanel.jsx`: close button `left-4` ? `start-4`; header `pl-10` ? `ps-10`.
+- `ContextMenu.jsx`: menu item and `MenuItem` `text-left` ? `text-start`,
+  shortcut `ml-auto` ? `ms-auto` (both the inline and exported `MenuItem`).
+- `ChatHeader.jsx`: `ml-1` ? `ms-1` on the logo, hamburger, notifications,
+  private/group call, campfire, and campsite buttons; header title `text-right`
+  ? `text-start`.
+- `NotificationDropdown.jsx`: `left-4` ? `start-4`, `origin-top-left` ?
+  `origin-top-start`.
+- `ChatInput.jsx`: char counter `left-1` ? `start-1`; emoji panel `left-0` ?
+  `start-0`; textarea `placeholder:text-right` ? `placeholder:text-start`.
+- `game/ui/GameHUD.jsx`: avatar status dot `-right-0.5` ? `-end-0.5`.
+- `CallModal.jsx` / `GroupCallModal.jsx` (MiniCall): removed `dir="ltr"` +
+  `style={{ textAlign: 'right' }}`; the duration line now uses `text-start` with
+  an inner `<span dir="ltr">` so the numeric time stays LTR while aligning RTL.
+- Intentionally left: `left-1/2`, symmetric `inset-0`, paired `inset-x` /
+  `start/end` utilities, and the `-translate-x-1/2` centering helper.
+
+### Verification
+
+- `npx eslint src` ? same 17 pre-existing errors / 4 warnings as before this
+  work (all in CallModal internals, ChatInput, useWebRTC, Profile, Settings —
+  none introduced by this batch; the new hook/dialog and all touched files are
+  clean).
+- `npm run build` ? success (PWA precache regenerated).
+- Not verified in a real browser: Tab cycling inside modals, focus restore to
+  the trigger, and Escape behaviour in a live call.

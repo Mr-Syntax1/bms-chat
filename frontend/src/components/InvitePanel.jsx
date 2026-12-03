@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { sileo } from 'sileo';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 import {
   CopyIcon,
   RefreshIcon,
@@ -109,6 +110,7 @@ export default function InvitePanel({
   const [maxUses, setMaxUses] = useState(0);
   const [username, setUsername] = useState('');
   const [error, setError] = useState('');
+  const trapRef = useFocusTrap(true);
 
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
 
@@ -241,6 +243,7 @@ export default function InvitePanel({
       onClick={() => onClose?.()}
     >
       <div
+        ref={trapRef}
         dir="rtl"
         className="glass-panel-strong rounded-3xl p-6 sm:p-8 max-w-2xl w-[90vw] max-h-[90vh] overflow-y-auto scrollbar-thin cozy-pop-in relative"
         onClick={(e) => e.stopPropagation()}
@@ -248,7 +251,7 @@ export default function InvitePanel({
         <button
           type="button"
           onClick={() => onClose?.()}
-          className="absolute top-4 left-4 p-2 rounded-xl text-surface-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+          className="absolute top-4 start-4 p-2 rounded-xl text-surface-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
           aria-label="بستن"
         >
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -257,7 +260,7 @@ export default function InvitePanel({
         </button>
 
         {/* هدر */}
-        <div className="flex items-center gap-3 mb-6 pl-10">
+        <div className="flex items-center gap-3 mb-6 ps-10">
           <span className="w-12 h-12 rounded-2xl bg-linear-to-br from-primary-500/25 to-accent-500/25 flex items-center justify-center text-primary-300 shrink-0">
             {isPrivate ? <LockIcon className="w-6 h-6" /> : <UsersIcon className="w-6 h-6" />}
           </span>
