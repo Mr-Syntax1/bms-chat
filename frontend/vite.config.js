@@ -47,8 +47,8 @@ export default defineConfig(({ mode }) => {
           name: 'BMS Real-time Chat',
           short_name: 'BMS Chat',
           description: 'با دوستان خود در اتاق‌های عمومی و خصوصی چت کنید. تماس تصویری، بازی سه‌بعدی و امکانات بیشتر.',
-          theme_color: '#09090b',
-          background_color: '#09090b',
+          theme_color: '#6366f1',
+          background_color: '#0f172a',
           display: 'standalone',
           start_url: '/',
 
