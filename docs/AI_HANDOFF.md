@@ -878,3 +878,96 @@ re-measure on picker open all still work because the panel ref is unchanged.
 - `node --check` on `routes/rooms.js` and `models/Room.js` → OK.
 - Not verified in a real browser: the click-through from header → RoomInfoModal,
   the remove-member confirm flow, and inviting into a public room end-to-end.
+
+
+## Fix 5 Critical Issues — modals / membership / join / invite persistence
+
+### Problem 1 — InviteModal trapped inside the RoomList sidebar
+
+- Root cause: `position: fixed` is NOT viewport-relative when an ancestor has a
+  `backdrop-filter`. The `RoomList` sidebar root uses
+  `glass-panel-strong` → `bg-surface-950/60 backdrop-blur-xl`, and the mobile
+  drawer uses `backdrop-blur`, so both established a containing block for the
+  fixed modal. Raising `z-index` did nothing.
+- Fix: `InvitePanel.jsx` and `RoomInfoModal.jsx` now render through
+  `createPortal(..., document.body)` (imported from `react-dom`), so the modal is
+  a direct child of `<body>` and is no longer clipped/positioned by the sidebar.
+  Guarded with `if (typeof document === 'undefined') return null;`.
+- Modal already used the requested structure (`fixed inset-0 z-[100]
+  flex items-center justify-center p-4`, `bg-black/60 backdrop-blur-md`,
+  `glass-panel-strong rounded-3xl p-6 sm:p-8 max-w-2xl w-[90vw] max-h-[90vh]
+  overflow-y-auto cozy-pop-in`), large `px-6 py-3 text-base` buttons and
+  `rounded-xl px-4 py-3` inputs, plus an Escape handler with cleanup. All kept.
+
+### Problem 2 — a user is in the room but `memberRole()` is null
+
+- `backend/src/models/Room.js`: `isMember()` / `memberRole()` were doing
+  `String(m.userId)` — but when the member subdoc's `userId` is *populated* it is
+  a full user object, so `String(obj)` becomes `"[object Object]"` and never
+  matches. Both methods now go through a shared `resolveMemberId()` that unwraps
+  `m.userId` (using `userId._id` when populated) before string comparison, and
+  guard against `null`/empty ids. Legacy raw-ObjectId entries still work.
+- `backend/src/utils/roomMembers.js`: `getMemberId()` has the same populated-object
+  unwrap, so `/members`, `/info`, search, list and leave all resolve ids
+  correctly.
+- Migration: `server.js` already calls `migrateLegacyRoomMembers()` right after
+  `connectDB()` (wrapped in try/catch), so legacy `[ObjectId]` arrays are
+  converted to `{ userId, role, joinedAt, invitedBy }` subdocuments on every
+  startup; the function is a no-op on already-migrated rooms. Verified the call
+  is present — no change needed. (Old `[ObjectId]` docs are also still readable
+  by the helpers, so recognition works even before the next boot.)
+
+### Problem 3 — "عضویت در اتاق" does nothing in public rooms
+
+- Root cause: `RoomInfoModal`'s join handler called `handleSwitchRoom`, which
+  early-returns when `roomName === currentRoom` (the info modal is opened from the
+  header of the *current* room) → no request, no state change.
+- Backend `routes/rooms.js`: new `POST /:name/join` (declared before `/join`).
+  Idempotent (`alreadyMember`), rejects private rooms with 403 (invite-only), and
+  pushes `{ userId, role: 'member', joinedAt, invitedBy }` then saves.
+- `hooks/useChat.js`: new `joinRoomByName(roomName)` → POSTs the endpoint, adds
+  the returned room to `rooms` state, and `refreshRooms()`; exported.
+- `Chat.jsx`: new `handleJoinRoomByName` calls `joinRoomByName` first (so the
+  join actually happens even for the current room), then switches rooms only when
+  it isn't the active one. Passed to `RoomInfoModal` as `onJoin`.
+- `RoomInfoModal.jsx`: `handleJoin` awaits `onJoin`, surfaces `error` inline,
+  shows a success toast, and re-fetches room info so the button flips to the
+  «شما عضو هستید» badge without closing.
+
+### Problem 4 — invite link + settings vanish after refresh
+
+- Backend `POST /:name/invite-link` already persists `inviteCode`,
+  `inviteCodeHash`, `inviteCodeExpires`, `inviteCodeMaxUses`, `inviteCodeUses`
+  and `save()`s — no change needed.
+- New `GET /:name/invite-info` (auth + `requireRoomAdmin`): returns
+  `{ inviteCode, inviteUrl, expiresAt, maxUses, currentUses }` for the current
+  room's invite state.
+- `hooks/useChat.js`: new `getInviteInfo(roomName)`; exported.
+- `InvitePanel.jsx`: new `onGetInviteInfo` prop + a mount effect that merges the
+  server invite state (code, absolute url from `inviteUrl`, expiry, max-uses,
+  uses) into local `invite`, so a refresh restores the link and the expiry/uses
+  pills. Wired through `RoomList` (new `onGetInviteInfo` prop) from both
+  `Chat.jsx` RoomList instances.
+
+### Problem 5 — members list shows 0 / wrong members
+
+- `routes/rooms.js`: `serializeMember()` now unwraps populated `userId` before
+  reading `username`/`avatarIndex` (previously read `member.userId.username` on a
+  subdoc whose `userId` could already be an object, producing `undefined`). The
+  `/members` response also gained `count`. `/info`'s member mapping uses the same
+  robust unwrap.
+- Panels display `res.members` (with the existing manual user-lookup fallback for
+  legacy un-populated docs), role badges and join dates; `RoomInfoModal` count
+  comes from `info.memberCount` / `info.members.length`.
+
+### Verification
+
+- `node --check` on `routes/rooms.js`, `models/Room.js`, `utils/roomMembers.js`
+  → OK.
+- `npx eslint` on InvitePanel / RoomInfoModal / RoomList / Chat / useChat →
+  0 errors (1 pre-existing `exhaustive-deps` warning in useChat). Full
+  `npx eslint src` → same 17 pre-existing errors / 4 warnings as before.
+- `npm run build` → success (index 598.64 kB, CSS 183.74 kB).
+- Not verified in a real browser: the portal renders over the sidebar from the
+  mobile drawer, the public-room join round-trip, and invite state surviving a
+  hard refresh (needs the live backend/DB).

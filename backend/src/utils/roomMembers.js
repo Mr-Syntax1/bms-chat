@@ -5,9 +5,12 @@
  */
 
 export function getMemberId(member) {
-  if (!member) return null;
-  if (member.userId != null) return String(member.userId);
-  return String(member);
+  if (member == null) return null;
+  const raw = member.userId != null ? member.userId : member;
+  if (raw == null) return null;
+  // شکل populate‌شده: userId یک آبجکت کاربر با _id است
+  if (typeof raw === 'object' && raw._id != null) return String(raw._id);
+  return String(raw);
 }
 
 export function getMemberRole(member, userId) {

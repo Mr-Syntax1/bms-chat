@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { sileo } from 'sileo';
 import Avatar from './Avatar';
 import {
@@ -112,10 +113,18 @@ export default function RoomInfoModal({
   const handleJoin = useCallback(async () => {
     if (!roomName) return;
     setBusy(true);
-    await onJoin?.(roomName);
+    setError('');
+    const res = await onJoin?.(roomName);
+    if (res?.error) {
+      setError(res.error);
+      setBusy(false);
+      return;
+    }
+    sileo.success({ title: 'عضو شدید', description: 'با موفقیت به اتاق پیوستید.' });
+    const infoRes = await onGetRoomInfo?.(roomName);
+    if (infoRes?.room) setInfo(infoRes.room);
     setBusy(false);
-    onClose?.();
-  }, [roomName, onJoin, onClose]);
+  }, [roomName, onJoin, onGetRoomInfo]);
 
   const handleRemove = useCallback(async (memberId, memberName) => {
     if (!window.confirm(`آیا «${memberName}» از اتاق حذف شود؟`)) return;
@@ -151,7 +160,9 @@ export default function RoomInfoModal({
     setBusy(false);
   }, [inviteUrl, roomName, onCreateInvite]);
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-fade-in"
       role="dialog"
@@ -314,6 +325,7 @@ export default function RoomInfoModal({
           </>
         ) : null}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

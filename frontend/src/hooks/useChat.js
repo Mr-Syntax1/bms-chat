@@ -1006,6 +1006,34 @@ export function useChat() {
     }
   }, []);
 
+  const getInviteInfo = useCallback(async (roomName) => {
+    try {
+      return await apiRequest(`/api/rooms/${encodeURIComponent(roomName)}/invite-info`);
+    } catch (err) {
+      console.error('[Chat] Get invite info error:', err);
+      return { error: err.message };
+    }
+  }, []);
+
+  const joinRoomByName = useCallback(async (roomName) => {
+    try {
+      const res = await apiRequest(`/api/rooms/${encodeURIComponent(roomName)}/join`, {
+        method: 'POST',
+      });
+      if (res?.success) {
+        setRooms((prev) => {
+          if (prev.some((r) => r.name === roomName)) return prev;
+          return [...prev, res.room || { id: roomName, name: roomName, isMember: true, isPrivate: false }];
+        });
+        await refreshRooms();
+      }
+      return res;
+    } catch (err) {
+      console.error('[Chat] Join room by name error:', err);
+      return { error: err.message };
+    }
+  }, [refreshRooms]);
+
   const removeRoomMember = useCallback(async (roomName, userId) => {
     try {
       const res = await apiRequest(`/api/rooms/${encodeURIComponent(roomName)}/remove-member`, {
@@ -1330,6 +1358,8 @@ export function useChat() {
     revokeInvite,
     getRoomMembers,
     getRoomInfo,
+    getInviteInfo,
+    joinRoomByName,
     removeRoomMember,
     inviteUserByUsername,
     joinByInvite,

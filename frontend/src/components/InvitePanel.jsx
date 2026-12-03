@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { sileo } from 'sileo';
 import {
   CopyIcon,
@@ -98,6 +99,7 @@ export default function InvitePanel({
   onRevokeInvite,
   onGetMembers,
   onInviteUser,
+  onGetInviteInfo,
 }) {
   const [invite, setInvite] = useState(null);
   const [members, setMembers] = useState([]);
@@ -146,6 +148,27 @@ export default function InvitePanel({
     })();
     return () => { cancelled = true; };
   }, [roomName, onGetMembers, applyServerInvite]);
+
+  // وضعیت لینک دعوت را از سرور می‌گیریم تا پس از رفرش هم باقی بماند
+  useEffect(() => {
+    let cancelled = false;
+    if (!roomName || !onGetInviteInfo) return undefined;
+    (async () => {
+      const res = await onGetInviteInfo(roomName);
+      if (cancelled || !res?.success) return;
+      setInvite((prev) => ({
+        ...(prev || {}),
+        code: res.inviteCode || prev?.code || null,
+        url: res.inviteUrl
+          ? `${typeof window !== 'undefined' ? window.location.origin : ''}${res.inviteUrl}`
+          : prev?.url || null,
+        expiresAt: res.expiresAt ?? prev?.expiresAt ?? null,
+        maxUses: res.maxUses ?? prev?.maxUses ?? 0,
+        uses: res.currentUses ?? res.uses ?? prev?.uses ?? 0,
+      }));
+    })();
+    return () => { cancelled = true; };
+  }, [roomName, onGetInviteInfo]);
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -207,7 +230,9 @@ export default function InvitePanel({
     || (invite?.code ? `${origin}/invite/${invite.code}` : '');
   const hasActiveInvite = Boolean(invite && (invite.expiresAt || invite.maxUses > 0 || invite.uses > 0));
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-fade-in"
       role="dialog"
@@ -428,6 +453,7 @@ export default function InvitePanel({
           )}
         </section>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

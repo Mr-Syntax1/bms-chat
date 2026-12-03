@@ -32,6 +32,8 @@ export default function Chat({ chat, user, onLogout }) {
     revokeInvite,
     getRoomMembers,
     getRoomInfo,
+    getInviteInfo,
+    joinRoomByName,
     removeRoomMember,
     inviteUserByUsername,
     switchRoom,
@@ -235,6 +237,17 @@ export default function Chat({ chat, user, onLogout }) {
 
   const handleCloseGame = useCallback(() => setGameRoomId(null), []);
 
+  const handleJoinRoomByName = useCallback(async (name) => {
+    const res = await joinRoomByName(name);
+    if (res?.error) return res;
+    if (name !== currentRoom) {
+      startTransition(() => {
+        switchRoom(name);
+      });
+    }
+    return res;
+  }, [joinRoomByName, currentRoom, switchRoom]);
+
   // ورود به یک کمپ از مرورگر: اتاق چت عوض می‌شود و بازی همان اتاق باز می‌شود
   const handleJoinCampsite = useCallback((roomId) => {
     if (!roomId) return;
@@ -313,6 +326,7 @@ export default function Chat({ chat, user, onLogout }) {
             onCreateInvite={createInviteLink}
             onRevokeInvite={revokeInvite}
             onGetMembers={getRoomMembers}
+            onGetInviteInfo={getInviteInfo}
             onInviteUser={inviteUserByUsername}
             currentUser={user?.id}
           />
@@ -426,7 +440,7 @@ export default function Chat({ chat, user, onLogout }) {
           onClose={() => setRoomInfoName(null)}
           onGetRoomInfo={getRoomInfo}
           onCreateInvite={createInviteLink}
-          onJoin={(name) => handleSwitchRoom(name)}
+          onJoin={handleJoinRoomByName}
           onRemoveMember={removeRoomMember}
           currentUserId={user?.id}
         />
@@ -455,6 +469,7 @@ export default function Chat({ chat, user, onLogout }) {
                 onCreateInvite={createInviteLink}
                 onRevokeInvite={revokeInvite}
                 onGetMembers={getRoomMembers}
+                onGetInviteInfo={getInviteInfo}
                 onInviteUser={inviteUserByUsername}
                 currentUser={user?.id}
                 onClose={closeSidebar}

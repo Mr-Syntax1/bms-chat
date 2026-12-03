@@ -57,13 +57,14 @@ const optionalAuth = (req, _res, next) => {
 };
 
 function serializeMember(member) {
-  const populated = member.userId && typeof member.userId === 'object' && member.userId._id;
+  const raw = member?.userId != null ? member.userId : member;
+  const populated = raw && typeof raw === 'object' && raw._id;
   return {
-    userId: populated ? member.userId._id.toString() : getMemberId(member),
-    username: populated ? member.userId.username : undefined,
-    avatarIndex: populated ? member.userId.avatarIndex ?? null : null,
-    role: member.role || 'member',
-    joinedAt: member.joinedAt,
+    userId: getMemberId(member),
+    username: populated ? raw.username || 'unknown' : undefined,
+    avatarIndex: populated ? raw.avatarIndex ?? 0 : 0,
+    role: member?.role || 'member',
+    joinedAt: member?.joinedAt,
   };
 }
 
@@ -289,6 +290,50 @@ roomsRouter.post('/create', authMiddleware, async (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
+// پیوستن صریح به یک اتاق عمومی با نام (دکمه «عضویت در اتاق»)
+// ---------------------------------------------------------------------------
+roomsRouter.post('/:name/join', authMiddleware, async (req, res) => {
+  try {
+    const room = await Room.findOne({ name: req.params.name });
+    if (!room) return res.status(404).json({ error: 'اتاق پیدا نشد.' });
+
+    if (room.isMember(req.userId)) {
+      return res.json({ success: true, alreadyMember: true, message: 'قبلاً عضو هستید' });
+    }
+
+    // اتاق خصوصی فقط با دعوت قابل پیوستن است
+    if (room.isPrivate) {
+      return res.status(403).json({ error: 'برای پیوستن به این کانال خصوصی به دعوت نیاز دارید.' });
+    }
+
+    room.members.push({
+      userId: req.userId,
+      role: 'member',
+      joinedAt: new Date(),
+      invitedBy: req.userId,
+    });
+    await room.save();
+
+    res.json({
+      success: true,
+      alreadyMember: false,
+      room: {
+        id: room._id.toString(),
+        name: room.name,
+        createdBy: room.createdBy.toString(),
+        isMember: true,
+        isPrivate: false,
+        isDm: false,
+        role: 'member',
+      },
+    });
+  } catch (err) {
+    console.error('Join room by name error:', err);
+    res.status(500).json({ error: 'خطای سرور' });
+  }
+});
+
+// ---------------------------------------------------------------------------
 // پیوستن/باز کردن اتاق
 // ---------------------------------------------------------------------------
 roomsRouter.post('/join', authMiddleware, async (req, res) => {
@@ -439,8 +484,7 @@ async function handleRoomInfo(req, res) {
       const id = String(req.userId);
       const entry = (room.members || []).find((m) => getMemberId(m) === id);
       return entry ? entry.role || 'member' : null;
-    })();
-    const isMember = Boolean(role);
+    })();    const isMember = Boolean(role);
     const isPrivate = Boolean(room.isPrivate);
 
     const payload = {
@@ -459,11 +503,12 @@ async function handleRoomInfo(req, res) {
     // لیست اعضا فقط برای اتاق خصوصی و فقط برای اعضای آن
     if (isPrivate && isMember) {
       payload.members = (room.members || []).map((m) => {
-        const populated = m.userId && typeof m.userId === 'object' && m.userId._id;
+        const raw = m.userId != null ? m.userId : m;
+        const populated = raw && typeof raw === 'object' && raw._id;
         return {
-          id: populated ? m.userId._id.toString() : getMemberId(m),
-          username: populated ? m.userId.username : undefined,
-          avatarIndex: populated ? m.userId.avatarIndex ?? null : null,
+          id: getMemberId(m),
+          username: populated ? raw.username || 'unknown' : undefined,
+          avatarIndex: populated ? raw.avatarIndex ?? 0 : 0,
           role: m.role || 'member',
           joinedAt: m.joinedAt,
         };
@@ -521,6 +566,25 @@ roomsRouter.post('/:name/invite-link', authMiddleware, requireRoomAdmin, async (
   }
 });
 
+// وضعیت فعلی لینک دعوت — فقط ادمین (برای ماندگاری پس از رفرش)
+roomsRouter.get('/:name/invite-info', authMiddleware, requireRoomAdmin, async (req, res) => {
+  try {
+    const room = req.room;
+    const code = room.inviteCode || null;
+    res.json({
+      success: true,
+      inviteCode: code,
+      inviteUrl: code ? `/invite/${code}` : null,
+      expiresAt: room.inviteCodeExpires || null,
+      maxUses: room.inviteCodeMaxUses || 0,
+      currentUses: room.inviteCodeUses || 0,
+    });
+  } catch (err) {
+    console.error('Invite info error:', err);
+    res.status(500).json({ error: 'خطای سرور' });
+  }
+});
+
 // غیرفعال کردن لینک دعوت
 roomsRouter.post('/:name/revoke-invite', authMiddleware, requireRoomAdmin, async (req, res) => {
   try {
@@ -565,6 +629,7 @@ roomsRouter.get('/:name/members', authMiddleware, requireRoomMember, async (req,
 
     res.json({
       success: true,
+      count: serialized.length,
       members: serialized,
       invite: {
         // کد خام فقط برای ادمین برگردانده می‌شود تا لینک پس از رفرش هم قابل نمایش باشد

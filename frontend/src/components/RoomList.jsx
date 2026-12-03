@@ -156,6 +156,7 @@ export default function RoomList({
   onCreateInvite,
   onRevokeInvite,
   onGetMembers,
+  onGetInviteInfo,
   onInviteUser,
   currentUser,
   onClose
@@ -656,6 +657,7 @@ export default function RoomList({
           onCreateInvite={onCreateInvite}
           onRevokeInvite={onRevokeInvite}
           onGetMembers={onGetMembers}
+          onGetInviteInfo={onGetInviteInfo}
           onInviteUser={onInviteUser}
         />
       )}
