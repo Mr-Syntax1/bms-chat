@@ -445,7 +445,7 @@ export default function ChatInput({ onSend, onTyping }) {
             role="dialog"
             aria-label="انتخاب ایموجی"
             onMouseDown={(e) => e.preventDefault()}
-            className="z-50 absolute bottom-full start-0 mb-2 sm:mb-3 w-[320px] sm:w-[360px]"
+            className="z-50 absolute bottom-full left-0 mb-2 sm:mb-3 w-[320px] sm:w-[360px]"
             style={{
               animation: 'slideInLeft 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) forwards'
             }}
@@ -554,13 +554,13 @@ export default function ChatInput({ onSend, onTyping }) {
                 enterKeyHint={isTouch ? 'enter' : 'send'}
                 autoComplete="off"
                 spellCheck={false}
-                className="block w-full resize-none bg-transparent px-3 py-3 sm:px-3 sm:py-[11px] text-[16px] sm:text-[15px] placeholder:text-start leading-[22px]
+                className="block w-full resize-none bg-transparent px-3 py-3 sm:px-3 sm:py-[11px] text-[16px] sm:text-[15px] placeholder:text-right leading-[22px]
                            text-surface-50 placeholder:text-surface-500 outline-none
                            max-h-40 overflow-y-auto scrollbar-thin"
               />
               {nearLimit && (
                 <span
-                  className={`pointer-events-none absolute -top-5 start-1 text-[11px] tabular-nums
+                  className={`pointer-events-none absolute -top-5 left-1 text-[11px] tabular-nums
                     ${value.length >= MAX_LENGTH ? 'text-red-400' : 'text-surface-500'}`}
                   dir="ltr"
                 >
