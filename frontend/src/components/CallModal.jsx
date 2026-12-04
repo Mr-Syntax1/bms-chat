@@ -855,7 +855,7 @@ export default function CallModal({ call, user, title }) {
   }, []);
 
   useEffect(() => {
-    if (callState === 'incoming' || callState === 'calling') {
+    if (callState === 'incoming') {
       startRingtone();
     } else {
       stopRingtone();
