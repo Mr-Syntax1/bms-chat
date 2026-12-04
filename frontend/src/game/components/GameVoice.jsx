@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 import { LiveKitRoom, RoomAudioRenderer, useRoomContext } from '@livekit/components-react';
 import { useLivekitToken } from '../hooks/useLivekitToken';
 import { useSpatialVoice } from '../hooks/useSpatialVoice';
@@ -136,6 +136,15 @@ export default function GameVoice({ roomId, enabled = true, connect = true }) {
     return () => setVoiceTokenReady(false);
   }, [tokenReady, setVoiceTokenReady]);
 
+  // ⚠️ این callbackها باید پایدار بمانند: خودِ <LiveKitRoom> آن‌ها را در
+  // dependency array افکتِ connect می‌گذارد. اگر تابع در هر رندر جدید ساخته
+  // شود (مثل قبل که inline بود)، هر re-render باعث فراخوانی دوباره‌ی
+  // room.connect() می‌شد و کنسول پر از «already connected to room» می‌شد.
+  const handleRoomError = useCallback(() => {
+    setVoiceError('اتصال به LiveKit قطع شد');
+    pushToast('اتصال صوتی قطع شد', 'warn');
+  }, [setVoiceError, pushToast]);
+
   if (!tokenReady || !connect) return null;
 
   return (
@@ -145,10 +154,7 @@ export default function GameVoice({ roomId, enabled = true, connect = true }) {
       connect
       audio
       video={false}
-      onError={() => {
-        setVoiceError('اتصال به LiveKit قطع شد');
-        pushToast('اتصال صوتی قطع شد', 'warn');
-      }}
+      onError={handleRoomError}
       style={{ display: 'contents' }}
     >
       <RoomAudioRenderer />

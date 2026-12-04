@@ -43,6 +43,13 @@ export function getGameChannelName(roomId) {
   return `game-state-${sanitizeRoomName(roomId)}`;
 }
 
+// کانال حضور بازی: فقط برای اینکه افرادِ داخل چت بفهمند چه کسانی در حال
+// بازی هستند (بنر «X نفر در حال بازی»). از نام امن اتاق ساخته می‌شود تا با
+// اتاق‌های دیگر قاطی نشود و دقیقاً با کانال سینک هم‌راستا باشد.
+export function getGamePresenceChannelName(roomId) {
+  return `game-presence-${sanitizeRoomName(roomId)}`;
+}
+
 const round2 = (n) => Math.round(n * 100) / 100;
 
 // در StrictMode افکت دو بار اجرا می‌شود؛ با توکن نشست مطمئن می‌شویم
@@ -62,6 +69,7 @@ export function useGameSync({ roomId, user, enabled = true, mode = 'auto' }) {
 
     const channelName = getGameChannelName(roomId);
     const channel = getChannel(channelName);
+    const presenceChannel = getChannel(getGamePresenceChannelName(roomId));
     const store = usePlayerStore.getState();
     store.setSyncStatus('connecting');
 
@@ -371,6 +379,16 @@ export function useGameSync({ roomId, user, enabled = true, mode = 'auto' }) {
         })
         .catch(() => {});
 
+      // حضور بازی: افراد داخل چت با این کانال می‌فهمند چه کسی در بازی است.
+      // data سبک است (فقط برای بنر) و جدا از حضور سنگینِ سینک نگه داشته می‌شود.
+      presenceChannel.presence
+        .enter({
+          userId: String(user.id),
+          username: user.username,
+          joinedAt: Date.now(),
+        })
+        .catch(() => {});
+
       syncPresenceMembers();
       usePlayerStore.getState().setSyncStatus('connected');
 
@@ -449,6 +467,8 @@ export function useGameSync({ roomId, user, enabled = true, mode = 'auto' }) {
 
       if (ably.connection.state === 'connected') {
         channel.publish('player-left', selfPayload()).catch(() => {});
+        // خروج از حضور بازی تا بنر برای بقیه محو شود
+        presenceChannel.presence.leave().catch(() => {});
         channel.presence
           .leave()
           .catch(() => {})
@@ -462,11 +482,21 @@ export function useGameSync({ roomId, user, enabled = true, mode = 'auto' }) {
                 } catch {
                   /* ignore */
                 }
+                try {
+                  ably.channels.release(getGamePresenceChannelName(roomId));
+                } catch {
+                  /* ignore */
+                }
               });
           });
       } else {
         try {
           ably.channels.release(channelName);
+        } catch {
+          /* ignore */
+        }
+        try {
+          ably.channels.release(getGamePresenceChannelName(roomId));
         } catch {
           /* ignore */
         }

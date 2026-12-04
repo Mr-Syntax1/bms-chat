@@ -15,9 +15,11 @@ import { useGroupWebRTC } from '../hooks/useGroupWebRTC';
 import CallModal from './CallModal';
 import GroupCallModal from './GroupCallModal';
 import GroupCallBanner from './GroupCallBanner';
+import GameCallBanner from './GameCallBanner';
 import { usePageMeta } from '../hooks/usePageMeta';
 const GameOverlay = lazy(() => import('../game/GameOverlay'));
 const CampsiteBrowser = lazy(() => import('../game/ui/CampsiteBrowser'));
+import GameErrorBoundary from '../game/GameErrorBoundary';
 
 export default function Chat({ chat, user, onLogout }) {
   usePageMeta({
@@ -311,6 +313,13 @@ export default function Chat({ chat, user, onLogout }) {
             onToggleMute={groupCall.toggleMute}
             onExpand={() => setGroupCallExpanded(true)}
           />
+
+          {/* بنر «X نفر در حال بازی» — از حضور بازی همان اتاق تغذیه می‌شود */}
+          <GameCallBanner
+            roomName={currentRoom}
+            currentUserId={user?.id}
+            onJoinGame={handleOpenGame}
+          />
         </div>
       )}
 
@@ -423,13 +432,18 @@ export default function Chat({ chat, user, onLogout }) {
 
       {/* کمپ آتش (بازی سه‌بعدی چندنفره) */}
       <Suspense fallback={<div className="hidden">Loading...</div>}>
-        {gameRoomId && gameRoomId === currentRoom && (
-          <GameOverlay
-            roomId={gameRoomId}
-            user={user}
-            onClose={handleCloseGame}
-          />
-        )}
+        {/* مرز خطای بازی همیشه mount می‌ماند تا خطای teardown هنگام بستن
+            صحنه (masked removeChild مربوط به drei <Html>) فقط بازی را ببندد
+            و چت سالم بماند. */}
+        <GameErrorBoundary roomId={gameRoomId} onError={handleCloseGame}>
+          {gameRoomId && gameRoomId === currentRoom && (
+            <GameOverlay
+              roomId={gameRoomId}
+              user={user}
+              onClose={handleCloseGame}
+            />
+          )}
+        </GameErrorBoundary>
 
         {/* مرور کمپ‌های فعال */}
         <CampsiteBrowser
