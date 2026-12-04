@@ -1,0 +1,8 @@
+{
+  "name": "bms-chat",
+  "compatibility_date": "2026-12-04",
+  "assets": {
+    "directory": "./frontend/dist",
+    "not_found_handling": "single-page-application"
+  }
+}
