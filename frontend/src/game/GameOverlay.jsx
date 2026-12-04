@@ -11,6 +11,7 @@ import GameVoice from './components/GameVoice';
 import { preloadAllModels, preloadGroup } from './preload';
 
 import GameHUD from './ui/GameHUD';
+import RealPlayersList from './ui/RealPlayersList';
 import QuestLog from './ui/QuestLog';
 import SettingsPanel from './ui/SettingsPanel';
 import PauseMenu from './ui/PauseMenu';
@@ -543,6 +544,9 @@ export default function GameOverlay({ roomId, user, onClose }) {
 
             {/* مأموریت فعلی — فقط دسکتاپ */}
             <QuestTracker currentQuest={currentQuest} />
+
+            {/* بازیکنان واقعی حاضر در کمپ (NPCها اینجا نمی‌آیند) */}
+            <RealPlayersList />
           </div>
         </div>
       )}

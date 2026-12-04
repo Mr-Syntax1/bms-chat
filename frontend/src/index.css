@@ -212,6 +212,52 @@
   animation-delay: 320ms;
 }
 
+/* ------------------------------------------------------------------ */
+/* برچسب نام بازیکن واقعی (تمایز از NPC)                                */
+/* رنگ و افکت فقط در کد است؛ NPC برچسب تیره‌ی خودش را دارد.             */
+/* ------------------------------------------------------------------ */
+@keyframes name-tag-fade-in {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+@keyframes real-badge-pulse {
+
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.45);
+  }
+
+  50% {
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0);
+  }
+}
+
+.player-name-tag {
+  animation: name-tag-fade-in 0.3s ease-out;
+  /* متن فارسی/انگلیسی مخلوط: جهت خودکار تا نام درست بچسبد */
+  unicode-bidi: plaintext;
+}
+
+.player-name-tag .real-player-badge {
+  animation: real-badge-pulse 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .player-name-tag,
+  .player-name-tag .real-player-badge {
+    animation: none;
+  }
+}
+
 /* ستاره‌های صفحه‌ی لودینگ */
 @keyframes star-twinkle {
 

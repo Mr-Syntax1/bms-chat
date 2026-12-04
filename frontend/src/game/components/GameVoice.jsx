@@ -13,8 +13,57 @@ function MicAutoEnable({ micEnabled }) {
   useEffect(() => {
     const lp = room?.localParticipant;
     if (!lp) return;
-    lp.setMicrophoneEnabled(micEnabled).catch(() => {});
+    // اگر کاربر میکروفن را خاموش کرده، عمداً خاموش می‌ماند
+    lp.setMicrophoneEnabled(Boolean(micEnabled)).catch((err) => {
+      if (import.meta.env.DEV) console.warn('[Voice] setMicrophoneEnabled failed:', err?.message);
+      usePlayerStore.getState().setVoiceError('دسترسی به میکروفن ممکن نشد');
+    });
   }, [room, micEnabled]);
+
+  return null;
+}
+
+// سیاست Autoplay مرورگر: <audio> تا اولین تعامل کاربر پخش نمی‌شود.
+// بدون این، در تماس صوتی هیچ صدایی شنیده نمی‌شود (خطای رایج LiveKit).
+function AudioUnlock({ enabled }) {
+  const room = useRoomContext();
+
+  useEffect(() => {
+    if (!room) return undefined;
+
+    const kick = () => {
+      try {
+        room.startAudio?.().catch(() => {});
+      } catch {
+        /* ignore */
+      }
+    };
+
+    // تلاش فوری + روی اولین تعامل کاربر (کلیک/لمس/کلید)
+    kick();
+    window.addEventListener('pointerdown', kick, { once: true });
+    window.addEventListener('touchstart', kick, { once: true });
+    window.addEventListener('keydown', kick, { once: true });
+
+    // تغییر وضعیت audio playback که LiveKit گزارش می‌دهد (blocked → playable)
+    const onPlaybackChanged = () => kick();
+    try {
+      room.on?.('audioPlaybackChanged', onPlaybackChanged);
+    } catch {
+      /* ignore */
+    }
+
+    return () => {
+      window.removeEventListener('pointerdown', kick);
+      window.removeEventListener('touchstart', kick);
+      window.removeEventListener('keydown', kick);
+      try {
+        room.off?.('audioPlaybackChanged', onPlaybackChanged);
+      } catch {
+        /* ignore */
+      }
+    };
+  }, [room, enabled]);
 
   return null;
 }
@@ -66,12 +115,19 @@ export default function GameVoice({ roomId, enabled = true, connect = true }) {
   const { micEnabled, setMicEnabled, registerRoom } = useSpatialVoice({ enabled: enabled && connect });
   const setVoiceError = usePlayerStore((s) => s.setVoiceError);
   const setVoiceTokenReady = usePlayerStore((s) => s.setVoiceTokenReady);
+  const pushToast = usePlayerStore((s) => s.pushToast);
 
-  // وضعیت خطای LiveKit را در استور نگه می‌داریم تا HUD پیام درست نشان دهد
+  // وضعیت خطای LiveKit را در استور نگه می‌داریم؛ کاربر هم toast می‌بیند
+  // (قبلاً خطا فقط در استور می‌ماند و کاربر هیچ فیدبکی نمی‌گرفت)
   useEffect(() => {
-    if (status === 'error') setVoiceError(error || 'اتصال به LiveKit ناموفق بود');
-    else if (status === 'ready') setVoiceError(null);
-  }, [status, error, setVoiceError]);
+    if (status === 'error') {
+      const message = error || 'اتصال به LiveKit ناموفق بود';
+      setVoiceError(message);
+      pushToast('اتصال صوتی برقرار نشد', 'warn');
+    } else if (status === 'ready') {
+      setVoiceError(null);
+    }
+  }, [status, error, setVoiceError, pushToast]);
 
   // توکن آماده است؟ (مستقل از اتصال واقعی به اتاق)
   const tokenReady = status === 'ready' && Boolean(token) && Boolean(serverUrl);
@@ -89,10 +145,14 @@ export default function GameVoice({ roomId, enabled = true, connect = true }) {
       connect
       audio
       video={false}
-      onError={() => setVoiceError('اتصال به LiveKit قطع شد')}
+      onError={() => {
+        setVoiceError('اتصال به LiveKit قطع شد');
+        pushToast('اتصال صوتی قطع شد', 'warn');
+      }}
       style={{ display: 'contents' }}
     >
       <RoomAudioRenderer />
+      <AudioUnlock enabled={connect} />
       <MicAutoEnable micEnabled={micEnabled} />
       <VoiceBridge registerRoom={registerRoom} micEnabled={micEnabled} setMicEnabled={setMicEnabled} />
     </LiveKitRoom>

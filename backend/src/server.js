@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { connectDB } from './config/db.js';
 import { migrateLegacyRoomMembers } from './utils/migrateRoomMembers.js';
+import { corsOptions, corsErrorHandler } from './utils/corsConfig.js';
 // Routes
 import { authRouter } from './routes/auth.js';
 import { uploadRouter } from './routes/upload.js';
@@ -30,13 +31,15 @@ const distPath = path.join(__dirname, '../../frontend/dist');
 // Trust the reverse proxy (Vercel/Suga) so secure cookies are set correctly
 app.set('trust proxy', 1);
 
-
-app.use(cors({
-  origin: ['https://bms-chat.vercel.app', 'http://localhost:5001', 'http://localhost:5173'],
-  credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
-}));
+// ---------------------------------------------------------------------------
+// CORS
+// ---------------------------------------------------------------------------
+// لیست origin از env خوانده می‌شود (CORS_ORIGIN با کاما) و localhost همیشه
+// مجاز است تا محیط توسعه نشکند. جزئیات در utils/corsConfig.js
+// CORS باید قبل از همه‌ی routeها mount شود، وگرنه preflight به
+// میدل‌ور احراز هویت می‌رسد و 401 می‌گیرد.
+app.use(cors(corsOptions));
+app.use(corsErrorHandler);
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { ably, getChannel, encodeChannelPart } from '../../lib/ably';
+import { ably, getChannel } from '../../lib/ably';
+import { sanitizeRoomName } from '../../lib/roomName';
 import { getCachedTurnIceServers, primeIceServers } from '../../lib/iceServers';
 import { usePlayerStore, emitSpatialFrame, remoteMap } from '../stores/usePlayerStore';
 import { playPositionalOneShot } from '../audio';
@@ -34,8 +35,12 @@ function buildIceServers() {
   return [...BASE_ICE_SERVERS, ...getCachedTurnIceServers()];
 }
 
+// نام کانال سینک بازی از همان نام امنِ اتاق ساخته می‌شود تا هر دو بازیکن
+// (حتی با نامی مثل «special bms») قطعاً به یک کانال برسند. قبلاً از
+// encodeChannelPart استفاده می‌شد؛ نتیجه یکسان بود اما با نام LiveKit
+// هم‌راستا نبود و دیباگ را سخت می‌کرد.
 export function getGameChannelName(roomId) {
-  return `game-state-${encodeChannelPart(roomId)}`;
+  return `game-state-${sanitizeRoomName(roomId)}`;
 }
 
 const round2 = (n) => Math.round(n * 100) / 100;

@@ -2,6 +2,10 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
+import { installThreeConsoleFilter } from './lib/threeConsole.js'
+
+// هشدار منسوخ‌شدن THREE.Clock از داخل @react-three/fiber می‌آید (نه کد ما)
+installThreeConsoleFilter()
 
 // پرامپت نصب ممکن است قبل از mount شدن ری‌اکت شلیک شود؛ پس همین‌جا و در اولین فرصت می‌گیریمش.
 if (typeof window !== 'undefined') {

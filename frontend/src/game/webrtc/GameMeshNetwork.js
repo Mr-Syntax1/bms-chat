@@ -5,6 +5,12 @@ const SIGNAL_EVENT = 'webrtc-signal';
 const POSITION_THRESHOLD = 0.05;
 const ROT_THRESHOLD = 0.1;
 const HEARTBEAT_MS = 500;
+// سیگنال‌هایی که قبل از ساخت peer می‌رسند نگه داشته می‌شوند.
+// سناریوی واقعی: هر دو بازیکن هم‌زمان وارد می‌شوند؛ presence.get() در یک طرف
+// دیرتر resolve می‌شود، پس offer قبل از ساخت PeerConnection می‌رسد و قبلاً
+// بی‌صدا دور ریخته می‌شد → اتصال P2P هرگز برقرار نمی‌شد.
+const MAX_PENDING_SIGNALS = 64;
+const PENDING_TTL_MS = 15000;
 
 const round2 = (n) => Math.round(n * 100) / 100;
 
@@ -22,6 +28,8 @@ export default class GameMeshNetwork {
     this.active = false;
     this.lastSent = { x: null, z: null, rot: null, at: 0 };
     this._signalHandler = null;
+    // peerId → [{ data, at }]
+    this._pending = new Map();
   }
 
   joinRoom(roomId, players = []) {
@@ -68,6 +76,7 @@ export default class GameMeshNetwork {
       }
     }
     this._signalHandler = null;
+    this._pending.clear();
     for (const peer of this.peers.values()) peer.close();
     this.peers.clear();
     this.players = [];
@@ -134,10 +143,43 @@ export default class GameMeshNetwork {
       if (!data || data.roomId !== this.roomId) return;
       if (String(data.to) !== this.selfId) return;
       if (String(data.from) === this.selfId) return;
-      const peer = this.peers.get(String(data.from));
-      if (peer) peer.handleSignal(data);
+
+      const fromId = String(data.from);
+      const peer = this.peers.get(fromId);
+      if (peer) {
+        peer.handleSignal(data);
+        return;
+      }
+      // peer هنوز ساخته نشده (مثلاً offer قبل از presence.get رسیده) → بافر کن
+      this._queueSignal(fromId, data);
     };
     this.channel.subscribe(SIGNAL_EVENT, this._signalHandler).catch(() => {});
+  }
+
+  _queueSignal(peerId, data) {
+    const now = Date.now();
+    let queue = this._pending.get(peerId);
+    if (!queue) {
+      queue = [];
+      this._pending.set(peerId, queue);
+    }
+    // فقط سیگنال‌های تازه؛ جلوگیری از رشد بی‌نهایت در نشست خراب
+    for (let i = queue.length - 1; i >= 0; i -= 1) {
+      if (now - queue[i].at > PENDING_TTL_MS) queue.splice(i, 1);
+    }
+    if (queue.length >= MAX_PENDING_SIGNALS) queue.shift();
+    queue.push({ data, at: now });
+  }
+
+  _drainPending(peerId, peer) {
+    const queue = this._pending.get(peerId);
+    if (!queue || !peer) return;
+    this._pending.delete(peerId);
+    const now = Date.now();
+    for (const item of queue) {
+      if (now - item.at > PENDING_TTL_MS) continue;
+      peer.handleSignal(item.data);
+    }
   }
 
   _resolveIceServers() {
@@ -157,12 +199,16 @@ export default class GameMeshNetwork {
       if (!this.players.includes(id)) {
         peer.close();
         this.peers.delete(id);
+        this._pending.delete(id);
       }
     }
 
+    // فقط یک طرف offer می‌دهد؛ مقایسه‌ی رشته‌ای در هر دو سمت یک نتیجه دارد.
+    // (تلاش برای localeCompare می‌تواند با locale/نوع داده ناسازگار شود)
+    const selfIds = this.selfId;
     for (const id of this.players) {
       if (this.peers.has(id)) continue;
-      const initiator = this.selfId < id;
+      const initiator = selfIds < id;
       const peer = new PeerConnection({
         selfId: this.selfId,
         peerId: id,
@@ -176,6 +222,11 @@ export default class GameMeshNetwork {
         onError: () => this._reportStatus(),
       });
       this.peers.set(id, peer);
+      // سیگنال‌های زودرس (offer/answer/ICE) اکنون قابل اعمال هستند
+      this._drainPending(id, peer);
+      if (import.meta.env?.DEV) {
+        console.debug('[GameP2P] peer', id, initiator ? 'INITIATOR (sends offer)' : 'answerer', 'room', this.roomId);
+      }
       if (initiator) peer.start();
     }
   }

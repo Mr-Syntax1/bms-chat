@@ -1,10 +1,12 @@
 import express from 'express';
 import { AccessToken } from 'livekit-server-sdk';
 import { verifyToken } from '../utils/jwt.js';
+import { liveKitRoomName } from '../utils/sanitizeRoomName.js';
 
 export const livekitRouter = express.Router();
 
-const ROOM_RE = /^[A-Za-z0-9_\-=@,.;:]{1,120}$/;
+// آخرین سد اعتبارسنجی پس از sanitize (نباید هرگز fail شود)
+const ROOM_RE = /^[A-Za-z0-9_.-]{1,120}$/;
 const TOKEN_TTL = '2h';
 
 // ---------------------------------------------------------------------------
@@ -44,12 +46,14 @@ livekitRouter.post('/token', requireAuth, async (req, res) => {
     }
 
     const rawRoom = req.body?.roomName ?? req.body?.roomId;
-    if (typeof rawRoom !== 'string' || !rawRoom) {
-      return res.status(400).json({ error: 'roomName لازم است' });
+    if (typeof rawRoom !== 'string' || !rawRoom.trim()) {
+      return res.status(400).json({ error: 'نام اتاق لازم است' });
     }
 
-    // نام اتاق صوتی مستقل از اتاق چت تا با محدودیت کاراکتر Ably تداخل نکند
-    const roomName = `camp-${rawRoom}`;
+    // نام اتاق صوتی مستقل از اتاق چت است:
+    //   - LiveKit فاصله/کاراکتر فارسی را نمی‌پذیرد ("special bms" → 400 می‌داد)
+    //   - پس به‌جای رد کردن درخواست، نام را sanitize می‌کنیم
+    const roomName = liveKitRoomName(rawRoom);
     if (!ROOM_RE.test(roomName)) {
       return res.status(400).json({ error: 'نام اتاق نامعتبر است' });
     }
@@ -71,11 +75,21 @@ livekitRouter.post('/token', requireAuth, async (req, res) => {
     });
 
     const token = await at.toJwt();
-    return res.json({ token, url: wsUrl || null, roomName });
+    return res.json({ token, url: wsUrl || null, roomName, rawRoomName: rawRoom });
   } catch (error) {
     console.error('[LiveKit] Token error:', error);
     return res.status(500).json({ error: 'خطا در تولید توکن LiveKit' });
   }
+});
+
+// ---------------------------------------------------------------------------
+// GET /api/livekit/room-name?roomName=... — همان نامی که برای توکن استفاده می‌شود
+// (تا فرانت‌اند بتواند برای لاگ/دیباگ همان مقدار را نشان دهد)
+// ---------------------------------------------------------------------------
+livekitRouter.get('/room-name', (req, res) => {
+  const raw = typeof req.query.roomName === 'string' ? req.query.roomName : '';
+  if (!raw.trim()) return res.status(400).json({ error: 'نام اتاق لازم است' });
+  return res.json({ roomName: liveKitRoomName(raw) });
 });
 
 // ---------------------------------------------------------------------------

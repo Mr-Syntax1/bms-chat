@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { AdditiveBlending } from 'three';
 import { remoteMap, usePlayerStore } from '../stores/usePlayerStore';
 import { SEAT_SPOTS } from '../sceneLayout';
 import { getWalkSurfaceY } from '../terrain';
@@ -136,6 +137,20 @@ function RemoteAvatar({ id }) {
       <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <ringGeometry args={[0.46, 0.56, 24]} />
         <meshBasicMaterial color={color} transparent opacity={0.5} depthWrite={false} />
+      </mesh>
+
+      {/* هاله‌ی ملایم زیر پای بازیکن واقعی — تمایز بصری از NPC.
+          یک مش اضافه با متریال additive؛ بدون draw call اضافه‌ی سنگین
+          و بدون تغییر رفتار NPC. */}
+      <mesh position={[0, 0.015, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[0.56, 0.86, 24]} />
+        <meshBasicMaterial
+          color={color}
+          transparent
+          opacity={0.22}
+          depthWrite={false}
+          blending={AdditiveBlending}
+        />
       </mesh>
 
       <NameTag name={username} id={id} color={color} groupRef={groupRef} />

@@ -1122,7 +1122,7 @@ Root cause was **two** issues, not just a low z-index:
 
 ## Accessibility Batch 1 + RTL Batch 2
 
-### Fix 1 � focus trap for modals (A1, A2)
+### Fix 1 � focus trap for modals (A1, A2)
 
 - New `frontend/src/hooks/useFocusTrap.js`: `useFocusTrap(isOpen)` returns a
   `containerRef`. On open it saves `document.activeElement`, focuses the first
@@ -1131,7 +1131,7 @@ Root cause was **two** issues, not just a low z-index:
   focused element (guarded by `document.contains`). Focusable lookup skips
   disabled elements, `aria-hidden` and invisible (`offsetParent === null`) nodes.
 - Applied to: `RoomInfoModal.jsx`, `InvitePanel.jsx` (the "InviteModal"
-  equivalent � there is no separate `InviteModal.jsx`), `game/ui/SettingsPanel.jsx`,
+  equivalent � there is no separate `InviteModal.jsx`), `game/ui/SettingsPanel.jsx`,
   and both call surfaces `CallModal.jsx` / `GroupCallModal.jsx` already expose
   `role="dialog"` + `aria-modal="true"` on their full-screen roots.
   `SettingsPanel`'s `GlassPanel` gained `ref`, `role`, `aria-modal`, `aria-label`.
@@ -1140,7 +1140,7 @@ Root cause was **two** issues, not just a low z-index:
 - Escape handling for `RoomInfoModal` is suppressed while the remove-member
   `ConfirmDialog` is open, so Escape closes only the top-most dialog.
 
-### Fix 2 � replace window.confirm with a custom ConfirmDialog (G1)
+### Fix 2 � replace window.confirm with a custom ConfirmDialog (G1)
 
 - New `frontend/src/components/ConfirmDialog.jsx`: portal-rendered dialog with
   backdrop, `role="dialog"`, `aria-modal`, `aria-label={title}`, focus trap,
@@ -1154,16 +1154,16 @@ Root cause was **two** issues, not just a low z-index:
   calls `onDelete` / `onLeave` on confirm. Context-menu items and the bottom
   "leave/delete current room" button both route through it.
 
-### Fix 3 � Escape in call modals (J2)
+### Fix 3 � Escape in call modals (J2)
 
-- `CallModal.jsx`: new effect on `[active, minimized, endCall]` � Escape while
+- `CallModal.jsx`: new effect on `[active, minimized, endCall]` � Escape while
   minimized restores the full call (`setMinimized(false)`); otherwise it ends the
   call (`endCall`), matching the X / hang-up button. Ignores Escape typed inside
   editable fields.
 - `GroupCallModal.jsx`: same pattern on `[active, minimized, endCall, onExpand]`
-  � minimized Escape calls `onExpand()`, otherwise `endCall()`.
+  � minimized Escape calls `onExpand()`, otherwise `endCall()`.
 
-### RTL Batch 2 (B1�B8) � physical ? logical properties
+### RTL Batch 2 (B1�B8) � physical ? logical properties
 
 - `RoomInfoModal.jsx`: close button `left-4` ? `start-4`; header `pl-10` ?
   `ps-10`; member row `text-right` ? `text-start`.
@@ -1187,7 +1187,7 @@ Root cause was **two** issues, not just a low z-index:
 ### Verification
 
 - `npx eslint src` ? same 17 pre-existing errors / 4 warnings as before this
-  work (all in CallModal internals, ChatInput, useWebRTC, Profile, Settings �
+  work (all in CallModal internals, ChatInput, useWebRTC, Profile, Settings �
   none introduced by this batch; the new hook/dialog and all touched files are
   clean).
 - `npm run build` ? success (PWA precache regenerated).
@@ -1333,3 +1333,183 @@ unit fog distance).
 - `npx eslint src` -> baseline only (21 problems, no new issues).
 - `npm run build` -> success; built CSS contains `.logo-animated`.
 - Not verified on a physical mobile device.
+
+---
+
+## بخش فارسی — رفع باگ‌های نسخه‌ی production (bms-chat.vercel.app)
+
+این بخش خلاصه‌ی کارهای انجام‌شده، دلیل هر تغییر و چک‌لیست تست است. ترتیب کار
+مطابق اولویت تعیین‌شده بود: CORS → توکن LiveKit → اتصال ۲ نفره → صدای تماس →
+هشدار THREE.Clock → تشخیص بازیکن واقعی از NPC.
+
+### ۱) خطای CORS
+
+**علامت:** فرانت‌اند production هنگام صدا زدن API پیام «Origin not allowed» یا
+خطای شبکه می‌داد و درخواست‌های `OPTIONS` (preflight) به بن‌بست می‌خوردند.
+
+**ریشه‌ی مشکل:** لیست origin داخل `backend/src/server.js` هاردکد شده بود و
+متغیر محیطی `CORS_ORIGIN` که در production تنظیم شده بود اصلاً خوانده نمی‌شد.
+همچنین اگر preflight از میدل‌ور احراز هویت رد می‌شد، به‌جای پاسخ `204` یک
+`401` برمی‌گشت و مرورگر درخواست اصلی را اصلاً نمی‌فرستاد.
+
+**راه‌حل:**
+- فایل جدید `backend/src/utils/corsConfig.js` تنها منبع حقیقت CORS است.
+- لیست پیش‌فرض (production + همه‌ی پورت‌های localhost) به‌علاوه‌ی مقادیر
+  `CORS_ORIGIN` / `CORS_ORIGINS` / `FRONTEND_URL` (با کاما جدا می‌شوند).
+- پیش‌نمایش‌های Vercel با الگوی `/^https:\/\/bms-chat(?:-[a-z0-9-]+)?\.vercel\.app$/i`
+  به‌صورت خودکار مجازند.
+- `credentials: true` چون فرانت‌اند کوکی را با `credentials: 'include'` می‌فرستد؛
+  در این حالت هدر `Access-Control-Allow-Origin` باید دقیقاً همان origin باشد
+  (نه `*`) که همین‌طور تنظیم شده است.
+- preflight با `optionsSuccessStatus: 204` و `maxAge: 86400` پاسخ می‌گیرد و
+  میدل‌ور CORS **قبل از** همه‌ی routeها mount شده است.
+- خطای CORS با `corsErrorHandler` به `403` تمیز تبدیل می‌شود (نه ۵۰۰ یا stack trace).
+- خواندن env به‌صورت lazy انجام می‌شود چون در ESM دستورهای `import` قبل از
+  `dotenv.config()` اجرا می‌شوند و اگر در زمان import خوانده شود، خالی خواهد بود.
+
+### ۲) خطای ۴۰۰ در توکن LiveKit
+
+**علامت:** `POST /api/livekit/token` برای اتاقی به نام «special bms» خطای
+`400` می‌داد و در نتیجه تماس صوتی اصلاً برقرار نمی‌شد.
+
+**ریشه‌ی مشکل:** نام اتاق با `camp-${rawRoom}` ساخته می‌شد و نامی مثل
+`camp-special bms` شامل فاصله بود که با الگوی مجاز LiveKit
+(`ROOM_RE`) هم‌خوانی نداشت.
+
+**راه‌حل:**
+- فایل جدید `backend/src/utils/sanitizeRoomName.js`:
+  `sanitizeRoomName()` نام را به slug امن تبدیل می‌کند و یک پسوند ۸ کاراکتری
+  هش FNV-1a به آن اضافه می‌کند تا نام‌های متفاوت با slug یکسان تصادم نکنند؛
+  `liveKitRoomName()` هم پیشوند `camp-` را اضافه می‌کند.
+- `backend/src/routes/livekit.js`: `ROOM_RE` به `/^[A-Za-z0-9_.-]{1,120}$/`
+  تغییر کرد، توکن برای نام sanitize‌شده صادر می‌شود و پاسخ شامل
+  `{ token, url, roomName, rawRoomName }` است. یک endpoint
+  `GET /api/livekit/room-name` هم اضافه شد تا فرانت‌اند بتواند از قبل نام
+  نهایی اتاق را بداند.
+- **نکته‌ی مهم:** همین منطق در `frontend/src/lib/roomName.js` تکرار شده است.
+  این دو فایل باید همیشه یکسان بمانند، وگرنه دو بازیکن در دو اتاق مختلف
+  LiveKit قرار می‌گیرند و صدای هم را نمی‌شنوند. خروجی هر دو برای نام‌های
+  «special bms»، نام فارسی، `dm_a_b`، `camp-main` و `a,b;c` بایت‌به‌بایت
+  یکسان تست شد.
+
+### ۳) اتصال P2P دو نفره
+
+**علامت:** دو بازیکن هم‌زمان وارد یک اتاق می‌شدند ولی حرکت هم را نمی‌دیدند.
+
+**ریشه‌ی مشکل:** در `frontend/src/game/webrtc/GameMeshNetwork.js`، پیام‌های
+`webrtc-signal` که **قبل از** ساخته‌شدن peer می‌رسیدند بی‌صدا دور ریخته
+می‌شدند. دلیلش یک race بود: ساخت peer به نتیجه‌ی async `presence.get()` وابسته
+است و سیگنال زودتر می‌رسید. علاوه بر این اگر `/api/turn-credentials` به‌خاطر
+CORS رد می‌شد، لیست TURN خالی می‌ماند و در شبکه‌های سخت‌گیر اتصال برقرار نمی‌شد.
+
+**راه‌حل:**
+- بافر `_pending` اضافه شد (`MAX_PENDING_SIGNALS = 64`،
+  `PENDING_TTL_MS = 15000`). سیگنال زودرس با `_queueSignal` نگه داشته می‌شود و
+  بعد از ساخته‌شدن peer در `_syncPeers` با `_drainPending` تخلیه می‌شود.
+- `leaveRoom` بافر را پاک می‌کند تا سیگنال کهنه به اتاق بعدی نشت نکند.
+- در حالت DEV لاگ `[GameP2P] peer <id> INITIATOR|answerer` اضافه شد تا
+  تشخیص نقش هر طرف ساده باشد.
+- انتخاب initiator بر اساس مقایسه‌ی idهاست (id کوچک‌تر پیشنهاد می‌دهد) و در
+  تست تأیید شد که فقط یک offer ارسال می‌شود (بدون glare).
+- رفع CORS در بخش ۱ باعث می‌شود `/api/turn-credentials` هم درست کار کند و
+  TURN دوباره پر شود.
+
+### ۴) صدای تماس
+
+**علامت:** میکروفن روشن نمی‌شد و صدای طرف مقابل شنیده نمی‌شد.
+
+**ریشه‌ی مشکل:** سه علت زنجیره‌ای: (الف) خطای ۴۰۰ توکن باعث می‌شد
+`LiveKitRoom` اصلاً mount نشود؛ (ب) مرورگرها پخش خودکار صدا را تا اولین
+تعامل کاربر مسدود می‌کنند و `room.startAudio()` صدا زده نمی‌شد؛ (ج) خطاهای
+صوتی هیچ‌جا به کاربر نشان داده نمی‌شد و سکوتِ بی‌توضیح می‌ماند.
+
+**راه‌حل — `frontend/src/game/components/GameVoice.jsx`:**
+- `MicAutoEnable` حالا خطای میکروفن را با `setVoiceError` سطح می‌دهد.
+- کامپوننت جدید `AudioUnlock`: `room.startAudio()` را صدا می‌زند، به رویداد
+  `audioPlaybackChanged` گوش می‌دهد و روی اولین `pointerdown` / `touchstart` /
+  `keydown` (فقط یک‌بار) صدا را آزاد می‌کند.
+- خطاها با `pushToast('اتصال صوتی برقرار نشد', 'warn')` و `onError` به کاربر
+  نمایش داده می‌شوند — دیگر شکست صامت نداریم.
+
+### ۵) هشدار منسوخ‌شدن THREE.Clock
+
+**علامت:** در کنسول هشدار
+`THREE.Clock: This module has been deprecated` تکرار می‌شد.
+
+**ریشه‌ی مشکل:** هیچ‌جای کد اپلیکیشن `THREE.Clock` نمی‌سازد؛ این هشدار از
+`@react-three/fiber` می‌آید (`node_modules/@react-three/fiber/dist/events-*.esm.js`
+در `new THREE.Clock()`). نسخه‌ها: r3f 9.8.2 و three 0.187.
+
+**راه‌حل:** فایل جدید `frontend/src/lib/threeConsole.js` با تابع
+`installThreeConsoleFilter()` که با `setConsoleFunction` سه‌بعدی **فقط** همین
+یک هشدار Clock را فیلتر می‌کند و بقیه‌ی هشدارها دست‌نخورده می‌مانند.
+در `frontend/src/main.jsx` قبل از `render` صدا زده می‌شود.
+**توجه:** این فقط یک راه‌حل ظاهری است؛ رفع واقعی نیازمند به‌روزرسانی r3f است
+که خارج از محدوده‌ی این تغییر بود.
+
+### ۶) تشخیص بازیکن واقعی از NPC
+
+**علامت:** بازیکن‌های واقعی و NPCها شبیه هم دیده می‌شدند و کاربر نمی‌دانست
+کدام انسان است.
+
+**راه‌حل:**
+- `frontend/src/game/components/NameTag.jsx` بازنویسی شد: نشان SVG جدید
+  `RealPlayerIcon`، `dir="auto"` (برای نام فارسی)، کلاس `player-name-tag` با
+  پس‌زمینه‌ی `--color-primary-500`، و حفظ `VoiceBubble` و LOD فاصله
+  (NEAR 24 / FAR 30 / HIDE 34).
+- `frontend/src/game/components/RemotePlayers.jsx`: حلقه‌ی درخشش دوم با
+  `AdditiveBlending` اضافه شد تا بازیکن واقعی از NPC متمایز باشد.
+- فایل جدید `frontend/src/game/ui/RealPlayersList.jsx`: پنل تاشوی فهرست
+  بازیکنان واقعی با فاصله‌ی هرکس (هر ۱ ثانیه از `remoteMap` و
+  `getSpatialSnapshot()` می‌خواند و وقتی تغییری نیست setState نمی‌کند).
+- در `GameOverlay.jsx` زیر `QuestTracker` (فقط دسکتاپ) mount شد.
+- در `index.css` کی‌فریم‌های `name-tag-fade-in` و `real-badge-pulse` به‌همراه
+  کلاس‌های `.player-name-tag` و `.real-player-badge` و گارد
+  `prefers-reduced-motion` اضافه شد.
+
+### نکات مهم برای دیپلوی
+
+1. **نام کانال بازی عوض شده است:** `getGameChannelName()` در
+   `frontend/src/game/hooks/useGameSync.js` حالا از
+   `game-state-${sanitizeRoomName(roomId)}` استفاده می‌کند. کلاینت‌های PWA
+   قدیمی که service worker آن‌ها کش شده باید **یک‌بار reload** کنند، وگرنه روی
+   کانال قدیمی می‌مانند و بازیکن‌های جدید را نمی‌بینند.
+2. **متغیر محیطی بک‌اند:** `CORS_ORIGIN` باید حداقل شامل
+   `https://bms-chat.vercel.app` باشد (در حال حاضر تنظیم است). لیست localhost
+   همیشه مجاز است و نیازی به اضافه‌کردن دستی ندارد.
+3. **دو نسخه از sanitizer:** `backend/src/utils/sanitizeRoomName.js` و
+   `frontend/src/lib/roomName.js` باید همیشه هم‌سان بمانند.
+4. **راه‌اندازی محلی بک‌اند:** بدون `ABLY_API_KEY` معتبر، سرور در زمان
+   startup با خطای `40106` از `backend/src/config/ably.js` بالا نمی‌آید. برای
+   تست محلی باید کلید Ably تنظیم شود.
+
+### چک‌لیست تست
+
+**تست‌های خودکار انجام‌شده (همه سبز):**
+- `node --check` روی `server.js`، `corsConfig.js`، `livekit.js` و
+  `sanitizeRoomName.js` → بدون خطا.
+- هارنس موقت Express با همان `corsOptions` → **۱۹/۱۹** چک موفق:
+  preflight برای origin production `204` + `ACAO` دقیق + `ACAC: true`،
+  localhost مجاز، origin ناشناس `403`، درخواست بدون Origin مجاز،
+  توکن برای «special bms» → `200` با نام `camp-special-bms-8b1b7e96`،
+  نام اتاق deterministic، عدم تصادم `special-bms`، نام فارسی پذیرفته شد،
+  نام خالی `400`، بدون احراز هویت `401`.
+- شبیه‌سازی mesh دو نفره با استاب `RTCPeerConnection` → **۱۲/۱۲** چک موفق:
+  فقط id کوچک‌تر offer می‌فرستد (بدون glare)، answer برمی‌گردد،
+  سیگنال زودرس بافر و بعد تخلیه می‌شود، انتخاب initiator درست،
+  ارسال position روی DataChannel باز.
+- `npx eslint src` → فقط خطاهای از قبل موجود در فایل‌های دست‌نخورده
+  (۲۱ مورد، هیچ‌کدام مربوط به این تغییرات نیست).
+- `npm run build` در `frontend` → موفق؛ PWA با ۸۴ ورودی precache و
+  تولید `dist/sw.js`.
+
+**تست دستی که باید انجام شود (هنوز انجام نشده):**
+1. دو تب مرورگر (یا دو دستگاه) باز کنید و هر دو با نام اتاق یکسان وارد شوید.
+2. تأیید کنید هر دو بازیکن حرکت هم را می‌بینند (P2P برقرار است).
+3. تأیید کنید نشان «بازیکن واقعی» و حلقه‌ی درخشش دیده می‌شود و از NPC
+   قابل تفکیک است.
+4. تأیید کنید پنل فهرست بازیکنان واقعی هر دو نفر را با فاصله نشان می‌دهد.
+5. میکروفن را روشن کنید و صحبت کنید؛ صدا باید در دو طرف شنیده شود.
+6. در کنسول مرورگر بررسی کنید هشدار `THREE.Clock` دیگر ظاهر نمی‌شود و
+   خطای CORS وجود ندارد.
+7. تست در شبکه‌ی سخت‌گیر (مثلاً موبایل با داده) برای اطمینان از کارکرد TURN.
