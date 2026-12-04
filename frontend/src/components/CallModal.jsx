@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { sileo } from 'sileo';
 import { END_REASON_TEXT } from '../hooks/useWebRTC';
+import { startRingtone, stopRingtone } from '../lib/ringtone';
 
 /*
  * استفاده در Chat.jsx:
@@ -42,19 +43,19 @@ function getAvatarIndex(username) {
 const CSS = `
 @keyframes cm-eq { 0%,100% { transform: scaleY(.3) } 50% { transform: scaleY(1) } }
 @keyframes cm-speak { 0% { box-shadow: 0 0 0 0 rgba(52,211,153,.55) } 100% { box-shadow: 0 0 0 16px rgba(52,211,153,0) } }
-@keyframes cm-ripple { 0% { transform: scale(1); opacity: .5 } 100% { transform: scale(2.2); opacity: 0 } }
+@keyframes ring-breathe { 0%, 100% { transform: scale(1); opacity: .8 } 50% { transform: scale(1.08); opacity: 1 } }
 @keyframes cm-fade { from { opacity: 0 } to { opacity: 1 } }
 @keyframes cm-rise { from { opacity: 0; transform: translateY(14px) scale(.98) } to { opacity: 1; transform: none } }
 @keyframes cm-drop { from { opacity: 0; transform: translate(-50%, -12px) } to { opacity: 1; transform: translate(-50%, 0) } }
 .cm-eq-bar { animation: cm-eq .9s ease-in-out infinite; transform-origin: bottom }
 .cm-speaking { animation: cm-speak 1.2s ease-out infinite }
-.cm-ripple { animation: cm-ripple 2.6s ease-out infinite }
+.cm-breathe { animation: ring-breathe 3s ease-in-out infinite }
 .cm-fade { animation: cm-fade .25s ease-out both }
 .cm-rise { animation: cm-rise .3s cubic-bezier(.2,.8,.2,1) both }
 .cm-drop { animation: cm-drop .3s ease-out both }
 .cm-scroll { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.15) transparent }
 @media (prefers-reduced-motion: reduce) {
-  .cm-eq-bar, .cm-speaking, .cm-ripple, .cm-fade, .cm-rise, .cm-drop { animation: none !important }
+  .cm-eq-bar, .cm-speaking, .cm-breathe, .cm-fade, .cm-rise, .cm-drop { animation: none !important }
 }
 `;
 
@@ -588,14 +589,10 @@ function RingingScreen({
 
       <div className="relative z-10 flex flex-col items-center">
         <div className="relative grid place-items-center">
-          {[0, 0.8, 1.6].map((delay) => (
-            <span
-              key={delay}
-              aria-hidden="true"
-              className="cm-ripple absolute h-36 w-36 rounded-full border border-white/25 md:h-44 md:w-44"
-              style={{ animationDelay: `${delay}s` }}
-            />
-          ))}
+          <span
+            aria-hidden="true"
+            className="cm-breathe absolute h-40 w-40 rounded-full bg-white/[0.06] ring-1 ring-white/15 md:h-48 md:w-48"
+          />
           <Avatar name={name} avatarIndex={avatarIndex} className="w-36 h-36 text-5xl md:w-44 md:h-44 md:text-6xl" />
         </div>
         <h2 className="mt-8 max-w-[80vw] truncate text-2xl font-bold md:text-3xl">{name}</h2>
@@ -856,6 +853,15 @@ export default function CallModal({ call, user, title }) {
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (callState === 'incoming' || callState === 'calling') {
+      startRingtone();
+    } else {
+      stopRingtone();
+    }
+    return () => stopRingtone();
+  }, [callState]);
 
   useEffect(() => {
     if (!inCall) setMinimized(false);
