@@ -1,27 +1,46 @@
 <!doctype html>
 <html lang="fa" dir="rtl">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/png" href="/pwa-192x192.png" />
-    <link rel="manifest" href="/manifest.webmanifest" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
-    <meta name="description" content="با دوستان خود در اتاق‌های عمومی و خصوصی چت کنید. تماس تصویری، بازی سه‌بعدی و امکانات بیشتر." />
-    <meta name="theme-color" content="#6366f1" />
-    <meta name="color-scheme" content="dark" />
-    <meta property="og:type" content="website" />
-    <meta property="og:title" content="BMS Chat — چت امن و سریع" />
-    <meta property="og:description" content="با دوستان خود در اتاق‌های عمومی و خصوصی چت کنید." />
-    <meta property="og:image" content="/NeonPurpleBMSCosmicWelcomeBanner.webp" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="BMS Chat — چت امن و سریع" />
-    <meta name="twitter:description" content="با دوستان خود در اتاق‌های عمومی و خصوصی چت کنید." />
-    <meta name="twitter:image" content="/NeonPurpleBMSCosmicWelcomeBanner.webp" />
-    <title>BMS Chat — چت امن و سریع</title>
-    <!-- Preload font -->
-    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-    <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
-    <!-- Capture the install prompt as early as possible (before the React bundle loads) -->
-    <script>
+    <head>
+        <meta charset="UTF-8">
+        <link rel="icon" type="image/png" href="/pwa-192x192.png">
+        <link rel="manifest" href="/manifest.webmanifest">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
+        <meta name="description" content="با دوستان خود در اتاق‌های عمومی و خصوصی چت کنید. تماس تصویری، بازی سه‌بعدی و امکانات بیشتر.">
+        <meta name="theme-color" content="#6366f1">
+        <meta name="color-scheme" content="dark">
+        <meta property="og:type" content="website">
+        <meta property="og:title" content="BMS Chat — چت امن و سریع">
+        <meta property="og:description" content="با دوستان خود در اتاق‌های عمومی و خصوصی چت کنید.">
+        <meta property="og:image" content="/NeonPurpleBMSCosmicWelcomeBanner.webp">
+        <meta name="twitter:card" content="summary_large_image">
+        <meta name="twitter:title" content="BMS Chat — چت امن و سریع">
+        <meta name="twitter:description" content="با دوستان خود در اتاق‌های عمومی و خصوصی چت کنید.">
+        <meta name="twitter:image" content="/NeonPurpleBMSCosmicWelcomeBanner.webp">
+        <title>BMS Chat — چت امن و سریع</title>
+        <!-- Preload font -->
+        <link
+            rel="preload"
+            href="/fonts/vazirmatn/Vazirmatn-Regular.woff2"
+            as="font"
+            type="font/woff2"
+            crossorigin
+        >
+        <link
+            rel="preload"
+            href="/fonts/vazirmatn/Vazirmatn-Medium.woff2"
+            as="font"
+            type="font/woff2"
+            crossorigin
+        >
+        <link
+            rel="preload"
+            href="/fonts/vazirmatn/Vazirmatn-Bold.woff2"
+            as="font"
+            type="font/woff2"
+            crossorigin
+        >
+        <!-- Capture the install prompt as early as possible (before the React bundle loads) -->
+        <script>
       (function () {
         window.__deferredInstallPrompt = null;
         window.addEventListener('beforeinstallprompt', function (e) {
@@ -33,10 +52,10 @@
           window.__deferredInstallPrompt = null;
         });
       })();
-    </script>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
-  </body>
+        </script>
+    </head>
+    <body>
+        <div id="root"></div>
+        <script type="module" src="/src/main.jsx"></script>
+    </body>
 </html>

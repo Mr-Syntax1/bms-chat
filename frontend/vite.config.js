@@ -24,6 +24,9 @@ export default defineConfig(({ mode }) => {
           'apple-touch-icon.png',
           'pwa-192x192.png',
           'pwa-512x512.png',
+          'fonts/vazirmatn/Vazirmatn-Regular.woff2',
+          'fonts/vazirmatn/Vazirmatn-Medium.woff2',
+          'fonts/vazirmatn/Vazirmatn-Bold.woff2',
           'NeonPurpleBMSCosmicWelcomeBanner.webp',
           'avatars/red.webp',
           'avatars/orange.webp',
@@ -67,16 +70,16 @@ export default defineConfig(({ mode }) => {
             }
           ]
         },
-        
+
         workbox: {
           // اضافه کردن فرمت‌های صوتی و wasm به الگوهای کش
           globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,mp3,m4a,wasm}'],
-          
+
           // دیکودر Draco و مدل‌های سنگین بازی نباید توسط Service Worker کش شوند
           globIgnores: ['draco/**', 'game-models/**'],
-          
+
           //  رفع خطای اصلی: افزایش محدودیت حجم فایل مجاز برای کش به ۱۰ مگابایت
-          maximumFileSizeToCacheInBytes: 10 * 1024 * 1024, 
+          maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
         }
       })
     ],
@@ -84,7 +87,7 @@ export default defineConfig(({ mode }) => {
     define: {
       'process.env.NODE_ENV': JSON.stringify(mode),
     },
-    
+
     optimizeDeps: {
       include: ['@ably/pubsub-device'],
     },
@@ -98,9 +101,9 @@ export default defineConfig(({ mode }) => {
         '/api': { target: API_URL, changeOrigin: true },
       },
     },
-    
-    preview: { 
-      port: 5000 
+
+    preview: {
+      port: 5000
     },
 
     //  بهینه‌سازی Code Splitting با تابع (سازگار با Rolldown)
