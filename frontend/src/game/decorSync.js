@@ -15,9 +15,12 @@ import {
   loadDecor,
   saveDecor,
 } from './decorData';
+import { fetchPlacements, savePlacements, resetPlacements } from './placementsApi';
 
 let ctx = { roomId: null, ownerId: null };
 let publisher = null;
+// زمان‌سنج debounce برای همگام‌سازی با بک‌اند (بدون spam)
+let persistTimer = null;
 
 export function setDecorContext(roomId, userId) {
   ctx = {
@@ -40,7 +43,38 @@ export function getDecorOwnerId() {
 
 function persist() {
   if (!ctx.roomId) return;
-  saveDecor(ctx.roomId, usePlayerStore.getState().decorations);
+  const list = usePlayerStore.getState().decorations;
+  saveDecor(ctx.roomId, list);
+  // همگام‌سازی پس‌زمینه با بک‌اند (debounce ۱.۲ ثانیه تا کلیک‌های پشت‌سرهم
+  // یک PUT نسازند). شکست بی‌صدا نادیده گرفته می‌شود؛ localStorage پشتیبان است.
+  if (persistTimer) clearTimeout(persistTimer);
+  persistTimer = setTimeout(() => {
+    persistTimer = null;
+    if (!ctx.roomId) return;
+    savePlacements(ctx.roomId, usePlayerStore.getState().decorations);
+  }, 1200);
+}
+
+// بارگذاری اولیه: localStorage فوری، سپس تلاش برای گرفتن نسخه‌ی سرور.
+// نسخه‌ی سرور مرجع اتاق است، اما آیتم‌های محلیِ ذخیره‌نشده (مثلاً وقتی سرور
+// در دسترس نبود) هم با uid یکتا ادغام می‌شوند تا از دست نروند.
+export async function loadDecorFromServer() {
+  if (!ctx.roomId) return;
+  const localList = usePlayerStore.getState().decorations;
+  const remote = await fetchPlacements(ctx.roomId);
+  if (!Array.isArray(remote) || remote.length === 0) return;
+  const cleanRemote = sanitizeDecorList(remote);
+  if (cleanRemote.length === 0) return;
+  const remoteUids = new Set(cleanRemote.map((d) => d.uid));
+  const leftovers = localList.filter((d) => !remoteUids.has(d.uid));
+  const merged = sanitizeDecorList(cleanRemote.concat(leftovers));
+  usePlayerStore.getState().setDecorations(merged);
+  saveDecor(ctx.roomId, merged);
+}
+
+export async function resetDecorServer(roomName) {
+  const ok = await resetPlacements(roomName || ctx.roomId);
+  return ok;
 }
 
 function publish(type, extra) {
@@ -48,10 +82,12 @@ function publish(type, extra) {
   publisher(type, extra);
 }
 
-// بارگذاری از localStorage هنگام ورود به کمپ
+// بارگذاری از localStorage هنگام ورود به کمپ + سپس سرور
 export function initDecor(roomId) {
   if (!roomId) return;
   usePlayerStore.getState().setDecorations(loadDecor(roomId));
+  // تلاش برای دریافت چیدمان پایدار اتاق از بک‌اند (بی‌صدا در صورت خطا)
+  loadDecorFromServer();
 }
 
 // ---------------------------------------------------------------------------

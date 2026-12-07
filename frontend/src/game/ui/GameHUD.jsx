@@ -55,6 +55,9 @@ export default function GameHUD({ user, roomId, micEnabled, toggleMic, connected
 
   const online = syncStatus === 'connected';
   const total = Math.max(peerCount, 1);
+  const hunger = usePlayerStore((s) => s.hunger);
+  const hungerPct = Math.max(0, Math.min(100, Math.round(hunger)));
+  const hungerColor = hungerPct > 55 ? '#65F5A0' : hungerPct > 25 ? '#fbbf24' : '#ef4444';
 
   return (
     <GlassPanel className="pointer-events-auto w-[232px] overflow-hidden">
@@ -114,6 +117,25 @@ export default function GameHUD({ user, roomId, micEnabled, toggleMic, connected
           </svg>
           {total}/{MAX_PLAYERS}
         </span>
+      </div>
+
+      {/* سیری */}
+      <div className="px-3 pb-1.5">
+        <div className="mb-1 flex items-center justify-between text-[10px] text-[#f5ebdd]/55">
+          <span className="flex items-center gap-1">
+            <GameIcon name="meat" className="h-3 w-3" strokeWidth={1.8} />
+            سیری
+          </span>
+          <span className="font-mono" style={{ color: hungerColor }}>
+            {hungerPct}%
+          </span>
+        </div>
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/8">
+          <div
+            className="h-full rounded-full transition-[width] duration-500"
+            style={{ width: `${hungerPct}%`, background: hungerColor }}
+          />
+        </div>
       </div>
 
       {/* دکمه‌ها */}

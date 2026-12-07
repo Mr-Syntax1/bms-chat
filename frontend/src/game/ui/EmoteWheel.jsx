@@ -5,16 +5,16 @@ import { playPositionalOneShot } from '../audio';
 import { EMOTE_POP_SOUND } from '../sounds';
 import { GameIcon } from './icons';
 
-// ۸ ایموت چرخ فلکی — شناسه‌ها با CLIP_SUFFIX و انیمیشن رویه‌ای Character یکی‌اند
+// ۸ ایموت چرخ فلکی — شناسه‌ها با انیمیشن رویه‌ای Character یکی‌اند
 const WHEEL_EMOTES = [
   { id: 'wave', label: 'دست تکون', icon: 'wave' },
   { id: 'dance', label: 'رقص', icon: 'dance' },
   { id: 'cheer', label: 'هورا', icon: 'party' },
   { id: 'laugh', label: 'خنده', icon: 'laugh' },
+  { id: 'cry', label: 'گریه', icon: 'sleep' },
   { id: 'sit', label: 'چهارزانو', icon: 'sit' },
   { id: 'sleep', label: 'خواب', icon: 'sleep' },
   { id: 'hug', label: 'بغل', icon: 'hug' },
-  { id: 'highfive', label: 'بزن قدش', icon: 'highfive' },
 ];
 
 const EMOTE_DURATION = 3400;
@@ -29,10 +29,10 @@ function indexFromCursor() {
   const dist = Math.hypot(wheelState.x, wheelState.y);
   if (dist < DEAD_ZONE) return null;
   const angle = Math.atan2(wheelState.y, wheelState.x);
-  // اسلایس ۰ در بالای دایره است
+  // اسلایس ۰ در بالای دایره است — تقسیم بر تعداد واقعی ایموت‌ها
   let a = angle + Math.PI / 2;
   if (a < 0) a += Math.PI * 2;
-  return Math.round(a / (Math.PI / 4)) % WHEEL_EMOTES.length;
+  return Math.round(a / ((Math.PI * 2) / WHEEL_EMOTES.length)) % WHEEL_EMOTES.length;
 }
 
 /**

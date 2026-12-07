@@ -13,6 +13,7 @@ import {
   findNearbyCookingStation,
   findNearbyFishingSpot,
   findNearbyNpc,
+  findNearbyActivitySpot,
 } from '../interactionRegistry';
 import { findNearbyQuestItem } from '../questRegistry';
 import { getQuestTarget } from '../questSteps';
@@ -27,6 +28,7 @@ import { fishing } from '../fishData';
 import { nearestBugDistance, tryCatchBug } from '../bugData';
 import { findNearestForage, tryPickForage } from '../forageData';
 import { setEatPublisher, EAT_DURATION } from '../eatData';
+import { cooking, zoneColorAt } from '../recipes';
 import { isNight } from '../envState';
 import Character from './Character';
 import ChatBubble from './ChatBubble';
@@ -37,6 +39,7 @@ import {
   BUG_CATCH_SOUND,
   BERRY_PICK_SOUND,
 } from '../sounds';
+import { resolveAllCollisions } from '../colliders';
 
 const WALK_SPEED = 3.6;
 const RUN_SPEED = 6.8;
@@ -70,6 +73,41 @@ const EMOTES = {
 
 // بافر جهت سُر خوردن روی شیب — module-level تا در رندر re-allocate نشود
 const slideDir = { x: 0, z: 0 };
+// نقطه‌ی reusable برای برخورد (بدون allocation در حلقه‌ی فریم)
+const collidePoint = { x: 0, z: 0 };
+
+// حلقه‌ی پیشرفت پخت بالای سر: فقط وقتی پخت در جریان است دیده می‌شود.
+// یک حلقه‌ی ترکیبی (پایه + کمان پیشرفت) با به‌روزرسانی imperativ هر فریم.
+const RING_SEGMENTS = 48;
+function CookingProgressRing() {
+  const meshRef = useRef(null);
+  const groupRef = useRef(null);
+  const geo = useMemo(() => new THREE.RingGeometry(0.26, 0.32, RING_SEGMENTS), []);
+  const mat = useMemo(
+    () => new THREE.MeshBasicMaterial({ color: '#ffc66d', transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }),
+    []
+  );
+  useFrame(() => {
+    const group = groupRef.current;
+    const mesh = meshRef.current;
+    if (!group || !mesh) return;
+    const active = cooking.phase === 'cooking';
+    group.visible = active;
+    if (!active) return;
+    group.rotation.y = 0;
+    mat.color.set(zoneColorAt(cooking.progress));
+    // نمایش پیشرفت به‌صورت کمان: مقیاس افقی از مرکز
+    const p = Math.max(0.02, cooking.progress);
+    mesh.scale.set(p, 1, 1);
+    // کمان از سمت چپ شروع شود (افست x)
+    mesh.position.x = -(1 - p) * 0.29;
+  });
+  return (
+    <group ref={groupRef} position={[0, 2.05, 0]} visible={false}>
+      <mesh ref={meshRef} geometry={geo} material={mat} />
+    </group>
+  );
+}
 
 // کنترلر بازیکن محلی: WASD نسبت به جهت نگاه، کالیژن، دوربین سوم‌شخص، اکشن‌ها
 export default function PlayerController({ roomId, user, look, active = true }) {
@@ -96,6 +134,10 @@ export default function PlayerController({ roomId, user, look, active = true }) 
   const debugTimer = useRef(0);
   // squash/stretch پرش: بیرون از React، فقط یک شیء mutable
   const squashRef = useRef({ s: 1 });
+  // سرعت واقعی افقی برای انیمیشن گام (Character از آن شدت راه رفتن را می‌گیرد)
+  const speedRef = useRef(0);
+  // شمارنده‌ی تخلیه‌ی سیری (هر ۱۰ ثانیه یک بار)
+  const hungerTick = useRef(0);
   // بافر ثابت برای کوئری گرید درختان (بدون تخصیص در هر فریم)
   const treeBuf = useMemo(() => [], []);
 
@@ -543,6 +585,18 @@ export default function PlayerController({ roomId, user, look, active = true }) 
       targetVelocity.multiplyScalar(0.3);
     }
 
+    // ---- برخورد اشیای کمپ + دکور + بازیکن‌های دیگر ----
+    // یک شیء reusable تا در هر فریم allocation نشود
+    collidePoint.x = nextX;
+    collidePoint.z = nextZ;
+    const collided = resolveAllCollisions(collidePoint, BODY_RADIUS);
+    if (collided) {
+      nextX = collidePoint.x;
+      nextZ = collidePoint.z;
+      // سرعت را کم کن تا به دیوار «نچسبد» و لرزش نداشته باشد
+      targetVelocity.multiplyScalar(0.55);
+    }
+
     // ---- چرخش نرم ----
     const speed = Math.hypot(targetVelocity.x, targetVelocity.z);
     // ---- فیزیک زمین: گرانش، پرش، شنا، قدم‌صدا ----
@@ -577,6 +631,20 @@ export default function PlayerController({ roomId, user, look, active = true }) 
     setLocalTransform(nextX, nextZ, group.rotation.y, speed > 0.15);
     movingRef.current = speed > 0.2;
     runningRef.current = running && speed > 0.2;
+    speedRef.current = speed;
+
+    // گرد و غبار فرود: یک انفجار ذره‌ای ملایم زیر پا (فقط اگر واقعاً افتاده)
+    if (phys.landed) {
+      emitPickup(nextX, phys.y + 0.05, nextZ, '#c9b79c');
+    }
+
+    // سیری: آرام خالی می‌شود — هر ۱۰ ثانیه ۰.۶ (re-render HUD فقط هر ۱۰ ثانیه)
+    hungerTick.current += delta;
+    if (hungerTick.current >= 10) {
+      hungerTick.current -= 10;
+      const s = usePlayerStore.getState();
+      if (s.hunger > 0) s.addHunger(-0.6);
+    }
 
     // ---- گزارش دیباگ جهت (فقط وقتی روشن است، ۴ بار در ثانیه) ----
     debugTimer.current += delta;
@@ -690,6 +758,11 @@ export default function PlayerController({ roomId, user, look, active = true }) 
         }
         restNear = findNearbyRestSpot(nextX, nextZ, taken);
       }
+      // نقطه‌ی فعالیت گروهی (مثل توپ والیبال) — پایین‌ترین اولویت
+      const activityNear =
+        !near && !npcNear && !cookNear && !fishNear && !restNear
+          ? findNearbyActivitySpot(nextX, nextZ)
+          : null;
       setNearInteractable(
         near
           ? {
@@ -726,7 +799,14 @@ export default function PlayerController({ roomId, user, look, active = true }) 
                     locked: false,
                     action: () => usePlayerStore.getState().setSeat(restNear.seatIndex, restNear.rest),
                   }
-                  : null
+                  : activityNear
+                    ? {
+                      key: activityNear.key,
+                      label: activityNear.label,
+                      locked: false,
+                      action: activityNear.action,
+                    }
+                    : null
       );
 
       // راهنمای مسیر: فاصله تا هدف مرحله‌ی فعال (گردشده تا re-render کمینه شود)
@@ -753,6 +833,8 @@ export default function PlayerController({ roomId, user, look, active = true }) 
           model={character}
           moving={movingRef}
           running={runningRef}
+          speed={speedRef}
+          physics={getPlayerPhysics}
           emote={emote}
           action={action}
           marshmallowStage={() => usePlayerStore.getState().marshmallow}
@@ -765,6 +847,9 @@ export default function PlayerController({ roomId, user, look, active = true }) 
           crumbs
         />
       </Suspense>
+
+      {/* حلقه‌ی پیشرفت پخت بالای سر هنگام پخت (بدون re-render) */}
+      <CookingProgressRing />
 
       <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <ringGeometry args={[0.5, 0.62, 26]} />

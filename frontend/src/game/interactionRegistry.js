@@ -126,6 +126,32 @@ export function clearFishingSpots() {
 }
 
 // ---------------------------------------------------------------------------
+// نقاط فعالیت گروهی (فاز ۳) — نزدیکی E → اکشن فعالیت (مثلاً ضربه به توپ)
+// ---------------------------------------------------------------------------
+const activitySpots = new Map();
+
+export function registerActivitySpot(spot) {
+  if (!spot?.key) return () => {};
+  activitySpots.set(spot.key, spot);
+  return () => {
+    if (activitySpots.get(spot.key) === spot) activitySpots.delete(spot.key);
+  };
+}
+
+export function findNearbyActivitySpot(x, z) {
+  let best = null;
+  let bestDist = Infinity;
+  for (const spot of activitySpots.values()) {
+    const dist = Math.hypot(spot.x - x, spot.z - z);
+    if (dist <= (spot.radius ?? 2.2) && dist < bestDist) {
+      bestDist = dist;
+      best = spot;
+    }
+  }
+  return best;
+}
+
+// ---------------------------------------------------------------------------
 // NPCها (Phase 4) — نزدیکی E → باز شدن دیالوگ. موقعیت هر NPC با AI به‌روز می‌شود.
 // ---------------------------------------------------------------------------
 const npcs = new Map();

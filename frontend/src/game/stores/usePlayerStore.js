@@ -152,6 +152,9 @@ export const usePlayerStore = create((set, get) => ({
   emote: null,
   emoteUntil: 0,
 
+  // سیری (۰..۱۰۰) — با خوردن غذا پر می‌شود، آرام خالی می‌شود
+  hunger: 80,
+
   // میکروفن
   micEnabled: true,
   // وضعیت واقعی LiveKit (جدا از وضعیت سینک Ably)
@@ -161,6 +164,7 @@ export const usePlayerStore = create((set, get) => ({
   voiceError: null,
   // شناسه کاربر جاری + فهرست کسانی که واقعاً در حال صحبت‌اند (LiveKit)
   selfId: null,
+  username: null,
   speakingIds: [],
 
   // مأموریت‌ها و اینونتوری
@@ -227,6 +231,7 @@ export const usePlayerStore = create((set, get) => ({
   setVoiceTokenReady: (ready) => set({ voiceTokenReady: Boolean(ready) }),
   setVoiceError: (error) => set({ voiceError: error, voiceReady: false, voiceTokenReady: false }),
   setSelfId: (id) => set({ selfId: id != null ? String(id) : null }),
+  setUsername: (name) => set({ username: name ? String(name) : null }),
   setSpeaking: (ids) => {
     const next = Array.isArray(ids) ? ids.map(String) : [];
     const current = get().speakingIds;
@@ -395,10 +400,23 @@ export const usePlayerStore = create((set, get) => ({
         if (get().action === 'eating') get().endAction();
       }, EAT_DURATION);
     }
-    if (dish.hunger > 0) get().pushToast(`${dish.name} خورده شد (+${dish.hunger} سیری)`, 'success');
-    else get().pushToast(`${dish.name} خوردنی نبود…`, 'warn');
+    if (dish.hunger > 0) {
+      get().addHunger(dish.hunger);
+      get().pushToast(`${dish.name} خورده شد (+${dish.hunger} سیری)`, 'success');
+    } else {
+      get().pushToast(`${dish.name} خوردنی نبود…`, 'warn');
+    }
     return dish;
   },
+
+  // سیری: افزودن/کاهش با محدوده‌ی ۰..۱۰۰
+  addHunger: (amount) => {
+    const value = Math.max(0, Math.min(100, (Number(get().hunger) || 0) + Number(amount || 0)));
+    set({ hunger: value });
+    return value;
+  },
+
+  setHunger: (amount) => set({ hunger: Math.max(0, Math.min(100, Number(amount) || 0)) }),
 
   // -------------------------------------------------------------------------
   // ماهیگیری (Phase 3b)

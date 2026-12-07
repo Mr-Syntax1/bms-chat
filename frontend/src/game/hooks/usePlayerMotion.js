@@ -36,6 +36,8 @@ const COYOTE_TIME = 0.12;
 const JUMP_BUFFER_TIME = 0.1;
 // رها کردن زودهنگام Space ارتفاع پرش را کم می‌کند
 const JUMP_CUT = 0.45;
+// آماده‌سازی پرش: قبل از جهش، ۰.۱ ثانیه کمی خم می‌شود (anticipation)
+const CROUCH_TIME = 0.1;
 // شیب بیش از این حد = سُر خوردن (بالا رفتن سخت، سرازیری شتاب)
 const SLIDE_SLOPE = 0.62;
 
@@ -93,6 +95,8 @@ const physics = {
   coyote: 0,
   jumpBuffer: 0,
   jumpCut: false,
+  crouch: 0,
+  crouchQueued: false,
   initialized: false,
 };
 
@@ -111,6 +115,8 @@ export function resetPlayerPhysics(x, z) {
   physics.coyote = 0;
   physics.jumpBuffer = 0;
   physics.jumpCut = false;
+  physics.crouch = 0;
+  physics.crouchQueued = false;
   physics.initialized = true;
   physics.surface = surfaceAt(x, z);
 }
@@ -142,6 +148,11 @@ export function stepPlayerPhysics(x, z, delta, wantsJump) {
 
   let landed = false;
 
+  // کمای آماده‌سازی: کاهش تدریجی crouch هر فریم (۰..۱)
+  if (physics.crouch > 0) {
+    physics.crouch = Math.max(0, physics.crouch - delta / CROUCH_TIME);
+  }
+
   if (swimming) {
     // شناوری آرام روی سطح آب، با پرش ملایم موج
     const targetY = WATER_LEVEL - 0.42;
@@ -160,9 +171,23 @@ export function stepPlayerPhysics(x, z, delta, wantsJump) {
     if (physics.grounded) physics.coyote = COYOTE_TIME;
     else physics.coyote = Math.max(0, physics.coyote - delta);
 
-    // گرانش
     // پرش: یا روی زمین، یا داخل پنجره‌ی کویوت — و فقط با بافر تازه
-    if (physics.jumpBuffer > 0 && (physics.grounded || physics.coyote > 0)) {
+    // اگر کمای آماده‌سازی در جریان است، پرش جدید شروع نکن
+    if (
+      !physics.crouchQueued &&
+      physics.jumpBuffer > 0 &&
+      (physics.grounded || physics.coyote > 0)
+    ) {
+      // کمای آماده‌سازی: قبل از جدا شدن از زمین کمی جمع می‌شود
+      physics.crouchQueued = true;
+      physics.crouch = 1;
+      physics.jumpBuffer = 0;
+      physics.jumpCut = false;
+    }
+
+    // پایان کمای آماده‌سازی: حالا واقعاً پرش کن
+    if (physics.crouchQueued && physics.crouch <= 0) {
+      physics.crouchQueued = false;
       physics.vy = JUMP_SPEED;
       physics.grounded = false;
       physics.coyote = 0;

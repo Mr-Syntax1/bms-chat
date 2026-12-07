@@ -23,6 +23,7 @@ import ForageItems from './ForageItems';
 import DecorationsScene from './DecorationsScene';
 import NpcScene from './NpcScene';
 import HiddenCollectibles from './HiddenCollectibles';
+import Volleyball from './Volleyball';
 import StreamedWorld from '../world/StreamedWorld';
 import { FISHING_SPOTS } from '../fishingSpots';
 import { useQualityPreset } from '../stores/useSettingsStore';
@@ -334,6 +335,7 @@ export default function CozyScene() {
       <Fireflies count={fireflyCount} />
       <Butterflies count={butterflyCount} />
       <PickupFX />
+      <Volleyball />
 
       <AmbientAudio />
     </>

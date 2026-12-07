@@ -1683,3 +1683,202 @@ unmount شود).
 **نکته‌ی دیپلوی:** چون نام کانال حضور و سینک از `sanitizeRoomName` ساخته
 می‌شود، کلاینت‌های PWA قدیمی که service worker‌شان کش شده باید یک‌بار
 reload کنند تا روی نام جدید کانال قرار بگیرند.
+
+---
+
+## فاز ۱: انیمیشن‌های بازیکن (ایموت، راه رفتن، پرش، پخت، خوردن + سیری)
+
+**تاریخ:** ۲۰۲۶-۱۲-۰۷
+**وضعیت:** انجام شد — `npm run build` سبز (index 613.64 kB، ~1.59s).
+
+### فایل‌های تغییر کرده
+- `frontend/src/game/animations.js` **(جدید)** — ماژول پروفایل pose رویه‌ای:
+  `EMPTY_POSE`، `EMOTES` (wave/dance/cheer/laugh/cry/sit/sleep/hug/highfive)،
+  `emotePose(id,t)`، `actionPose(id,t)` (guitar/cooking-stir/cooking-flip/
+  fishing-hold/bug-catch/forage-pick)، `walkPose(t,speed,running,blend)`،
+  `jumpPose(physics)` (crouch/grounded/vy/swimming)، `mergePose(target,add)`.
+  هر pose = `{ bob, tiltX, rollZ, yaw }` و مقادیر تعریف‌نشده صفر فرض می‌شوند.
+- `frontend/src/game/hooks/usePlayerMotion.js` — افزودن کمای آماده‌سازی پرش:
+  ثابت `CROUCH_TIME`، فیلدهای `physics.crouch` و `physics.crouchQueued`
+  (مقداردهی در `resetPlayerPhysics`)، کاهش تدریجی crouch هر فریم، شروع پرش
+  فقط بعد از پایان coma (`vy = JUMP_SPEED`). منطق coyote / jump-buffer /
+  variable-height دست‌نخورده ماند؛ پرش بافرشده تا وقتی `crouchQueued` است
+  دوباره صف نمی‌شود.
+- `frontend/src/game/components/Character.jsx` — بازنویسی هسته‌ی رویه‌ای:
+  ایمپورت `animations.js`؛ به‌جای زنجیره‌ی if/else یک `pose` انباشته می‌شود
+  (idle variations → sleeping/seated → eating → action → walk → jump).
+  پراپ‌های جدید `speed` و `physics`؛ `applyRig()` بون‌های gugugaga
+  (Head/دست چپ/راست) را با آفست روی چرخش پایه می‌چرخاند (wave/cheer/hug/
+  cry/dance/highfive + تاب دست در گام). squash/blink/crumbs و منطق
+  eatStartRef حفظ شد.
+- `frontend/src/game/components/PlayerController.jsx` — `speedRef` واقعی افقی
+  به Character داده می‌شود؛ `physics={getPlayerPhysics}`؛ گرد و غبار فرود با
+  `emitPickup(...,'#c9b79c')`؛ تخلیه‌ی آرام سیری هر ۱۰ ثانیه (۰.۶)؛
+  کامپوننت جدید `CookingProgressRing` (حلقه‌ی کمانی پیشرفت پخت بالای سر با
+  رنگ ناحیه‌ی کیفیت از `zoneColorAt`).
+- `frontend/src/game/ui/EmoteWheel.jsx` — جای `highfive` در چرخ، `cry` آمد؛
+  محاسبه‌ی اسلایس بر اساس طول آرایه (`2π/len`) به‌جای `π/4` ثابت.
+  (highfive همچنان برای تعامل هدفمند E باقی است.)
+- `frontend/src/game/stores/usePlayerStore.js` — فیلد `hunger` (شروع ۸۰،
+  محدوده ۰..۱۰۰) + اکشن‌های `addHunger`/`setHunger`؛ `eatFood` حالا سیری را
+  با `dish.hunger` پر می‌کند و پیام می‌دهد.
+- `frontend/src/game/ui/GameHUD.jsx` — نوار سیری با درصد و رنگ
+  (سبز/کهربایی/سرخ) زیر ردیف وضعیت‌ها.
+
+### نکات و مشکلات شناخته‌شده
+- همه‌ی ۷ کاراکتر انیمیشن رویه‌ای می‌گیرند؛ فقط `cute_gugugaga` ریگ دارد و
+  دست/سرش واقعاً تکان می‌خورد. `CLIP_SUFFIX` برای بقیه هنوز کلیپ ناموجود
+  اشاره می‌کند و در مسیر `clips` به idle برمی‌گردد (تغییر نکرد).
+- سیری فعلاً فقط نمایشی است (گرسنگی هیچ جریمه‌ای ندارد)؛ در فازهای بعدمی‌توان
+  کاهش سرعت/صدای شکم اضافه کرد.
+- `CookingProgressRing` پیشرفت را به‌صورت مقیاس افقی روی یک حلقه‌ی صاف نمایش
+  می‌دهد (کمان واقعی نیست) — کافی برای بازخورد بصری، اما اگر کمان دقیق لازم
+  شد باید با shader/geometry دینامیک بازنویسی شود.
+
+---
+
+## فاز ۲: برخورد اشیا و بازیکن‌ها
+
+**تاریخ:** ۲۰۲۶-۱۲-۰۷
+**وضعیت:** انجام شد — `npm run build` سبز (GameCanvas 119.82 kB).
+
+### فایل‌های تغییر کرده
+- `frontend/src/game/colliders.js` **(جدید)**:
+  - `BODY_RADIUS` مشترک (۰.۴۲).
+  - `STATIC_CIRCLES` (چادرها، تنه‌ی کنده‌های نشیمن، تیرک‌های هاموک، بدنه‌ی
+    چهار ایستگاه پخت) و `STATIC_BOXES` (دو میز پیک‌نیک با چرخش واقعی).
+  - `resolveStaticCollisions(point, radius)` — دایره + جعبه‌ی چرخیده (تبدیل به
+    فضای محلی، بیرون‌رانی از نزدیک‌ترین وجه).
+  - `resolvePlayerCollisions(point, radius)` — بازیکن‌های ریموت از `remoteMap`
+    (هر کدام سیلندر ۰.۴۵) و بازیکن محلی بیرون رانده می‌شود.
+  - `resolveDecorCollisions(point, radius)` — دکورهای جای‌گذاری‌شده با شعاع
+    واقعی `DECOR_CATALOG`؛ آیتم‌های ریز (فرش/لیوان/گل، شعاع < ۰.۵) برای باز
+    ماندن مسیر برخورد ندارند.
+  - `resolveAllCollisions` — ترکیب سه‌گانه با ترتیب ثابت → دکور → بازیکن.
+- `frontend/src/game/components/PlayerController.jsx` — شیء reusable
+  `collidePoint` در سطح ماژول (بدون allocation در هر فریم)؛ بعد از برخورد
+  درخت/ون، `resolveAllCollisions` صدا زده می‌شود و اگر برخوردی بود سرعت افقی
+  ۰.۵۵ برابر می‌شود تا لرزش/چسبیدن به دیوار رخ ندهد.
+
+### مشکلات شناخته‌شده
+- برخورد بازیکن-بازیکن یک‌طرفه است (فقط بازیکن محلی جابه‌جا می‌شود)؛ برای
+  همگام‌سازی دوطرفه باید سرور مرجع باشد که فعلاً معماری P2P است.
+- برخورد دکور هر فریم `usePlayerStore.getState()` می‌خواند؛ چون تعداد دکور
+  محدود (≤۱۲۰) است هزینه ناچیز است، اما اگر لیست بزرگ شد باید گرید فضایی شود.
+- ارتفاع (y) در برخورد در نظر گرفته نمی‌شود؛ پرش از روی کنده‌ها ممکن نیست.
+
+---
+
+## فاز ۳: پنج فعالیت گروهی
+
+**تاریخ:** ۲۰۲۶-۱۲-۰۷
+**وضعیت:** انجام شد — `npm run build` سبز (GameOverlay 290.81 kB، GameCanvas 121.48 kB).
+
+### فایل‌های جدید
+- `frontend/src/game/groupActivities.js` — موتور فعالیت‌های گروهی:
+  - `ACTIVITIES` (۵ مورد): `hide-seek`، `fishing`، `cook`، `campfire`،
+    `volleyball` هر یک با مدت، حداقل بازیکن و راهنما.
+  - وضعیت زنده‌ی `activity` (id/phase/hostId/startedAt/duration/participants/meta/result)
+    بیرون React + `subscribeActivity` + `activityTick` (شمارش زمان، فاز
+    پنهان‌شدن قایم‌باشک، پایان خودکار).
+  - توابع `startGroupActivity`، `joinGroupActivity`، `leaveGroupActivity`،
+    `reportScore`، `endGroupActivity`، `resetActivity`.
+  - ناشر تزریقی (`setActivityPublisher`) و `applyActivityMessage`/`isActivityEvent`
+    برای پیام‌های `activity-start|join|leave|score|end` روی همان کانال Ably.
+  - هوک‌های اتصال: `noteFishCaught`، `noteDishCooked`، `noteCampfireWarmth`،
+    `noteVolleyballHit`.
+- `frontend/src/game/ui/ActivityPanel.jsx` — پنل با کلید V: لیست ۵ فعالیت
+  (شروع با در نظر گرفتن حداقل بازیکن)، نمای در حال اجرا (تایمر + نوار امتیاز
+  هر بازیکن + پیوستن/ترک/پایان) و صفحه‌ی نتیجه (رتبه‌بندی).
+- `frontend/src/game/components/Volleyball.jsx` — توپ والیبال ساحلی روی
+  `VOLLEYBALL_SPOT {x:56,z:12}` با فیزیک پرش ساده و ثبت به‌عنوان
+  `registerActivitySpot` (E → ضربه و امتیاز). در `CozyScene` رندر می‌شود.
+
+### فایل‌های تغییر کرده
+- `frontend/src/game/hooks/useGameSync.js` — تزریق `setActivityPublisher`،
+  مسیر `isActivityEvent → applyActivityMessage` در `onPlayerAction`،
+  پاک‌سازی ناشر در cleanup، و در تیک ۱۰۰ms: `activityTick()` +
+  `noteCampfireWarmthIfNear()` (هر ثانیه یک امتیاز گرمی داخل شعاع آتش).
+- `frontend/src/game/interactionRegistry.js` — رجیستری جدید `activitySpots`
+  + `registerActivitySpot`/`findNearbyActivitySpot`.
+- `frontend/src/game/components/PlayerController.jsx` — تشخیص
+  `findNearbyActivitySpot` به‌عنوان پایین‌ترین اولویت پرامپت E.
+- `frontend/src/game/ui/FishingUI.jsx` و `ui/CookingUI.jsx` — فراخوانی
+  `noteFishCaught`/`noteDishCooked` هنگام صید/پخت موفق.
+- `frontend/src/game/GameOverlay.jsx` — state `activityOpen`، کلید V،
+  شرط pause، رندر `ActivityPanel`، افزودن «V فعالیت گروهی» به راهنما، و
+  `setUsername` روی استور.
+- `frontend/src/game/stores/usePlayerStore.js` — فیلد `username` + `setUsername`.
+- `frontend/src/game/components/CozyScene.jsx` — رندر `<Volleyball />`.
+- `frontend/src/game/GameOverlay.jsx` — یادآوری کلید V.
+
+### مشکلات شناخته‌شده
+- «قایم‌باشک» فعلاً فقط فاز و تایمر دارد؛ تشخیص «پیدا شدن» دستی/بصری است
+  (برخورد بازیکن‌ها امتیاز نمی‌دهد چون ارتفاع/دید محاسبه نمی‌شود).
+- امتیازها از سمت هر کلاینت منتشر می‌شوند (اعتماد به کلاینت)؛ بدون سرور مرجع
+  قابل تقلب‌اند — برای بازی دوستانه کافی است.
+- توپ والیبال حرکت شبکه‌ای ندارد؛ تنها امتیاز همگام می‌شود (عمدی، سبک).
+- پایان فعالیت در همه‌ی کلاینت‌ها با `activity-end` هم‌گام می‌شود، اما اگر
+  میزبان قطع شود، تا پایان زمان خودکار جمع می‌شود.
+
+---
+
+## فاز ۴: چیدمان پایدار کمپ (Build Mode) با ذخیره‌سازی بک‌اند
+
+**تاریخ:** ۲۰۲۶-۱۲-۰۷
+**وضعیت:** انجام شد — `npm run build` سبز (GameOverlay 292.81 kB، GameCanvas 121.48 kB، index 613.64 kB).
+
+### فایل‌های جدید (بک‌اند)
+- `backend/src/models/CampPlacement.js` — مدل Mongoose چیدمان هر اتاق:
+  - `roomKey` یکتا (`sanitizeRoomName`) + `roomName`، `items[]` با اسکیمای
+    سبک (`uid,id,x,z,rotation,scale,ownerId` و `_id:false`)، `updatedBy`،
+    `version`، `timestamps`.
+  - `pre('save')` سقف ایمنی ۱۵۰ آیتم (برش از ابتدای آرایه).
+- `backend/src/routes/placements.js` — روتر:
+  - `GET /api/placements/:roomName` **عمومی** (بازیکن مهمان هم چیدمان اتاق را
+    می‌بیند) → `{ roomKey, items, version, updatedAt }`.
+  - `PUT /api/placements/:roomName` با احراز هویت (کوکی `token` یا Bearer)
+    → `sanitizeItems` (حذف فیلد اضافه، کلمپ `x/z` به ±۵۰۰، `scale` بین
+    ۰.۶..۱.۶، سقف ۱۲۰ آیتم، حذف `uid` تکراری) + `upsert` + `$inc version`.
+  - `DELETE /api/placements/:roomName` با احراز هویت → خالی‌کردن `items`
+    (سند حفظ می‌شود تا نسخه/تاریخچه‌ی اتاق بماند).
+  - `roomKeyOf` نام اتاق را اعتبارسنجی و به کلید یکتا تبدیل می‌کند.
+
+### فایل‌های جدید (فرانت)
+- `frontend/src/game/placementsApi.js` — کلاینت سبک: `fetchPlacements`،
+  `savePlacements`، `resetPlacements`. همه‌ی خطاها **بی‌صدا** برمی‌گردند
+  (`null`/`false`) تا بازی در حالت آفلاین/بدون بک‌اند هم کار کند.
+  `credentials: 'include'` برای کوکی و `Authorization: Bearer` در صورت
+  وجود `localStorage.token`.
+
+### فایل‌های تغییر کرده
+- `backend/src/server.js` — `import { placementsRouter }` و
+  `app.use('/api/placements', placementsRouter)`.
+- `frontend/src/game/decorSync.js`:
+  - `initDecor` اکنون بعد از بارگذاری فوری localStorage، `loadDecorFromServer()`
+    را صدا می‌زند.
+  - `loadDecorFromServer()` نسخه‌ی سرور را **مرجع** می‌گیرد و آیتم‌های محلیِ
+    با `uid` یکتا (که روی سرور نیستند) را ادغام می‌کند، سپس نتیجه را در
+    localStorage هم می‌نویسد.
+  - `persist()` علاوه بر localStorage، یک `savePlacements` **debounce‌شده**
+    (۱.۲ ثانیه) اجرا می‌کند تا کلیک‌های پشت‌سرهم فقط یک PUT بسازند؛
+    `persistTimer` در ماژول نگه داشته می‌شود.
+  - `resetDecorServer(roomName)` برای حذف چیدمان اتاق روی سرور.
+- `frontend/src/game/ui/DecorPanel.jsx` — دکمه‌ی «پاک‌سازی» در هدر پنل:
+  با تأیید کاربر، `localStorage` اتاق + استور + سرور (`DELETE`) را خالی می‌کند
+  و توست «چیدمان اتاق پاک شد» نشان می‌دهد.
+
+### مشکلات شناخته‌شده
+- `PUT`/`DELETE` نیازمند توکن‌اند؛ اگر کاربر فقط با کوکی احراز نشده باشد یا
+  `localStorage.token` موجود نباشد، ذخیره‌سازی سرور ۴۰۱ می‌شود و بی‌صدا
+  نادیده گرفته می‌شود — بازی همچنان با localStorage کار می‌کند (ذخیره‌ی
+  پایدار بین دستگا‌ه‌ها در این حالت انجام نمی‌شود).
+- مجوز سطح اتاق چک نمی‌شود: هر کاربر وارد‌شده می‌تواند چیدمان هر اتاقی را
+  PUT/DELETE کند (برای بازی دوستانه پذیرفتنی است؛ برای عمومی‌سازی باید
+  عضویت اتاق یا مالکیت کمپ اضافه شود).
+- `persist()` روی پیام‌های راه‌دور هم اجرا می‌شود، پس هر کلاینت می‌تواند لیست
+  ادغام‌شده را روی سرور بنویسد؛ آخرین نویسنده برنده است (بدون تضاد‌حل‌کنی
+  نسخه‌ای — `version` فقط شمارنده است و مقایسه نمی‌شود).
+- `GET` عمومی است، بنابراین نام اتاق برای دیدن چیدمان کافی است (اطلاعات
+  حساسی ذخیره نمی‌شود).
+- تست تعاملی/مرورگری انجام نشده؛ صحت فقط با `npm run build` تأیید شده است.

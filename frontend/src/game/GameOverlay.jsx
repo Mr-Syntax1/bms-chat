@@ -26,6 +26,7 @@ import Wardrobe from './ui/Wardrobe';
 import CookingUI from './ui/CookingUI';
 import FishingUI from './ui/FishingUI';
 import DecorPanel from './ui/DecorPanel';
+import ActivityPanel from './ui/ActivityPanel';
 import DialogueBox from './components/DialogueBox';
 import QuestTrackerArrows from './components/QuestTracker';
 import { useChatBubbles } from './hooks/useChatBubbles';
@@ -111,6 +112,7 @@ function ControlsHint() {
       <div>E تعامل/نشستن • Q ایموت</div>
       <div>G گیتار • M مارشمالو • F چیدن/تور/چراغ</div>
       <div>L دفترچه • C کمد • B چیدمان کمپ</div>
+      <div>V فعالیت گروهی</div>
       <div>1-5 ایموت سریع</div>
     </div>
   );
@@ -191,6 +193,7 @@ export default function GameOverlay({ roomId, user, onClose }) {
   const [logOpen, setLogOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [wardrobeOpen, setWardrobeOpen] = useState(false);
+  const [activityOpen, setActivityOpen] = useState(false);
   const preloadStarted = useRef(false);
 
   const { currentQuest } = useQuestSystem();
@@ -254,7 +257,8 @@ export default function GameOverlay({ roomId, user, onClose }) {
   // شناسه‌ی کاربر برای تطبیق activeSpeakers با بازیکن محلی
   useEffect(() => {
     setSelfId(user?.id ?? null);
-  }, [user?.id, setSelfId]);
+    usePlayerStore.getState().setUsername(user?.username ?? null);
+  }, [user?.id, user?.username, setSelfId]);
 
   useClaimCharacter({
     roomId,
@@ -297,6 +301,11 @@ export default function GameOverlay({ roomId, user, onClose }) {
       if (fishingActive) return;
       if (logOpen) return;
       if (settingsOpen) return;
+      if (activityOpen) {
+        setActivityOpen(false);
+        if (entered) look.lock();
+        return;
+      }
       // در حالت چیدمان، ESC اول از دکور خارج می‌شود و قفل موس برمی‌گردد
       if (decorMode) {
         usePlayerStore.getState().setDecorMode(false);
@@ -317,7 +326,7 @@ export default function GameOverlay({ roomId, user, onClose }) {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose, logOpen, settingsOpen, cookingStation, fishingActive, wardrobeOpen, entered, look, decorMode, activeDialogue]);
+  }, [onClose, logOpen, settingsOpen, cookingStation, fishingActive, wardrobeOpen, entered, look, decorMode, activeDialogue, activityOpen]);
 
   // در حالت چیدمان موس آزاد است؛ چرخش دوربین را خودمان اعمال می‌کنیم.
   // look فقط از طریق ref خوانده می‌شود تا افکت به شیء ref وابسته نشود.
@@ -367,6 +376,28 @@ export default function GameOverlay({ roomId, user, onClose }) {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [entered, logOpen, settingsOpen, wardrobeOpen, cookingStation, fishingActive, decorMode, look, pushToast]);
+
+  // کلید V برای پنل فعالیت‌های گروهی
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if (event.code !== 'KeyV' || event.repeat) return;
+      const tag = event.target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || event.target?.isContentEditable) return;
+      if (!entered) return;
+      if (logOpen || settingsOpen || wardrobeOpen || cookingStation || fishingActive || decorMode) return;
+      if (!activityOpen && document.pointerLockElement !== document.body) return;
+      event.preventDefault();
+      if (activityOpen) {
+        setActivityOpen(false);
+        look.lock();
+      } else {
+        look.unlock();
+        setActivityOpen(true);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [entered, logOpen, settingsOpen, wardrobeOpen, cookingStation, fishingActive, decorMode, activityOpen, look]);
 
   // باز شدن ایستگاه پخت: قفل موس آزاد تا دکمه‌ها قابل کلیک باشند
   const prevCooking = useRef(null);
@@ -464,6 +495,7 @@ export default function GameOverlay({ roomId, user, onClose }) {
     !cookingStation &&
     !fishingActive &&
     !decorMode &&
+    !activityOpen &&
     !activeDialogue;
   const loading = !entered;
 
@@ -588,6 +620,14 @@ export default function GameOverlay({ roomId, user, onClose }) {
       <FacingDebug />
       <PerfDebug />
       {entered && <EmoteWheel roomId={roomId} user={user} />}
+      {entered && activityOpen && (
+        <ActivityPanel
+          onClose={() => {
+            setActivityOpen(false);
+            look.lock();
+          }}
+        />
+      )}
       {entered && <QuestTrackerArrows />}
       {entered && <ChatLogCorner />}
 

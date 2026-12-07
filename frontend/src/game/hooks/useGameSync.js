@@ -14,6 +14,15 @@ import {
   isDecorEvent,
   syncDecorToPeers,
 } from '../decorSync';
+import {
+  setActivityPublisher,
+  applyActivityMessage,
+  isActivityEvent,
+  activityTick,
+  noteCampfireWarmth,
+  activity,
+  CAMPFIRE_RADIUS,
+} from '../groupActivities';
 
 // نرخ ارسال موقعیت P2P: ۱۰ بار در ثانیه (۱۰۰ میلی‌ثانیه)
 const P2P_INTERVAL = 100;
@@ -51,6 +60,20 @@ export function getGamePresenceChannelName(roomId) {
 }
 
 const round2 = (n) => Math.round(n * 100) / 100;
+
+// «دورهمی آتش»: اگر فعالیت فعال است و بازیکن نزدیک آتش می‌ماند، هر ثانیه
+// یک امتیاز گرمی می‌گیرد (حداکثر هر ۱ ثانیه یک‌بار).
+let lastWarmthAt = 0;
+function noteCampfireWarmthIfNear() {
+  if (activity.phase !== 'running' || activity.id !== 'campfire') return;
+  const now = Date.now();
+  if (now - lastWarmthAt < 1000) return;
+  const { local } = usePlayerStore.getState();
+  if (Math.hypot(local.x, local.z) <= CAMPFIRE_RADIUS) {
+    lastWarmthAt = now;
+    noteCampfireWarmth();
+  }
+}
 
 // در StrictMode افکت دو بار اجرا می‌شود؛ با توکن نشست مطمئن می‌شویم
 // cleanup قدیمی، کانال نشست جدید را detach/release نکند
@@ -108,6 +131,8 @@ export function useGameSync({ roomId, user, enabled = true, mode = 'auto' }) {
     setDecorContext(roomId, user.id);
     initDecor(roomId);
     setDecorPublisher((type, extra) => publishPlayerAction(roomId, user, type, extra));
+    // ناشر فعالیت‌های گروهی: همان کانال player-action اتاق
+    setActivityPublisher((type, extra) => publishPlayerAction(roomId, user, type, extra));
 
     const sessionToken = ++sessionSeq;
     sessions.set(channelName, sessionToken);
@@ -205,6 +230,12 @@ export function useGameSync({ roomId, user, enabled = true, mode = 'auto' }) {
       // ناشناس/رفته هم باید اعمال شوند (موقعیت ثابت‌اند، نه ریموت زنده).
       if (isDecorEvent(data.type)) {
         applyDecorMessage(data);
+        return;
+      }
+
+      // فعالیت‌های گروهی: وضعیت اتاق است، نه وضعیت یک بازیکن مشخص
+      if (isActivityEvent(data.type)) {
+        applyActivityMessage(data);
         return;
       }
 
@@ -407,6 +438,8 @@ export function useGameSync({ roomId, user, enabled = true, mode = 'auto' }) {
           }
         }
         emitSpatialFrame();
+        activityTick();
+        noteCampfireWarmthIfNear();
       }, P2P_INTERVAL);
     };
 
@@ -445,6 +478,7 @@ export function useGameSync({ roomId, user, enabled = true, mode = 'auto' }) {
       if (intervalId) clearInterval(intervalId);
       clearInterval(pruneId);
       setDecorPublisher(null);
+      setActivityPublisher(null);
       if (mesh) mesh.leaveRoom();
 
       const stale = isStale();

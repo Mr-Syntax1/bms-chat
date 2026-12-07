@@ -18,6 +18,7 @@ import {
 import { applyShirtTint, normalizeWardrobe } from '../models/wardrobeConfig';
 import { useSettingsStore } from '../stores/useSettingsStore';
 import { eatWorld, EAT_DURATION } from '../eatData';
+import { emotePose, actionPose, walkPose, jumpPose, mergePose } from '../animations';
 import HeldProps from './HeldProps';
 import Hat, { Accessory } from './Hat';
 import Glasses from './Glasses';
@@ -53,6 +54,8 @@ export default function Character({
   model = DEFAULT_CHARACTER,
   moving = false,
   running = false,
+  speed = null,
+  physics = null,
   emote = null,
   action = null,
   marshmallowStage = null,
@@ -217,9 +220,8 @@ export default function Character({
     }
 
     const t = clock.elapsedTime + phase.current;
-    let bob = Math.sin(t * 1.6) * 0.022;
-    let tiltX = 0;
-    let rollZ = 0;
+    // ---- انباشت pose: هر منبع یک سهم اضافه می‌کند ----
+    const pose = { bob: Math.sin(t * 1.6) * 0.022, tiltX: 0, rollZ: 0, yaw: 0 };
 
     // ---- idle variations: کش‌آمدن، نگاه اطراف، خمیازه ----
     const idle = !isMoving && !currentEmote && !isSeated && !currentAction;
@@ -234,97 +236,56 @@ export default function Character({
         const k = idleMode.current.kind;
         if (k === 'stretch') {
           const e = Math.sin((1 - remaining / 3200) * Math.PI);
-          tiltX = -0.22 * e;
-          bob += 0.06 * e;
+          pose.tiltX += -0.22 * e;
+          pose.bob += 0.06 * e;
         } else if (k === 'lookAround') {
-          rollZ = Math.sin(t * 1.3) * 0.1;
+          pose.rollZ += Math.sin(t * 1.3) * 0.1;
         } else {
-          tiltX = 0.16 + Math.sin(t * 2.2) * 0.05;
+          pose.tiltX += 0.16 + Math.sin(t * 2.2) * 0.05;
         }
       }
     } else {
       idleMode.current = { kind: '', until: 0 };
     }
 
-    if (currentEmote === 'dance') {
-      rollZ = Math.sin(t * 6) * 0.22;
-      bob = Math.abs(Math.sin(t * 6)) * 0.16;
-    } else if (currentEmote === 'wave') {
-      rollZ = Math.sin(t * 5) * 0.12;
-    } else if (currentEmote === 'laugh') {
-      tiltX = Math.sin(t * 9) * 0.06;
-      bob = Math.abs(Math.sin(t * 9)) * 0.05;
-    } else if (currentEmote === 'celebrate' || currentEmote === 'cheer') {
-      bob = Math.abs(Math.sin(t * 7)) * 0.32;
-    } else if (currentEmote === 'highfive') {
-      rollZ = Math.sin(t * 8) * 0.16;
-      bob = Math.abs(Math.sin(t * 8)) * 0.1;
-    } else if (currentEmote === 'hug') {
-      tiltX = 0.24 + Math.sin(t * 3) * 0.05;
-    } else if (currentEmote === 'sit') {
-      tiltX = 0.05;
-      bob = -0.28;
-    } else if (currentEmote === 'sleep' || (isSeated && currentRest === 'sleep')) {
-      tiltX = -1.15;
-      bob = Math.sin(t * 1.2) * 0.015;
-    } else if (isMoving) {
-      const speed = isRunning ? 11 : 7;
-      bob = Math.abs(Math.sin(t * speed)) * (isRunning ? 0.13 : 0.08);
-      tiltX = isRunning ? 0.18 : 0.05;
-      // تکان سر در راه رفتن
-      rollZ = Math.sin(t * speed * 0.5) * 0.045;
-    } else if (currentAction === 'guitar') {
-      rollZ = Math.sin(t * 3.4) * 0.09;
-    } else if (currentAction === 'cooking-stir') {
-      // هم زدن دیگ: چرخش ملایم تنه + بالا-پایین + حرکت دایره‌ای دست
-      const stir = t * 4.2;
-      rollZ = Math.sin(stir) * 0.11;
-      tiltX = 0.12 + Math.cos(stir) * 0.02;
-      bob = Math.abs(Math.sin(stir)) * 0.02;
-    } else if (currentAction === 'cooking-flip') {
-      // برگرداندن در ماهیتابه: تکان تندتر مچ/تنه + جهش کوچک هم‌گام
-      const flip = t * 7.5;
-      rollZ = Math.sin(flip) * 0.13;
-      tiltX = 0.08 + Math.abs(Math.sin(flip)) * 0.04;
-      bob = Math.abs(Math.sin(flip)) * 0.035;
-    } else if (currentAction === 'fishing-hold') {
-      // ماهیگیری: خم شدن ملایم به جلو + تکان آرام چوب
-      tiltX = 0.16 + Math.sin(t * 1.8) * 0.03;
-      rollZ = Math.sin(t * 1.4) * 0.03;
-      bob = Math.sin(t * 1.6) * 0.015;
-    } else if (currentAction === 'bug-catch') {
-      // گرفتن حشره: تاب دادن تور
-      tiltX = 0.14 + Math.sin(t * 9) * 0.12;
-      rollZ = Math.sin(t * 9) * 0.1;
-      bob = Math.abs(Math.sin(t * 9)) * 0.03;
-    } else if (currentAction === 'forage-pick') {
-      // چیدن گیاه: خم شدن به جلو و دست بردن به زمین
-      const e = Math.sin(t * 4) * 0.5 + 0.5;
-      tiltX = 0.34 + e * 0.12;
-      bob = -0.1 - e * 0.05;
-      rollZ = Math.sin(t * 4) * 0.05;
-    }
-
-    // ---- خوردن: لقمه گرفتن، جویدن، سر خوشحال بالا ----
-    // از روی اکشن خوانده می‌شود (نه وضعیت سراسری) تا فقط همان کاراکتری که
+    // ---- اولویت: ایموت → خواب/نشسته → خوردن → اکشن → راه رفتن ----
+    // خوردن از روی اکشن خوانده می‌شود (نه وضعیت سراسری) تا فقط همان کاراکتری که
     // واقعاً می‌خورد این pose را بگیرد — چه local چه remote.
-    if (currentAction === 'eating') {
-      // شروع تازه‌ی انیمیشن را با تغییر اکشن تشخیص بده
+    let armSwing = 0;
+    if (currentEmote) {
+      mergePose(pose, emotePose(currentEmote, t));
+    } else if (isSeated && currentRest === 'sleep') {
+      mergePose(pose, emotePose('sleep', t));
+    } else if (currentAction === 'eating') {
       if (!eatStartRef.current) eatStartRef.current = now;
       const p = Math.min(1, (now - eatStartRef.current) / EAT_DURATION);
-      // ۳ لقمه در طول انیمیشن؛ هر لقمه یک موج سریع فک
+      // ۳ لقمه؛ هر لقمه یک موج سریع فک (خم شدن کوتاه) + جهش کوچک
       const biteWave = Math.abs(Math.sin(p * Math.PI * 3));
-      tiltX = 0.12 + biteWave * 0.07;
-      bob += Math.sin(p * Math.PI * 3) * 0.02;
+      pose.tiltX += 0.12 + biteWave * 0.07;
+      pose.bob += Math.sin(p * Math.PI * 3) * 0.02;
+      armSwing = biteWave * 0.25;
       // در نیمه‌ی دوم، سر شاد بالا می‌رود
       if (p > 0.55) {
         const happy = (p - 0.55) / 0.45;
-        bob += Math.sin(happy * Math.PI) * 0.05;
-        tiltX -= Math.sin(happy * Math.PI) * 0.1;
+        pose.bob += Math.sin(happy * Math.PI) * 0.05;
+        pose.tiltX -= Math.sin(happy * Math.PI) * 0.1;
       }
-      rollZ += Math.sin(p * Math.PI * 2) * 0.03;
-    } else if (eatStartRef.current) {
-      eatStartRef.current = 0;
+      pose.rollZ += Math.sin(p * Math.PI * 2) * 0.03;
+    } else if (currentAction) {
+      mergePose(pose, actionPose(currentAction, t));
+    } else if (isMoving) {
+      // سرعت واقعی (اگر داده شد) شدت گام را تعیین می‌کند
+      const spd = speed === null ? (isRunning ? 6.4 : 3.4) : Number(resolve(speed)) || 0;
+      mergePose(pose, walkPose(t, spd, isRunning, 1));
+      const freq = isRunning ? 11 : 7;
+      armSwing = Math.sin(t * freq) * (isRunning ? 0.55 : 0.32);
+    }
+    if (currentAction !== 'eating') eatStartRef.current = 0;
+
+    // ---- پرش/فرود: از فیزیک محلی (فقط local؛ remote فیزیک ندارد) ----
+    if (physics) {
+      const phys = typeof physics === 'function' ? physics() : physics;
+      mergePose(pose, jumpPose(phys));
     }
 
     // ---- نگاه به دوربین وقتی ایستاده و دوربین نزدیک است ----
@@ -341,11 +302,69 @@ export default function Character({
       }
     }
     lookYaw.current += (yawTarget - lookYaw.current) * 0.08;
-    inner.rotation.y = lookYaw.current;
 
-    inner.position.y = baseY.current + bob + hop.current * 0.4;
-    inner.rotation.x = tiltX;
-    inner.rotation.z = rollZ;
+    // بون‌های ریگ‌دار (فقط gugugaga) روی همین pose سوار می‌شوند
+    applyRig(pose, armSwing);
+
+    inner.rotation.y = lookYaw.current + pose.yaw;
+    inner.position.y = baseY.current + pose.bob + hop.current * 0.4;
+    inner.rotation.x = pose.tiltX;
+    inner.rotation.z = pose.rollZ;
+  };
+
+  // بون‌های ریگ‌دار: فقط gugugaga دست/سر دارد. چرخش‌های پایه یک‌بار ذخیره
+  // می‌شود تا هر فریم فقط آفست روی آن سوار شود.
+  const rigBones = useMemo(() => {
+    if (!config.skinned) return null;
+    const names = config.bones || {};
+    const find = (name) => {
+      if (!name) return null;
+      let found = null;
+      clone.traverse((child) => {
+        if (!found && child.isBone && child.name === name) found = child;
+      });
+      return found;
+    };
+    const out = {
+      head: find(names.head),
+      leftArm: find(names.leftArm),
+      rightArm: find(names.rightArm),
+      base: new Map(),
+    };
+    for (const bone of [out.head, out.leftArm, out.rightArm]) {
+      if (bone) out.base.set(bone, bone.rotation.clone());
+    }
+    return out;
+  }, [clone, config]);
+
+  // اعمال آفست بون‌ها بر اساس pose: دست‌ها با گام/ایموت، سر با خم شدن تنه
+  const applyRig = (pose, armSwing) => {
+    const rig = rigBones;
+    if (!rig) return;
+    const currentEmote = resolve(emote);
+    let armRaise = 0;
+    let armForward = armSwing;
+    if (currentEmote === 'wave') armRaise = 1;
+    else if (currentEmote === 'cheer') armRaise = 1.15;
+    else if (currentEmote === 'hug') armForward = -0.9;
+    else if (currentEmote === 'cry') armForward = -1.1;
+    else if (currentEmote === 'dance') armRaise = 0.5;
+    else if (currentEmote === 'highfive') armRaise = 1.1;
+
+    for (const [bone, side] of [
+      [rig.leftArm, -1],
+      [rig.rightArm, 1],
+    ]) {
+      if (!bone) continue;
+      const base = rig.base.get(bone);
+      if (!base) continue;
+      bone.rotation.z = base.z + armRaise * 0.85 * side;
+      bone.rotation.x = base.x - armForward * 0.7;
+    }
+    if (rig.head) {
+      const base = rig.base.get(rig.head);
+      if (base) rig.head.rotation.x = base.x + clamp(pose.tiltX, -0.5, 0.5) * 0.6;
+    }
   };
 
   // توقف انیمیشن‌ها هنگام unmount

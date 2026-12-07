@@ -28,6 +28,7 @@ import {
 } from '../sounds';
 import { PrimaryButton, GhostButton } from './primitives';
 import { STIRS_FOR_PERFECT as REQUIRED_STIRS } from '../recipes';
+import { noteDishCooked } from '../groupActivities';
 import { GameIcon } from './icons';
 
 /**
@@ -126,6 +127,7 @@ export default function CookingUI({ stationId, roomId, user }) {
         setResult(finished);
         const state = usePlayerStore.getState();
         state.addFood(finished.dish);
+        noteDishCooked();
         const tierLabel = finished.tier?.label || QUALITY[finished.quality].label;
         state.pushToast(
           `${finished.recipe.name} — ${tierLabel}`,
@@ -156,6 +158,8 @@ export default function CookingUI({ stationId, roomId, user }) {
     setResult(res);
     const state = usePlayerStore.getState();
     state.addFood(res.dish);
+    // فعالیت گروهی آشپزی: هر غذای پخته یک امتیاز برای اتاق
+    noteDishCooked();
     const tierLabel = res.tier?.label || QUALITY[res.quality].label;
     state.pushToast(
       `${res.recipe.name} — ${tierLabel}`,

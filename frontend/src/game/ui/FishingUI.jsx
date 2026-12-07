@@ -33,6 +33,7 @@ import {
   BITE_WINDOW,
   RARITY,
 } from '../fishData';
+import { noteFishCaught } from '../groupActivities';
 import { GameIcon } from './icons';
 
 const RARITY_FALLBACK = RARITY.common;
@@ -115,6 +116,8 @@ export default function FishingUI({ roomId, user }) {
         if (fishing.result?.ok) {
           playPositionalOneShot(FISH_CATCH_SOUND, pos, { volume: 0.9 });
           state.addFish(fishing.result.fish);
+          // فعالیت گروهی ماهیگیری: هر صید یک امتیاز برای اتاق
+          noteFishCaught();
         }
         if (state.action === 'fishing-hold') {
           state.endAction();

@@ -1,6 +1,6 @@
 import { usePlayerStore } from '../stores/usePlayerStore';
 import { DECOR_CATALOG, DECOR_CATEGORIES, DECOR_LIMIT, countOwnedDecor } from '../decorData';
-import { getDecorOwnerId } from '../decorSync';
+import { getDecorOwnerId, resetDecorServer, getDecorRoomId } from '../decorSync';
 import { playPositionalOneShot } from '../audio';
 import { UI_CLICK_SOUND } from '../sounds';
 import { GameIcon } from './icons';
@@ -25,6 +25,19 @@ export default function DecorPanel({ onClose }) {
     setSelectedDecor(id);
   };
 
+  // بازنشانی چیدمان اتاق (local + سرور) — دکمه‌ی «پاک کردن»
+  const handleReset = async () => {
+    if (typeof window !== 'undefined' && !window.confirm('همه‌ی چیدمان این اتاق پاک شود؟')) return;
+    const roomId = getDecorRoomId();
+    const state = usePlayerStore.getState();
+    if (roomId && typeof localStorage !== 'undefined') {
+      localStorage.removeItem(`camp-decor-${roomId}`);
+    }
+    state.setDecorations([]);
+    await resetDecorServer(roomId);
+    state.pushToast('چیدمان اتاق پاک شد', 'info');
+  };
+
   return (
     <div className="pointer-events-auto absolute bottom-3 left-1/2 z-[60] w-[min(560px,94vw)] -translate-x-1/2 rounded-2xl border border-white/12 bg-[#171426]/94 shadow-[0_24px_60px_-18px_rgba(0,0,0,0.9)] backdrop-blur-xl cozy-pop-in">
       <div className="flex items-center justify-between border-b border-white/8 px-3 py-2">
@@ -36,6 +49,15 @@ export default function DecorPanel({ onClose }) {
           <span className={`font-mono text-[10px] ${full ? 'text-[#ef4444]' : 'text-[#65F5A0]'}`}>
             {owned}/{DECOR_LIMIT}
           </span>
+          <button
+            type="button"
+            onClick={handleReset}
+            title="پاک کردن چیدمان اتاق"
+            aria-label="پاک کردن چیدمان اتاق"
+            className="flex h-7 items-center rounded-lg px-1.5 text-[9px] text-[#f5ebdd]/50 hover:bg-[#ef4444]/15 hover:text-[#ef4444]"
+          >
+            پاک‌سازی
+          </button>
           <button
             type="button"
             onClick={onClose}
