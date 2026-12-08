@@ -8,6 +8,9 @@ import {
 
 const VAPID_PUBLIC_KEY = import.meta.env.VITE_VAPID_PUBLIC_KEY || '';
 
+// آدرس مطلق بک‌اند: تا فراخوانی‌های پوش به وجود پروکسی (Vercel/Cloudflare) وابسته نباشند.
+const BACKEND_URL = (import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/+$/, '');
+
 function urlBase64ToUint8Array(base64String) {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
   const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
@@ -70,7 +73,7 @@ export async function subscribeToPush() {
   }
 
   try {
-    const res = await apiRequest('/api/push/subscribe', {
+    const res = await apiRequest(`${BACKEND_URL}/api/push/subscribe`, {
       method: 'POST',
       body: JSON.stringify({ subscription: subscription.toJSON() }),
     });
@@ -86,7 +89,7 @@ export async function unsubscribeFromPush() {
   if (!subscription) return { success: true };
 
   try {
-    await apiRequest('/api/push/unsubscribe', {
+    await apiRequest(`${BACKEND_URL}/api/push/unsubscribe`, {
       method: 'POST',
       body: JSON.stringify({ endpoint: subscription.endpoint }),
     });

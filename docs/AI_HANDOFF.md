@@ -2076,3 +2076,60 @@ NPCها و دکورهای جنگل (چادر/سنگ/کنده) برخورد ند�
 - تست دستی: پیام از اتاق دیگر با تب غیرفوکوس → هم صدا/اعلان مرورگر، هم کارت پنل؛ کلیک روی کارت و روی اعلان پوش → پیمایش درست.
 - در صورت نیاز، انتقال سوییچ‌های اعلان به سمت سرور (ذخیره‌ی ترجیحات پوش در پروفایل کاربر) به‌جای `localStorage`.
 
+
+---
+
+## ۱۵. رفع باگ 405 Method Not Allowed روی `/api/push/subscribe`
+
+**تاریخ:** ۲۰۲۶-۱۲-۰۸
+
+### مشکل
+درخواست `POST /api/push/subscribe` از فرانت‌اند با خطای **405 Method Not Allowed** برمی‌گشت (در کنسول مرورگر و تست مستقیم). در حالی که اشتراک پوش در مرورگر ساخته شده بود و مجوز اعلان `granted` بود.
+
+### ریشه (سناریو B + A)
+بررسی زنده‌ی HTTP نشان داد:
+- روی هاست کلادفلر (`bms-chat.borhan13.workers.dev`): `GET /api/push/public-key` با کد 200 ولی `Content-Type: text/html` (یعنی همان `index.html` اپ) و `POST /api/push/subscribe` با **405** پاسخ داده می‌شد.
+- یعنی `wrangler.jsonc` فقط **assets-only** بود (`"assets": { "directory": "./frontend/dist", ... }` بدون `main`) و **هیچ پروکسی‌ای** برای `/api/*` نداشت؛ asset handler کلادفلر متد POST را با 405 رد می‌کرد.
+- در مقابل، بک‌اند واقعی (`suga.run`) سالم بود: `POST /api/push/subscribe` → `401` (یعنی روت mount شده و auth اجرا می‌شود) و `OPTIONS` پیش‌پرواز → `204` با `ACAO` و متدهای مجاز. پس **سناریوی C (mount نشدن) و D (deploy نشدن) منتفی بود.**
+- نکته: `frontend/vercel.json` پروکسی `/api`,`/auth`,`/upload` را برای Vercel دارد، اما معادل آن برای Cloudflare وجود نداشت.
+
+جمع‌بندی: **سناریوی B** (نبود پروکسی روی Cloudflare) علت اصلی بود؛ **سناریوی A** به‌صورت دفاعی پوشش داده شد تا فراخوانی‌های پوش به پروکسی وابسته نباشند.
+
+### راه‌حل
+1. **پروکسی Cloudflare Worker** — فایل جدید `worker/index.js`:
+   - مسیرهای `/api/*`, `/auth/*`, `/upload/*` را به `BACKEND_ORIGIN` (پیش‌فرض suga) فوروارد می‌کند (با حفظ متد، هدرها، بدنه و `Set-Cookie` چندگانه).
+   - بقیه‌ی مسیرها (SPA و assets) از `env.ASSETS.fetch(request)` سرو می‌شوند.
+2. **`wrangler.jsonc`**: افزودن `"main": "worker/index.js"`، `"assets.binding": "ASSETS"`، `"assets.run_worker_first": ["/api/*","/auth/*","/upload/*"]` و `"vars.BACKEND_ORIGIN"`.
+3. **دفاعی (سناریو A)**:
+   - `apiRequest` در `useChat.js` اکنون URL مطلق را می‌شناسد (`/^(?:[a-z][a-z\d+\-.]*:)?\/\//i`) و اگر endpoint مطلق باشد مستقیم استفاده می‌کند؛ وگرنه مانند قبل به `API_BASE` می‌چسبد.
+   - `pushNotifications.js` برای subscribe/unsubscribe از `${BACKEND_URL}/api/push/...` (مطلق) استفاده می‌کند تا مستقل از پروکسی کار کند.
+4. **`package.json` ریشه**: افزودن `"type": "module"` تا Wrangler فایل ورکر را ESM بخواند.
+
+> نکته‌ی auth: بک‌اند هم کوکی (`httpOnly; secure; sameSite=none`) و هم `Authorization: Bearer` را می‌پذیرد؛ و API کلاینت توکن را با Bearer می‌فرستد. بنابراین هم مسیر پروکسی (same-origin) و هم مسیر مطلق cross-origin با `credentials:'include'` هر دو کار می‌کنند و CORS بک‌اند از قبل originهای `workers.dev` و `vercel.app` را مجاز کرده است.
+
+### تست
+- **بازسازی/دیپلوی:** `npm run build` (فرانت) سپس `wrangler deploy` (تا Worker و assets جدید بالا بیایند)؛ backend نیازی به تغییر نداشت.
+- **تست کنسول روی دامنه‌ی جدید:**
+  ```js
+  fetch('/api/push/subscribe', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({ subscription: { endpoint: 'test', keys: { p256dh: 'a', auth: 'b' } } })
+  }).then(r => r.status).then(console.log)
+  ```
+  انتظار: دیگر **405 نباشد**؛ یا `401` (بدون لاگین) یا `200`/`400` (اعتبارسنجی). رسیدن به بک‌اند یعنی پروکسی درست کار می‌کند.
+- **فلوی کامل:** لاگین → فعال‌کردن «اعلان پوش» در تنظیمات → در DevTools → Application → Service Workers باید اشتراک ثبت شود؛ سپس ارسال پیام از حساب دیگر و بررسی دریافت پوش (حتی با تب بسته).
+
+### فایل‌های جدید/تغییریافته
+- `worker/index.js` (جدید) — پروکسی API + سرو assets.
+- `wrangler.jsonc` — افزودن `main`, `assets.binding`, `run_worker_first`, `vars.BACKEND_ORIGIN`.
+- `package.json` (ریشه) — `"type": "module"`.
+- `frontend/src/hooks/useChat.js` — پشتیبانی `apiRequest` از URL مطلق.
+- `frontend/src/lib/pushNotifications.js` — استفاده از `BACKEND_URL` مطلق برای subscribe/unsubscribe.
+
+### وضعیت تست
+- `npm run build` (frontend) سبز؛ بسته‌ی تولید اکنون `${BACKEND_URL}/api/push/subscribe` را صدا می‌زند (نه مسیر نسبی).
+- `node --check worker/index.js` و پارس‌شدن `wrangler.jsonc` تأیید شد.
+- `wrangler deploy --dry-run` موفق: 231 فایل asset، bindingهای `env.ASSETS` و `env.BACKEND_ORIGIN` شناخته شدند.
+

@@ -75,8 +75,13 @@ export async function apiRequest(endpoint, options = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
 
+  // اگر endpoint خودش absolute باشد (http/https/آغاز با //)، مستقیم استفاده می‌شود؛
+  // در غیر این صورت به API_BASE می‌چسبد. این‌طور فراخوانی‌ها به پروکسی وابسته نیستند.
+  const isAbsolute = /^(?:[a-z][a-z\d+\-.]*:)?\/\//i.test(endpoint);
+  const url = isAbsolute ? endpoint : `${API_BASE}${endpoint}`;
+
   try {
-    const response = await fetch(`${API_BASE}${endpoint}`, {
+    const response = await fetch(url, {
       ...options,
       signal: controller.signal,
       credentials: 'include',
