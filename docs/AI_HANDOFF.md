@@ -1882,3 +1882,108 @@ reload کنند تا روی نام جدید کانال قرار بگیرند.
 - `GET` عمومی است، بنابراین نام اتاق برای دیدن چیدمان کافی است (اطلاعات
   حساسی ذخیره نمی‌شود).
 - تست تعاملی/مرورگری انجام نشده؛ صحت فقط با `npm run build` تأیید شده است.
+
+
+---
+
+## فاز رفع باگ‌ها — ۶ مورد (Issue 1..6)
+
+این بخش خلاصه‌ی کاری است که در ادامه‌ی فازهای قبلی برای رفع ۶ مشکل گزارش‌شده انجام شد.
+ترتیب اجرا: ۱ → ۲ → ۶ → ۵ → ۴ → ۳. هیچ‌کدام از تغییرها حالت بازی را به React منتقل
+نکرده‌اند (همان الگوی «وضعیت بیرون React + ref/ماژول‌سطح» حفظ شده است).
+
+### Issue 1 — سخت بودن خوردن غذا (UX)
+**ریشه:** پخت غذا را در `usePlayerStore.foods` می‌گذاشت (`addFood`)، و `eatFood(uid)`
+وجود داشت؛ ولی تنها راه خوردن، باز کردن دفترچه (کلید L) و اسکرول تا `FoodSection` در
+`ui/QuestLog.jsx` بود. نه HUD، نه پرامپت، نه میان‌بر E وجود نداشت؛ توست پخت هم نمی‌گفت چطور بخور.
+
+**رفع:**
+- `ui/CookingUI.jsx`: بعد از پخت، توست دوم «غذای شما آماده است! برای خوردن E بزنید» اضافه شد.
+- فایل جدید `ui/FoodTray.jsx`: سینی غذای آماده‌ی پایین-راست HUD که با `foods.length > 0` دیده
+  می‌شود؛ هر غذا دکمه‌ی کلیک‌پذیر است و `eatFood(uid)` را صدا می‌زند (آخرین ۵ غذا).
+- `ui/FloatingTexts.jsx` + `floatText.js`: متن شناور «+N سیری» هنگام خوردن (صف ring-buffer
+  بیرون React، polling سبک ۱۵۰ms؛ هیچ re-render سراسری). CSS: `.float-text-rise` در `index.css`.
+- `stores/usePlayerStore.js` `eatFood`: فراخوانی `emitFloatText(`+N سیری`)`.
+- `ui/InteractionPrompt.jsx`: وقتی هیچ تعامل دیگری نیست و غذا داری، پرامپت «خوردن غذا» (کلید E،
+  آیکون plate) نشان داده می‌شود.
+- `components/PlayerController.jsx` (هندلر `KeyE`): اگر هیچ هدف تعاملی نزدیک نبود و `state.foods`
+  خالی نبود و اکشن فعالی نبود، آخرین غذا با E خورده می‌شود؛ در غیر این صورت مثل قبل `sitAuto()`.
+- `GameOverlay.jsx`: `FoodTray` و `FloatingTexts` هنگام `entered` mount می‌شوند.
+
+### Issue 2 — سخت بودن ماهیگیری
+**ریشه:** مقدارهای `fishData.js` (پنجره‌ی گزش ۱.۵ثانیه، انتظار ۳..۸، نگه‌داشتن ۳ ثانیه، شتاب
+شاخص ۰.۸۵/۰.۷۸ و ناحیه‌ی امن ۰.۳۴..۰.۱۴) برای اولین تجربه خیلی سخت بود.
+
+**رفع (`fishData.js`):**
+- `RARITY.zoneWidth`: common 0.48، uncommon 0.40، rare 0.32، legendary 0.24، junk 0.44.
+- `REEL_HOLD_TIME` ۳ → ۲.۴، `BITE_WINDOW` ۱.۵ → ۲.۲، `ESCAPE_GRACE` ۱.۲ → ۲.۴،
+  `MAX_REEL_TIME` ۲۰ → ۲۴، انتظار گزش ۳..۸ → ۲.۵..۶.۵.
+- `stepReel`: شتاب نگه‌داشتن/رها ۰.۸۵/−۰.۷۸ → ۰.۵۵/−۰.۵ (کنترل راحت‌تر)، افت بیرون از ناحیه
+  از `−dt*0.9` به `−dt*0.6`.
+
+### Issue 6 — مدل NPCها خراب (فقط اسم‌ها شناور بودند)
+**ریشه (اثبات‌شده):** `components/NPC.jsx` `useNpcModel` ارتفاع را با
+`new THREE.Box3().setFromObject(SkeletonUtils.clone(scene))` می‌سنجید. برای مش‌های
+**اسکین‌شده** (فقط `npc.witch` و `npc.adventurer`) این مسیر، مسیر
+`SkinnedMesh.computeBoundingBox` را طی می‌کند که پیش از اولین رندر ماتریس‌های استخوان/bind
+کهنه دارد و جعبه‌ی غول‌آسا می‌دهد:
+- Witch: ارتفاع جعبه ≈ **۲۱۰۸** → `scale ≈ 0.0009` (یک نقطه‌ی ~۱ سانتی، نامرئی)
+- Adventurer: ارتفاع جعبه ≈ **۶۴** → `scale ≈ 0.029` (~۵ سانتی، نامرئی)
+
+مدل‌های غیراسکین (Grandpa/Cow/Littlegirl/Gnome) درست بودند. چون `<Html>` نیم‌پلاک مستقل از
+مدل رندر می‌شود، فقط اسم‌ها معلق دیده می‌شدند.
+
+**رفع (`components/NPC.jsx`):** تابع جدید `computeBindBox(root)` که جعبه را از هندسه‌ی خام
+(`geometry.boundingBox`) × `matrixWorld` هر مش می‌سازد (skinning-agnostic) و `useNpcModel`
+از آن استفاده می‌کند. در bind pose موقعیت رندرشده دقیقاً همین است. نتیجه‌ی تأییدشده:
+Witch→۶.۹۵، Adventurer→۱.۸۶، بقیه تقریباً بدون تغییر؛ همه به ارتفاع هدف نرمال می‌شوند.
+
+### Issue 5 — دکور شناور روی رودخانه
+**ریشه:** `components/CampDecor.jsx` آرایه‌های `BUSHES/FLOWERS/MUSHROOMS/ROCKS2` را با
+`scatter()` بدون هیچ بررسی زمین می‌ساخت و با `InstancedGLB` در `y=0` رندر می‌کرد. آب در
+`y=-1.15` است، پس ~۶ آیتم روی/زیر رودخانه شناور می‌شدند. (فلور رویه‌ای `world/chunkGen.js`
+از قبل با `plantable()` فیلتر می‌شد؛ `components/Decorations.jsx` هم از قبل `groundAlign`
+داشت.)
+
+**رفع (`components/CampDecor.jsx`):** `scatter()` حالا آیتم‌های داخل آب (`isInWater`) یا زیر
+`WATER_LEVEL + 0.25` را رد می‌کند (و PRNG به `mulberry32` مشترک منتقل شد)؛ هر چهار
+`InstancedGLB` هم `groundAlign` گرفتند تا دقیقاً روی سطح زمین بنشینند.
+
+### Issue 4 — نبود برخورد (collider) برای NPCها و دکور
+**ریشه:** `colliders.js` فقط چادرها، کنده‌ها، تیرک هاموک و ایستگاه‌های پخت را پوشش می‌داد؛
+NPCها و دکورهای جنگل (چادر/سنگ/کنده) برخورد نداشتند و بازیکن از داخلشان رد می‌شد.
+
+**رفع:**
+- `interactionRegistry.js`: getter جدید `getNpcs()` (نقشه‌ی زنده‌ی NPCها با موقعیت به‌روزشده).
+- `colliders.js`:
+  - `resolveNpcCollisions(point, radius)` — هر NPC سیلندری با شعاع `0.45`؛ در
+    `resolveAllCollisions` بین دکور و بازیکن‌ها صدا زده می‌شود.
+  - به `buildCircles()` اضافه شد: دکورهای `DECORATIONS` از نوع `tent/rocks/logAxe`
+    (شعاع پایه × scale)، توپ والیبال، و پایه‌ی تابلوی نقشه (`MAP_BOARD_SPOT`).
+- توجه: NPCهای `hidden` (جادوگر در روز) برخورد ندارند تا مسیر بسته نشود.
+
+### Issue 3 — تابلوی چوبی نقشه
+**هدف:** یک تابلوی چوبی در دنیا که با E پنل نقشه‌ی کامل کمپ را باز کند.
+
+**رفع:**
+- `mapData.js` (جدید): منبع واحد حقیقت. `MAP_WORLD_BOUNDS`، `worldToMap(x,z)` (تبدیل به
+  فضای نرمال ۰..۱ با z معکوس)، `MAP_LANDMARKS` (کمپ، ون، والیبال، اسکله، فانوس دریایی،
+  برکه، آبشار، صندوق گنج، ایستگاه‌های پخت، نقاط ماهیگیری، NPCها)، `MAP_RIVER`،
+  `MAP_FEATURES` (برکه/نوار ساحل/نوار آب/دایره‌ی کمپ)، `MAP_BOARD_SPOT = {x:12,z:6,rotation:-1.9}`.
+- `components/MapBoard.jsx` (جدید): تخته‌ی چوبی روی دو پایه با `CanvasTexture` که نقشه را
+  از `mapData` می‌کشد (همان داده‌ی پنل). ثبت `registerActivitySpot` کلید `map-board` با
+  `action: openMap` و `registerInteractable`. قاب درخشان هنگام نزدیکی + نیم‌پلاک «مشاهده‌ی نقشه E».
+- `ui/MapPanel.jsx` (جدید): پنل تمام‌صفحه‌ی نقشه با SVG که از همان `MAP_*` می‌خواند؛
+  نقطه‌ی سبز بازیکن با rAF مستقیم روی DOM (بدون re-render)؛ راهنمای نمادها؛ بستن با ESC/کلیک.
+- `stores/usePlayerStore.js`: حالت `mapOpen` + اکشن‌های `openMap/closeMap`.
+- `components/CozyScene.jsx`: `<MapBoard />` اضافه شد.
+- `GameOverlay.jsx`: `MapPanel` mount؛ ESC نقشه را می‌بندد؛ `mapOpen` باعث unlock موس
+  (مثل cooking/fishing) و در محاسبه‌ی `paused` لحاظ شد.
+- `colliders.js`: برخورد پایه‌ی تابلو.
+
+### بررسی نهایی
+- `cd frontend && npm run build` → موفق (vite build، بدون خطا).
+- `npm run lint` روی همه‌ی فایل‌های تغییر‌یافته → بدون خطای جدید (خطاهای موجودِ بقیه‌ی
+  پروژه از قبل بودند و به این تغییرات مربوط نیستند).
+- اسکریپت‌های موقت تحلیل GLB/نقشه (`frontend/scripts/_*`) پس از استفاده حذف شدند.
+- هیچ‌کدام از فایل‌های GLB تغییر نکرد؛ رفع NPC فقط در کد نرمال‌سازی است.

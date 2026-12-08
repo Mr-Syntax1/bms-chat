@@ -133,6 +133,7 @@ export default function CookingUI({ stationId, roomId, user }) {
           `${finished.recipe.name} — ${tierLabel}`,
           finished.quality === 'perfect' ? 'success' : finished.quality === 'burnt' ? 'warn' : 'info'
         );
+        state.pushToast('غذای شما آماده است! برای خوردن E بزنید', 'success');
         const def = STATIONS[finished.stationId];
         playPositionalOneShot(
           finished.quality === 'burnt' ? BURN_SOUND : COOK_DONE_SOUND,
@@ -165,6 +166,7 @@ export default function CookingUI({ stationId, roomId, user }) {
       `${res.recipe.name} — ${tierLabel}`,
       res.quality === 'perfect' ? 'success' : res.quality === 'burnt' ? 'warn' : 'info'
     );
+    state.pushToast('غذای شما آماده است! برای خوردن E بزنید', 'success');
     playPositionalOneShot(
       res.quality === 'burnt' ? BURN_SOUND : COOK_DONE_SOUND,
       [STATIONS[res.stationId].pos.x, 1.1, STATIONS[res.stationId].pos.z],

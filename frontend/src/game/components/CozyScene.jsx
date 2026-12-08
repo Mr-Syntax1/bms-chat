@@ -24,6 +24,7 @@ import DecorationsScene from './DecorationsScene';
 import NpcScene from './NpcScene';
 import HiddenCollectibles from './HiddenCollectibles';
 import Volleyball from './Volleyball';
+import MapBoard from './MapBoard';
 import StreamedWorld from '../world/StreamedWorld';
 import { FISHING_SPOTS } from '../fishingSpots';
 import { useQualityPreset } from '../stores/useSettingsStore';
@@ -336,6 +337,7 @@ export default function CozyScene() {
       <Butterflies count={butterflyCount} />
       <PickupFX />
       <Volleyball />
+      <MapBoard />
 
       <AmbientAudio />
     </>

@@ -17,6 +17,8 @@ import SettingsPanel from './ui/SettingsPanel';
 import PauseMenu from './ui/PauseMenu';
 import Toasts from './ui/Toasts';
 import InteractionPrompt from './ui/InteractionPrompt';
+import FoodTray from './ui/FoodTray';
+import FloatingTexts from './ui/FloatingTexts';
 import GameLoadingScreen from './ui/GameLoadingScreen';
 import FacingDebug from './ui/FacingDebug';
 import PerfDebug from './ui/PerfDebug';
@@ -25,6 +27,7 @@ import CharacterSelector from './ui/CharacterSelector';
 import Wardrobe from './ui/Wardrobe';
 import CookingUI from './ui/CookingUI';
 import FishingUI from './ui/FishingUI';
+import MapPanel from './ui/MapPanel';
 import DecorPanel from './ui/DecorPanel';
 import ActivityPanel from './ui/ActivityPanel';
 import DialogueBox from './components/DialogueBox';
@@ -182,6 +185,7 @@ export default function GameOverlay({ roomId, user, onClose }) {
   const cookingStation = usePlayerStore((s) => s.cookingStation);
   const fishingActive = usePlayerStore((s) => s.fishingState.spotIndex >= 0);
   const decorMode = usePlayerStore((s) => s.decorMode);
+  const mapOpen = usePlayerStore((s) => s.mapOpen);
   // فقط «باز/بسته» بودن دیالوگ برای overlay مهم است؛ با انتخابگر boolean
   // تغییر متن/گزینه‌های دیالوگ باعث re-render کل overlay نمی‌شود.
   const activeDialogue = usePlayerStore((s) => Boolean(s.activeDialogue));
@@ -294,6 +298,10 @@ export default function GameOverlay({ roomId, user, onClose }) {
       if (event.code !== 'Escape') return;
       // دیالوگ باز است → ESC مخصوص DialogueBox است (خودش متن را کامل/می‌بندد)
       if (activeDialogue) return;
+      if (mapOpen) {
+        usePlayerStore.getState().closeMap();
+        return;
+      }
       if (cookingStation) {
         usePlayerStore.getState().closeCooking();
         return;
@@ -326,7 +334,7 @@ export default function GameOverlay({ roomId, user, onClose }) {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose, logOpen, settingsOpen, cookingStation, fishingActive, wardrobeOpen, entered, look, decorMode, activeDialogue, activityOpen]);
+  }, [onClose, logOpen, settingsOpen, cookingStation, fishingActive, wardrobeOpen, entered, look, decorMode, activeDialogue, activityOpen, mapOpen]);
 
   // در حالت چیدمان موس آزاد است؛ چرخش دوربین را خودمان اعمال می‌کنیم.
   // look فقط از طریق ref خوانده می‌شود تا افکت به شیء ref وابسته نشود.
@@ -423,6 +431,18 @@ export default function GameOverlay({ roomId, user, onClose }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fishingActive]);
 
+  // نقشه‌ی کمپ باز: قفل موس آزاد تا دکمه‌ی بستن کلیک‌پذیر باشد
+  const prevMap = useRef(false);
+  useEffect(() => {
+    if (mapOpen) {
+      look.unlock();
+    } else if (prevMap.current && entered) {
+      look.lock();
+    }
+    prevMap.current = mapOpen;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mapOpen]);
+
   // دیالوگ NPC: قفل موس آزاد تا گزینه‌ها کلیک‌پذیر باشند؛ بستن → قفل برمی‌گردد
   const prevDialogue = useRef(false);
   useEffect(() => {
@@ -496,6 +516,7 @@ export default function GameOverlay({ roomId, user, onClose }) {
     !fishingActive &&
     !decorMode &&
     !activityOpen &&
+    !mapOpen &&
     !activeDialogue;
   const loading = !entered;
 
@@ -585,6 +606,8 @@ export default function GameOverlay({ roomId, user, onClose }) {
 
       <Toasts />
       <InteractionPrompt />
+      {entered && <FoodTray />}
+      {entered && <FloatingTexts />}
       {entered && <DialogueBox />}
 
       {/* نوار پایین */}
@@ -655,6 +678,7 @@ export default function GameOverlay({ roomId, user, onClose }) {
         <CookingUI key={cookingStation} stationId={cookingStation} roomId={roomId} user={user} />
       )}
       {entered && <FishingUI roomId={roomId} user={user} />}
+      {entered && <MapPanel />}
       <Wardrobe
         open={wardrobeOpen}
         userId={user?.id}

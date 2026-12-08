@@ -193,6 +193,11 @@ export function findNearbyNpc(x, z) {
   return best;
 }
 
+// همه‌ی NPCهای نمایان برای برخورد (موقعیت زنده از updateNpcPosition می‌آید)
+export function getNpcs() {
+  return npcs;
+}
+
 export function clearNpcs() {
   npcs.clear();
 }

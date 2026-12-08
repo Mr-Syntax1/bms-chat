@@ -287,6 +287,15 @@ export default function PlayerController({ roomId, user, look, active = true }) 
             }, EMOTE_DURATION);
             break;
           }
+          // هیچ هدف تعاملی نزدیک نیست: اگر غذای آماده داری، E آن را می‌خورد
+          // (سینی غذای پایین-راست هم قابل کلیک است). قبل از نشستن بررسی می‌شود.
+          if (state.foods?.length > 0 && !state.action) {
+            const latest = state.foods[state.foods.length - 1];
+            if (latest) {
+              state.eatFood(latest.uid);
+              break;
+            }
+          }
           state.sitAuto();
           break;
         }

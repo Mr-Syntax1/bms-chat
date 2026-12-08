@@ -1167,6 +1167,26 @@ body {
   }
 }
 
+/* متن شناور «+۲۰ سیری» هنگام خوردن غذا */
+@keyframes float-text-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.9);
+  }
+  18% {
+    opacity: 1;
+    transform: translateY(0) scale(1.08);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-34px) scale(1);
+  }
+}
+
+.float-text-rise {
+  animation: float-text-rise 1500ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 @keyframes gradientShift {
   0% {
     background-position: 0% 50%;

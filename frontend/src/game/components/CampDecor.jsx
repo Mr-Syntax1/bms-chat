@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { CAMP_RADIUS, REST_SPOTS } from '../sceneLayout';
+import { isInWater, getGroundHeight, WATER_LEVEL } from '../terrain';
 import InstancedGLB from '../models/InstancedGLB';
 import Fitted from '../models/Fitted';
 import { modelUrl } from '../assetManifest';
@@ -11,28 +12,37 @@ import {
   MarshmallowsModel,
 } from '../models/props';
 
-// تولید موقعیت ثابت پراکنده در نیمه‌ی غربی/کمپ
-function scatter(seed, count, minR, maxR, maxX = 28) {
+function mulberry32(seed) {
   let a = seed >>> 0;
-  const rand = () => {
+  return () => {
     a = (a + 0x6d2b79f5) >>> 0;
     let t = Math.imul(a ^ (a >>> 15), 1 | a);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+}
 
+// تولید موقعیت ثابت پراکنده در نیمه‌ی غربی/کمپ
+// فقط روی خشکی: داخل رودخانه/زیر سطح آب و روی ساحل/اقیانوس نه.
+function scatter(seed, count, minR, maxR, maxX = 28) {
+  const rand = mulberry32(seed);
   const list = [];
   let guard = 0;
-  while (list.length < count && guard < count * 40) {
+  while (list.length < count && guard < count * 60) {
     guard += 1;
     const angle = rand() * Math.PI * 2;
     const radius = minR + rand() * (maxR - minR);
     const x = Math.cos(angle) * radius;
     const z = Math.sin(angle) * radius;
+    const scale = 0.85 + rand() * 0.5;
+    const rotation = rand() * Math.PI * 2;
     if (x > maxX) continue;
     if (Math.hypot(x, z) < CAMP_RADIUS - 1) continue;
+    // درون رودخانه یا زیر سطح آب نگذار (دکور شناور روی آب نشود)
+    if (isInWater(x, z)) continue;
+    if (getGroundHeight(x, z) < WATER_LEVEL + 0.25) continue;
     if (list.some((it) => Math.hypot(it.x - x, it.z - z) < 2.6)) continue;
-    list.push({ x, z, scale: 0.85 + rand() * 0.5, rotation: rand() * Math.PI * 2 });
+    list.push({ x, z, scale, rotation });
   }
   return list;
 }
@@ -174,24 +184,28 @@ export default function CampDecor() {
         url={modelUrl('undergrowth.bush')}
         items={BUSHES}
         targetHeight={1.15}
+        groundAlign
       />
       <InstancedGLB
         url={modelUrl('undergrowth.flowers')}
         items={FLOWERS}
         targetHeight={0.5}
         castShadow={false}
+        groundAlign
       />
       <InstancedGLB
         url={modelUrl('undergrowth.mushrooms')}
         items={MUSHROOMS}
         targetHeight={0.35}
         castShadow={false}
+        groundAlign
       />
       <InstancedGLB
         url={modelUrl('rocks.rocks2')}
         items={ROCKS2}
         targetHeight={0.22}
         y={0.01}
+        groundAlign
       />
     </group>
   );

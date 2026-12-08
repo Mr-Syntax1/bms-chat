@@ -4,6 +4,7 @@ import { DEFAULT_CHARACTER } from '../models/characterConfig';
 import { DEFAULT_WARDROBE, normalizeWardrobe } from '../models/wardrobeConfig';
 import { findNearbyRestSpot } from '../interactionRegistry';
 import { beginEating, EAT_DURATION } from '../eatData';
+import { emitFloatText } from '../floatText';
 import { NPC_QUESTS, npcQuestValue } from '../questSteps';
 import {
   dayKey,
@@ -175,7 +176,8 @@ export const usePlayerStore = create((set, get) => ({
   foods: [],
   // ایستگاه پخت باز — null = بسته
   cookingStation: null,
-  // اینونتوری ماهی صیدشده + وضعیت گسسته‌ی ماهیگیری (Phase 3b)
+  // تابلوی نقشه‌ی چوبی — باز/بسته (پنل نقشه‌ی کل کمپ)
+  mapOpen: false,  // اینونتوری ماهی صیدشده + وضعیت گسسته‌ی ماهیگیری (Phase 3b)
   fishCaught: [],
   fishingState: { isCasting: false, isWaiting: false, isReeling: false, spotIndex: -1 },
   // اینونتوری حشرات گرفته‌شده (Phase 3c)
@@ -362,6 +364,12 @@ export const usePlayerStore = create((set, get) => ({
   openCooking: (stationId) => set({ cookingStation: stationId }),
   closeCooking: () => set({ cookingStation: null }),
 
+  // -------------------------------------------------------------------------
+  // تابلوی نقشه‌ی چوبی (Issue 3)
+  // -------------------------------------------------------------------------
+  openMap: () => set({ mapOpen: true }),
+  closeMap: () => set({ mapOpen: false }),
+
   addIngredient: (id, count = 1) => {
     if (!id) return;
     set((s) => ({ ingredients: { ...s.ingredients, [id]: (s.ingredients[id] || 0) + count } }));
@@ -403,6 +411,8 @@ export const usePlayerStore = create((set, get) => ({
     if (dish.hunger > 0) {
       get().addHunger(dish.hunger);
       get().pushToast(`${dish.name} خورده شد (+${dish.hunger} سیری)`, 'success');
+      // متن شناور بالای صفحه: «+۲۰ سیری»
+      emitFloatText(`+${dish.hunger} سیری`, '#65F5A0');
     } else {
       get().pushToast(`${dish.name} خوردنی نبود…`, 'warn');
     }

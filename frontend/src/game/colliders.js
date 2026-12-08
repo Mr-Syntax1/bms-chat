@@ -6,10 +6,13 @@
 //  • توابع «اصلاح موقعیت» هستند: نقطه‌ی پیشنهادی را بیرون می‌فرستند؛ هیچ
 //    allocation ای در هر فریم ندارند و روی گرید درختان/ون سوار می‌شوند.
 // ---------------------------------------------------------------------------
-import { REST_SPOTS, SEAT_SPOTS } from './sceneLayout';
+import { REST_SPOTS, SEAT_SPOTS, DECORATIONS } from './sceneLayout';
 import { STATIONS } from './recipes';
 import { remoteMap, usePlayerStore } from './stores/usePlayerStore';
 import { DECOR_BY_ID } from './decorData';
+import { getNpcs } from './interactionRegistry';
+import { VOLLEYBALL_SPOT } from './groupActivities';
+import { MAP_BOARD_SPOT } from './mapData';
 
 // شعاع بدن بازیکن (هم‌راستا با BODY_RADIUS در PlayerController)
 export const BODY_RADIUS = 0.42;
@@ -52,6 +55,21 @@ function buildCircles() {
     const st = STATIONS[id];
     list.push({ x: st.pos.x, z: st.pos.z, r: stationRadius[id] ?? 0.6 });
   }
+
+  // تزئینات ثابت جنگل/کمپ (چادر، سنگ‌های بزرگ، کنده‌ها) — از DECORATIONS
+  // فقط اجسام قابل‌لمس؛ قارچ/کنده‌ی کوچک رد می‌شوند تا مسیر بسته نشود.
+  const decorRadius = { tent: 1.15, rocks: 0.55, logAxe: 0.5 };
+  for (const item of DECORATIONS) {
+    const base = decorRadius[item.type];
+    if (!base) continue;
+    list.push({ x: item.x, z: item.z, r: base * (item.scale || 1) });
+  }
+
+  // توپ والیبال (بدنه‌ی کوچک روی ساحل)
+  list.push({ x: VOLLEYBALL_SPOT.x, z: VOLLEYBALL_SPOT.z, r: 0.28 });
+
+  // پایه‌های تابلوی نقشه (Issue 3)
+  list.push({ x: MAP_BOARD_SPOT.x, z: MAP_BOARD_SPOT.z, r: 0.55 });
 
   return list;
 }
@@ -175,10 +193,34 @@ export function resolveDecorCollisions(point, radius = BODY_RADIUS) {
   return hits;
 }
 
-// ترکیب همه‌ی برخوردها — ترتیب: ثابت → دکور → بازیکن‌ها
+// ---------------------------------------------------------------------------
+// برخورد با NPCها: هر NPC یک سیلندر است؛ بازیکن محلی بیرون رانده می‌شود.
+// موقعیت زنده با updateNpcPosition از حلقه‌ی AI به‌روز می‌شود (بدون re-render).
+// ---------------------------------------------------------------------------
+const NPC_BODY_RADIUS = 0.45;
+
+export function resolveNpcCollisions(point, radius = BODY_RADIUS) {
+  let hits = 0;
+  const minDist = radius + NPC_BODY_RADIUS;
+  for (const npc of getNpcs().values()) {
+    if (npc.hidden) continue;
+    const dx = point.x - npc.x;
+    const dz = point.z - npc.z;
+    const d2 = dx * dx + dz * dz;
+    if (d2 >= minDist * minDist) continue;
+    const d = Math.sqrt(d2) || 0.0001;
+    point.x = npc.x + (dx / d) * minDist;
+    point.z = npc.z + (dz / d) * minDist;
+    hits += 1;
+  }
+  return hits;
+}
+
+// ترکیب همه‌ی برخوردها — ترتیب: ثابت → دکور → NPCها → بازیکن‌ها
 export function resolveAllCollisions(point, radius = BODY_RADIUS) {
   let hits = resolveStaticCollisions(point, radius);
   hits += resolveDecorCollisions(point, radius);
+  hits += resolveNpcCollisions(point, radius);
   if (resolvePlayerCollisions(point, radius)) hits += 1;
   return hits;
 }

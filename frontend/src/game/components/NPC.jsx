@@ -59,6 +59,26 @@ function tryNpcBark(npc, dist, now) {
 }
 
 // مدل NPC را با ارتفاع دلخواه نرمال می‌کند (مثل Fitted، اما کلون اسکلتی امن)
+// جعبه‌ی مرزی از هندسه‌ی خام (bind pose) × matrixWorld ساخته می‌شود، نه از
+// Box3.setFromObject. برای مش‌های اسکین‌شده، setFromObject مسیر computeBoundingBox
+// اسکلتی را می‌رود که پیش از اولین رندر ماتریس‌های استخوان/bind کهنه‌ای دارد و
+// جعبه‌ی غول‌آسا می‌دهد (مثلاً Witch → ~2100) و مدل به یک نقطه‌ی ناپیدا تبدیل می‌شود.
+// در bind pose، موقعیت رندرشده دقیقاً matrixWorld × رأس محلی است؛ پس همین مبنا درست است.
+function computeBindBox(root) {
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3();
+  const tmp = new THREE.Box3();
+  root.traverse((child) => {
+    if (!child.isMesh || !child.geometry) return;
+    child.geometry.computeBoundingBox();
+    const geoBox = child.geometry.boundingBox;
+    if (!geoBox) return;
+    tmp.copy(geoBox).applyMatrix4(child.matrixWorld);
+    box.union(tmp);
+  });
+  return box;
+}
+
 function useNpcModel(modelKey, height) {
   const url = modelUrl(modelKey);
   const { scene } = useGLTF(url);
@@ -69,7 +89,7 @@ function useNpcModel(modelKey, height) {
       child.castShadow = true;
       child.receiveShadow = true;
     });
-    const box = new THREE.Box3().setFromObject(copy);
+    const box = computeBindBox(copy);
     const size = new THREE.Vector3();
     const center = new THREE.Vector3();
     box.getSize(size);

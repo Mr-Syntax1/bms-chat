@@ -10,12 +10,13 @@
 export const FISH_MODEL_KEY = 'animals.goldfish';
 
 // رنگ‌بندی/برچسب سطح کمیابی + پهنای ناحیه‌ی امن روی نوار کشش
+// (پهنای سخاوتمندانه تا مینی‌گیم در اولین تجربه هم قابل‌برد باشد)
 export const RARITY = {
-  common: { label: 'معمولی', color: '#9fd6b0', weight: 60, zoneWidth: 0.34 },
-  uncommon: { label: 'کمیاب', color: '#7fc4ff', weight: 26, zoneWidth: 0.27 },
-  rare: { label: 'نادر', color: '#c58af9', weight: 11, zoneWidth: 0.2 },
-  legendary: { label: 'افسانه‌ای', color: '#ffc66d', weight: 3, zoneWidth: 0.14 },
-  junk: { label: 'آشغال', color: '#9aa4b2', weight: 0, zoneWidth: 0.3 },
+  common: { label: 'معمولی', color: '#9fd6b0', weight: 60, zoneWidth: 0.48 },
+  uncommon: { label: 'کمیاب', color: '#7fc4ff', weight: 26, zoneWidth: 0.4 },
+  rare: { label: 'نادر', color: '#c58af9', weight: 11, zoneWidth: 0.32 },
+  legendary: { label: 'افسانه‌ای', color: '#ffc66d', weight: 3, zoneWidth: 0.24 },
+  junk: { label: 'آشغال', color: '#9aa4b2', weight: 0, zoneWidth: 0.44 },
 };
 
 // tint در بازه‌ی ۰..۱ برای material.color
@@ -99,12 +100,12 @@ export const JUNK_ITEMS = [
 ];
 
 export const JUNK_CHANCE = 0.13;
-export const REEL_HOLD_TIME = 3;
-export const BITE_WINDOW = 1.5;
+export const REEL_HOLD_TIME = 2.4;
+export const BITE_WINDOW = 2.2;
 export const MIN_CAST_POWER = 0.18;
 export const CAST_CHARGE_TIME = 1.1;
-export const MAX_REEL_TIME = 20;
-export const ESCAPE_GRACE = 1.2;
+export const MAX_REEL_TIME = 24;
+export const ESCAPE_GRACE = 2.4;
 
 const totalWeight = FISH_SPECIES.reduce((sum, s) => sum + RARITY[s.rarity].weight, 0);
 
@@ -232,7 +233,7 @@ export function releaseCast() {
     return false;
   }
   fishing.phase = 'waiting';
-  fishing.waitDuration = 3 + Math.random() * 5;
+  fishing.waitDuration = 2.5 + Math.random() * 4;
   fishing.waitElapsed = 0;
   emit('cast');
   return true;
@@ -275,12 +276,13 @@ export function hookFish() {
 }
 
 // یک گام کشش: نگه‌داشتن E شاخص را بالا، رها کردن پایین می‌برد
+// (شتاب ملایم‌تر = کنترل راحت‌تر؛ افت بیرون از ناحیه هم کندتر است)
 export function stepReel(dt, holding) {
   if (fishing.phase !== 'reeling') return;
-  const accel = holding ? 0.85 : -0.78;
+  const accel = holding ? 0.55 : -0.5;
   fishing.indicator = Math.max(0, Math.min(1, fishing.indicator + accel * dt));
   const inSafe = fishing.indicator >= fishing.safeFrom && fishing.indicator <= fishing.safeTo;
-  fishing.keepTime += inSafe ? dt : -dt * 0.9;
+  fishing.keepTime += inSafe ? dt : -dt * 0.6;
   fishing.reelElapsed += dt;
 
   if (fishing.keepTime >= REEL_HOLD_TIME) {
