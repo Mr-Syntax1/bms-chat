@@ -4,7 +4,7 @@ import { sileo } from 'sileo';
 import Avatar from '../components/Avatar';
 import { loadUiPrefs, saveUiPrefs } from '../lib/uiPrefs';
 import { usePageMeta } from '../hooks/usePageMeta';
-import { pushSupported, subscribeToPush, unsubscribeFromPush } from '../lib/pushNotifications';
+import { pushSupported, subscribeToPush, unsubscribeFromPush, sendTestPush } from '../lib/pushNotifications';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -492,6 +492,39 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
         updatePref('inAppNotifications', value);
     };
 
+    const [testPushBusy, setTestPushBusy] = useState(false);
+    const sendTestPushNotification = async () => {
+        if (testPushBusy) return;
+        setTestPushBusy(true);
+        const res = await sendTestPush();
+        setTestPushBusy(false);
+        if (res?.error) {
+            sileo.error({
+                title: 'ارسال تست ناموفق',
+                description: res.error === 'test-failed'
+                    ? 'خطا در ارتباط با سرور.'
+                    : res.error,
+                duration: 4000,
+            });
+            return;
+        }
+        const sent = res?.sent ?? 0;
+        const failed = res?.failed ?? 0;
+        if (sent > 0) {
+            sileo.success({
+                title: 'تست ارسال شد',
+                description: `${sent} دستگاه دریافت کرد${failed ? `، ${failed} ناموفق` : ''}.`,
+                duration: 3000,
+            });
+        } else {
+            sileo.error({
+                title: 'هیچ دستگاهی دریافت نکرد',
+                description: 'اشتراک را خاموش/روشن کنید و دوباره تلاش کنید.',
+                duration: 4000,
+            });
+        }
+    };
+
     const [pw, setPw] = useState({ current: '', next: '', confirm: '' });
     const [savingPw, setSavingPw] = useState(false);
     const score = passwordScore(pw.next);
@@ -832,6 +865,22 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
                                     label="اعلان پوش"
                                 />
                             </SettingItem>
+                            {pushAvailable && prefs.push === true && (
+                                <SettingItem
+                                    icon="bell"
+                                    label="ارسال نوتیفیکیشن تستی"
+                                    description="برای بررسی اینکه پوش در سطح سیستم‌عامل نمایش داده می‌شود"
+                                >
+                                    <button
+                                        type="button"
+                                        disabled={testPushBusy}
+                                        onClick={sendTestPushNotification}
+                                        className="px-3.5 py-2 rounded-xl text-xs font-medium bg-primary-500/15 text-primary-300 hover:bg-primary-500/25 disabled:opacity-50 disabled:cursor-default cursor-pointer transition-colors"
+                                    >
+                                        {testPushBusy ? 'در حال ارسال…' : 'ارسال تست'}
+                                    </button>
+                                </SettingItem>
+                            )}
                             <SettingItem icon="volume" label="صدای پیام" description="پخش صدا هنگام دریافت پیام">
                                 <Toggle checked={prefs.sound} onChange={(v) => updatePref('sound', v)} label="صدای پیام" />
                             </SettingItem>

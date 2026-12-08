@@ -104,3 +104,75 @@ export async function unsubscribeFromPush() {
   }
   return { success: true };
 }
+
+// آیا اشتراک فعلیِ مرورگر با کلید VAPID فعلی سازگار است؟
+function subscriptionMatchesVapid(subscription) {
+  try {
+    const key = subscription?.options?.applicationServerKey;
+    if (!key) return false;
+    const bytes = new Uint8Array(key);
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += 1) binary += String.fromCharCode(bytes[i]);
+    const current = btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    return current === VAPID_PUBLIC_KEY;
+  } catch {
+    return false;
+  }
+}
+
+// خودترمیمی: اگر کاربر پوش را روشن کرده ولی اشتراک مرورگر نیست/باطل/با کلید
+// دیگری ساخته شده، اشتراک را تازه می‌سازد و به سرور می‌فرستد. بی‌صدا کار می‌کند.
+export async function ensurePushSubscription() {
+  if (!pushSupported()) return { skipped: true };
+  if (notificationPermission() !== 'granted') return { skipped: true };
+
+  const existing = await getExistingPushSubscription();
+  if (existing && subscriptionMatchesVapid(existing)) {
+    // حتی اگر معتبر است، برای اطمینان سرور را همگام نگه می‌داریم
+    try {
+      await apiRequest(`${BACKEND_URL}/api/push/subscribe`, {
+        method: 'POST',
+        body: JSON.stringify({ subscription: existing.toJSON() }),
+      });
+    } catch {
+      /* ignore */
+    }
+    return { success: true, reused: true };
+  }
+
+  // اشتراک قدیمی/ناسازگار را پاک کن و از نو بساز
+  if (existing) {
+    try {
+      await existing.unsubscribe();
+    } catch {
+      /* ignore */
+    }
+  }
+
+  const reg = await getRegistration();
+  if (!reg) return { skipped: true };
+
+  try {
+    const subscription = await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
+    });
+    await apiRequest(`${BACKEND_URL}/api/push/subscribe`, {
+      method: 'POST',
+      body: JSON.stringify({ subscription: subscription.toJSON() }),
+    });
+    return { success: true, recreated: true };
+  } catch (err) {
+    return { error: err?.message || 'subscribe-failed' };
+  }
+}
+
+// ارسال پوش تستی به دستگاه‌های کاربر (برای عیب‌یابی)
+export async function sendTestPush() {
+  try {
+    const res = await apiRequest(`${BACKEND_URL}/api/push/test`, { method: 'POST' });
+    return res;
+  } catch (err) {
+    return { error: err?.message || 'test-failed', status: err?.status };
+  }
+}

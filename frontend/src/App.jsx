@@ -15,6 +15,7 @@ import ToastProvider from './providers/ToastProvider';
 import HalloweenBackground from './components/HalloweenBackground';
 import LoadingSpinner from './components/LoadingSpinner';
 import { loadUiPrefs, applyUiPrefs, subscribeUiPrefs } from './lib/uiPrefs';
+import { ensurePushSubscription } from './lib/pushNotifications';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -94,6 +95,24 @@ function App() {
     connectSocket();
     return () => disconnectSocket();
   }, [authUser?.id, connectSocket, disconnectSocket]);
+
+  // خودترمیمی اشتراک پوش: اگر کاربر آن را روشن کرده، هنگام بارگذاری، اشتراک
+  // موجود را با کلید VAPID فعلی اعتبارسنجی و در صورت نیاز تازه می‌کنیم.
+  const pushPrefEnabled = uiPrefs.push === true;
+  useEffect(() => {
+    if (!authUser?.id || !pushPrefEnabled) return undefined;
+    let cancelled = false;
+    ensurePushSubscription()
+      .then((res) => {
+        if (!cancelled && import.meta.env.DEV && res?.error) {
+          console.warn('[Push] ensurePushSubscription failed:', res.error);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [authUser?.id, pushPrefEnabled]);
 
   // بررسی احراز هویت هنگام بارگذاری صفحه
   useEffect(() => {

@@ -1,7 +1,7 @@
 import express from 'express';
 import { PushSubscription } from '../models/PushSubscription.js';
 import { verifyToken } from '../utils/jwt.js';
-import { pushEnabled } from '../services/pushService.js';
+import { pushEnabled, sendPushToUser } from '../services/pushService.js';
 
 export const pushRouter = express.Router();
 
@@ -81,6 +81,42 @@ pushRouter.get('/status', async (req, res) => {
     res.json({ success: true, enabled: pushEnabled(), devices: count });
   } catch (err) {
     console.error('[Push] status error:', err);
+    res.status(500).json({ error: 'خطای سرور' });
+  }
+});
+
+// ارسال یک پوش تستی به همه‌ی دستگاه‌های کاربر جاری. برای عیب‌یابی سطح OS.
+pushRouter.post('/test', async (req, res) => {
+  try {
+    if (!pushEnabled()) {
+      return res.status(503).json({
+        error: 'VAPID روی سرور پیکربندی نشده است.',
+        enabled: false,
+      });
+    }
+
+    const result = await sendPushToUser(
+      req.userId,
+      {
+        title: 'تست نوتیفیکیشن',
+        body: 'اگر این را می‌بینی، پوش در سطح سیستم‌عامل کار می‌کند 🎉',
+        url: '/chat',
+        tag: 'push-test',
+        icon: '/pwa-192x192.png',
+      },
+      { pruneStale: false } // برای تست، اشتراک‌ها را حذف نکن تا نتیجه دیده شود
+    );
+
+    if (result.skipped) {
+      return res.status(503).json({ error: 'VAPID پیکربندی نشده است.', ...result });
+    }
+    if ((result.sent ?? 0) === 0 && (result.failed ?? 0) === 0) {
+      return res.status(409).json({ error: 'هیچ اشتراکی برای این کاربر ثبت نشده است.', ...result });
+    }
+
+    res.json({ success: true, ...result });
+  } catch (err) {
+    console.error('[Push] test error:', err);
     res.status(500).json({ error: 'خطای سرور' });
   }
 });

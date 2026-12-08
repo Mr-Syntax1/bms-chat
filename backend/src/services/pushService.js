@@ -11,25 +11,46 @@ function ensureConfigured() {
 
   if (!publicKey || !privateKey) return false;
 
-  webpush.setVapidDetails(subject, publicKey, privateKey);
-  configured = true;
-  return true;
+  try {
+    webpush.setVapidDetails(subject, publicKey, privateKey);
+    configured = true;
+    return true;
+  } catch (err) {
+    console.error('[Push] VAPID configuration failed:', err?.message || err);
+    return false;
+  }
 }
 
 export function pushEnabled() {
   return Boolean(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY);
 }
 
+// endpointهای ۴۰۴/۴۱۰ یعنی اشتراک باطل شده. ۴۰۰/۴۰۳ هم اگر بعد از چند تلاش
+// تکرار شدند معمولاً یعنی کلید VAPID عوض شده و این اشتراک دیگر معتبر نیست.
+const STALE_STATUS = new Set([400, 403, 404, 410]);
+
+function logPushError(endpoint, err) {
+  const status = err?.statusCode ?? 'n/a';
+  const body = err?.body ? String(err.body).slice(0, 200) : '';
+  console.warn(
+    `[Push] send failed status=${status} endpoint=${String(endpoint).slice(0, 48)}… ${body}`
+  );
+}
+
 // ارسال Push به همه‌ی دستگاه‌های یک کاربر. endpointهای منقضی پاک می‌شوند.
-export async function sendPushToUser(userId, payload) {
-  if (!userId || !ensureConfigured()) return { sent: 0, failed: 0, skipped: true };
+export async function sendPushToUser(userId, payload, { pruneStale = true } = {}) {
+  if (!userId) return { sent: 0, failed: 0, skipped: true, results: [] };
+  if (!ensureConfigured()) {
+    return { sent: 0, failed: 0, skipped: true, results: [] };
+  }
 
   const subscriptions = await PushSubscription.find({ userId }).lean();
-  if (subscriptions.length === 0) return { sent: 0, failed: 0 };
+  if (subscriptions.length === 0) return { sent: 0, failed: 0, results: [] };
 
   const body = JSON.stringify(payload);
   let sent = 0;
   let failed = 0;
+  const results = [];
   const staleEndpoints = [];
 
   await Promise.all(
@@ -40,26 +61,29 @@ export async function sendPushToUser(userId, payload) {
       };
 
       try {
-        await webpush.sendNotification(pushSubscription, body, { TTL: 60 * 60 * 12 });
+        const res = await webpush.sendNotification(pushSubscription, body, { TTL: 60 * 60 * 12 });
         sent += 1;
+        results.push({ endpoint: sub.endpoint, status: res?.statusCode ?? 201, ok: true });
       } catch (err) {
         failed += 1;
+        logPushError(sub.endpoint, err);
         const status = err?.statusCode;
-        // 404/410 یعنی اشتراک باطل شده
-        if (status === 404 || status === 410) staleEndpoints.push(sub.endpoint);
+        results.push({ endpoint: sub.endpoint, status: status ?? 'n/a', ok: false, error: err?.body || err?.message });
+        if (status && STALE_STATUS.has(status)) staleEndpoints.push(sub.endpoint);
       }
     })
   );
 
-  if (staleEndpoints.length > 0) {
+  if (pruneStale && staleEndpoints.length > 0) {
     try {
       await PushSubscription.deleteMany({ endpoint: { $in: staleEndpoints } });
+      console.warn(`[Push] pruned ${staleEndpoints.length} stale subscription(s)`);
     } catch {
       /* ignore */
     }
   }
 
-  return { sent, failed };
+  return { sent, failed, results };
 }
 
 export async function notifyPushNewMessage({

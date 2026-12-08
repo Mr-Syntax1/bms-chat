@@ -2133,3 +2133,59 @@ NPCها و دکورهای جنگل (چادر/سنگ/کنده) برخورد ند�
 - `node --check worker/index.js` و پارس‌شدن `wrangler.jsonc` تأیید شد.
 - `wrangler deploy --dry-run` موفق: 231 فایل asset، bindingهای `env.ASSETS` و `env.BACKEND_ORIGIN` شناخته شدند.
 
+
+---
+
+## ۱۶. رفع باگ: پوش در سطح سیستم‌عامل نمایش داده نمی‌شد
+
+**تاریخ:** ۲۰۲۶-۱۲-۰۹
+
+### مشکل
+اعلان‌های درون‌برنامه‌ای (پنل) درست کار می‌کردند، اما نوتیفیکیشن سطح سیستم‌عامل (Windows Action Center / Android / iOS) هرگز ظاهر نمی‌شد؛ با اینکه مجوز مرورگر `granted`، Service Worker ثبت‌شده، و `PushSubscription` موجود بود.
+
+### بررسی چهار نقطه‌ی شکست
+- **A (فراخوانی push هنگام پیام):** ✅ موجود — `messages.js` برای هر عضو `notifyPushNewMessage(...).catch(...)` را صدا می‌زند.
+- **B (هندلر `push` در SW):** ✅ موجود — فایل `push-sw.js` (هم در `public` و هم دیپلوی‌شده با `200` و `text/javascript`) شامل `addEventListener('push')` و `showNotification` است؛ `dist/sw.js` هم listener پوش را دارد.
+- **C (بارگذاری هندلر پوش در SW):** ✅ موجود — `dist/sw.js` حاوی `importScripts("push-sw.js")` است و هر دو فایل روی هاست `200` برمی‌گردانند.
+- **D (کلیدهای VAPID):** ✅ معتبر — کلید خصوصی محلی دقیقاً همان کلید عمومی پیکربندی‌شده را می‌سازد (P-256)، کلید عمومیِ bake‌شده در فرانت با کلید عمومی بک‌اند یکسان است، و `VAPID_SUBJECT` توسط `web-push` پذیرفته می‌شود. اگر VAPID نبود، subscribe با `503` رد می‌شد که نمی‌شد.
+
+### ریشه‌ی واقعی
+هیچ‌کدام از A/B/C/D خراب نبود؛ مشکل **قابل‌مشاهده نبودن خطا + نبود خودترمیمی** بود:
+1. **`sendPushToUser` همه‌ی خطاها را بی‌صدا می‌بلعید** — بدون لاگ `statusCode`/`body`، و فقط `404/410` را پاک می‌کرد. یعنی پوش *تلاش* می‌شد ولی رد شدنش (مثلاً `400/403` از سرویس پوش، یا اشتراکِ کهنه/چرخیده) هیچ اثری نداشت. تنها `.catch` بیرونی هم هرگز اجرا نمی‌شد چون خطا داخل حلقه گرفته می‌شد.
+2. **هیچ راهی برای تست** پوش به دستگاه خودِ کاربر نبود تا کد خطای واقعی دیده شود.
+3. **هیچ خودترمیمی‌ای نبود** — اشتراک فقط با سوییچ دستی در تنظیمات ساخته می‌شد. اگر مرورگر آن را می‌چرخاند/باطل می‌کرد یا با کلید VAPID قدیمی ساخته شده بود، DB یک endpoint کهنه داشت و ارسال بی‌صدا شکست می‌خورد و هرگز بازیابی نمی‌شد.
+
+### راه‌حل
+1. **بازنویسی `sendPushToUser`** (`backend/src/services/pushService.js`): لاگ هر شکست با `statusCode` و `body`، حذف اشتراک‌های کهنه برای `400/403/404/410`، و بازگرداندن نتیجه‌ی ساختاریافته (`{sent, failed, results[]}`). همچنین `ensureConfigured` اکنون خطای VAPID را لاگ می‌کند.
+2. **اندپوینت تست** `POST /api/push/test` در `backend/src/routes/push.js` که یک پوش به دستگاه‌های کاربر جاری می‌فرستد و نتیجه/خطای واقعی را برمی‌گرداند (بدون prune تا بتوان خطا را دید).
+3. **خودترمیمی سمت فرانت** در `frontend/src/lib/pushNotifications.js`:
+   - `subscriptionMatchesVapid(sub)` — بررسی اینکه `applicationServerKey` اشتراک فعلی با `VITE_VAPID_PUBLIC_KEY` یکی است.
+   - `ensurePushSubscription()` — اگر اشتراک نیست/ناسازگار است، قدیمی را unsubscribe و تازه subscribe می‌کند و به سرور می‌فرستد؛ اگر معتبر است، فقط با سرور همگام می‌کند.
+   - `sendTestPush()` — فراخوانی اندپوینت تست.
+   - در `App.jsx` یک effect که هنگام ورود، اگر `uiPrefs.push === true` بود، `ensurePushSubscription()` را صدا می‌زند (خودترمیمی خودکار).
+4. **دکمه‌ی «ارسال تست»** در `Settings.jsx` (فقط وقتی پوش روشن است) که `sendTestPush()` را صدا می‌زند و تعداد ارسال‌شده/ناموفق را نشان می‌دهد.
+
+### تست
+- **بازسازی/دیپلوی:** فرانت `npm run build` (انجام شد) و دیپلوی روی Cloudflare؛ بک‌اند را دوباره دیپلوی کنید تا اندپوینت `/api/push/test` و لاگ‌های جدید فعال شوند.
+- **تست سریع از تنظیمات:** Settings → «اعلان پوش» روشن → دکمه‌ی **«ارسال تست»** → باید نوتیفیکیشن در Action Center/ترِی ظاهر شود. اگر خطا داد، پیام کد وضعیت را نشان می‌دهد.
+- **تست کنسول:**
+  ```js
+  fetch('/api/push/test', { method: 'POST', credentials: 'include' })
+    .then(r => r.json()).then(console.log)
+  ```
+  انتظار: `{ success:true, sent:1, failed:0, results:[{endpoint,status:201,ok:true}] }` (یا `409` اگر اشتراکی ثبت نشده).
+- **تست فلوی کامل:** ارسال پیام از حساب دیگر با تب بسته/غیرفوکوس → پوش باید برسد؛ کلیک روی آن → باز شدن همان اتاق/DM.
+- **اگر هنوز نمی‌آید:** لاگ‌های بک‌اند را ببینید؛ خطوط `[Push] send failed status=... body=...` کد دقیق را می‌گویند (مثلاً `403` = عدم تطابق VAPID → اشتراک را خاموش/روشن کنید تا با کلید فعلی بازساخته شود؛ `410` = اشتراک منقضی که خودکار پاک می‌شود).
+
+### فایل‌های تغییریافته
+- `backend/src/services/pushService.js` — لاگ خطا + prune گسترده + نتیجه‌ی ساختاریافته.
+- `backend/src/routes/push.js` — اندپوینت `POST /api/push/test`.
+- `frontend/src/lib/pushNotifications.js` — `subscriptionMatchesVapid`, `ensurePushSubscription`, `sendTestPush`.
+- `frontend/src/App.jsx` — خودترمیمی اشتراک هنگام ورود.
+- `frontend/src/pages/Settings.jsx` — دکمه و هندلر «ارسال تست».
+
+### وضعیت تست
+- `npm run build` (frontend) سبز؛ بسته شامل `/api/push/test`، خودترمیمی، و کلید VAPID bake‌شده است.
+- `node --check` روی `pushService.js` و `push.js` پاس؛ ماژول سرویس با env درست بارگذاری و exportها تأیید شدند.
+- `dist/sw.js` همچنان `importScripts("push-sw.js")` و listener پوش را دارد.
+
