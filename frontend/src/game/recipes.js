@@ -15,10 +15,10 @@ const BURNT_START_U = 1.45;
 export const STIRS_FOR_PERFECT = 3;
 
 export const QUALITY = {
-  raw: { label: 'خام', color: '#4ade80', note: 'هنوز نپخته؛ ارزش غذایی ندارد.' },
+  raw: { label: 'خام', color: '#4ade80', note: 'نیم‌پخته؛ خوردنی است اما ارزش غذایی کمی دارد.' },
   ok: { label: 'معمولی', color: '#a3e635', note: 'خوراکی است، اما بهترین طعم نیست.' },
   perfect: { label: 'عالی', color: '#ffc66d', note: 'کاملاً جا افتاده و خوش‌طعم!' },
-  burnt: { label: 'سوخته', color: '#ef4444', note: 'زغال شده؛ خوردنش ضرر دارد.' },
+  burnt: { label: 'سوخته', color: '#ef4444', note: 'زغال شده؛ فقط کمی سیری می‌دهد.' },
 };
 
 // نوار پیشرفت: خام(سبز) → معمولی → عالی(طلایی) → سوخته(سرخ)
@@ -97,7 +97,19 @@ export const INGREDIENTS = {
 };
 
 const tiers = (perfectHunger, okHunger) => ({
-  burnt: { label: QUALITY.burnt.label, note: QUALITY.burnt.note, hunger: 0 },
+  // غذای خام هنوز خوردنی است (کم‌اثر)؛ بدون این ردیف، تیر خام به
+  // QUALITY.raw می‌افتاد که فیلد hunger ندارد و «خوردنی نبود» می‌داد.
+  raw: {
+    label: QUALITY.raw.label,
+    note: 'نیم‌پخته؛ ارزش غذایی کمی دارد اما خوردنی است.',
+    hunger: Math.max(2, Math.round(okHunger * 0.25)),
+  },
+  burnt: {
+    label: QUALITY.burnt.label,
+    note: QUALITY.burnt.note,
+    // سوخته هم کمی سیر می‌کند تا «خوردن» هیچ‌وقت بی‌اثر/خطا نباشد
+    hunger: Math.max(2, Math.round(okHunger * 0.12)),
+  },
   ok: { label: QUALITY.ok.label, note: QUALITY.ok.note, hunger: okHunger },
   perfect: { label: QUALITY.perfect.label, note: QUALITY.perfect.note, hunger: perfectHunger },
 });
@@ -337,11 +349,14 @@ export function finishCook() {
       uid: `${recipe.id}-${Date.now().toString(36)}`,
       id: recipe.id,
       name: recipe.name,
+      type: 'food',
+      edible: true,
       icon: recipe.icon,
       modelKey: recipe.modelKey,
       quality,
       qualityLabel: tier?.label || QUALITY[quality].label,
       hunger: tier?.hunger ?? 0,
+      hungerRestore: tier?.hunger ?? 0,
       cookedAt: Date.now(),
     },
   };

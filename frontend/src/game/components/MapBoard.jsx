@@ -14,113 +14,220 @@ import { Html } from '@react-three/drei';
 import { usePlayerStore } from '../stores/usePlayerStore';
 import { registerInteractable, registerActivitySpot } from '../interactionRegistry';
 import { getGroundHeight } from '../terrain';
+import { getQualitySettings } from '../../lib/graphicsSettings';
 import {
   MAP_LANDMARKS,
   MAP_RIVER,
   MAP_FEATURES,
   MAP_RIVER_WIDTH,
+  MAP_PATHS,
   MAP_COLORS,
   MAP_BOARD_SPOT,
+  KIND_EMOJI,
+  KIND_TINT,
 } from '../mapData';
 
 // ---------------------------------------------------------------------------
 // کشیدن نقشه روی کانواس (یک‌بار در useMemo)
+// نسخه‌ی کوچک‌شده‌ی همان زبان بصری پنل مدرن: گرادیان رود، الگوی موج ساحل،
+// جنگل نقطه‌چین و آیکون ایموجی برای نشانه‌ها.
 // ---------------------------------------------------------------------------
 function drawMap(ctx, W, H) {
   const X = (u) => u * W;
   const Y = (v) => v * H;
 
-  ctx.fillStyle = MAP_COLORS.parchment;
+  // زمین جنگل
+  const ground = ctx.createRadialGradient(W * 0.35, H * 0.4, W * 0.05, W * 0.35, H * 0.4, W * 0.7);
+  ground.addColorStop(0, '#24462e');
+  ground.addColorStop(1, '#16291c');
+  ctx.fillStyle = ground;
   ctx.fillRect(0, 0, W, H);
-  // بافت کاغذی: چند لکه‌ی محو
-  for (let i = 0; i < 220; i += 1) {
-    const px = (Math.sin(i * 12.9898) * 43758.5453) % 1;
-    const py = (Math.sin(i * 78.233) * 12543.1234) % 1;
-    ctx.fillStyle = i % 3 === 0 ? 'rgba(120,95,55,0.06)' : 'rgba(255,250,230,0.05)';
+
+  // جنگل نقطه‌چین (قطعی)
+  ctx.fillStyle = 'rgba(84,138,96,0.5)';
+  for (let i = 0; i < 110; i += 1) {
+    const px = Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1;
+    const py = Math.abs(Math.sin(i * 78.233) * 12543.1234) % 1;
+    if (px > 0.62) continue;
     ctx.beginPath();
-    ctx.arc(Math.abs(px) * W, Math.abs(py) * H, 1 + (i % 4), 0, Math.PI * 2);
+    ctx.arc(px * W, py * H, 2 + (i % 3), 0, Math.PI * 2);
     ctx.fill();
   }
 
-  // ساحل (نوار شنی) و آب (اقیانوس)
-  const sb = MAP_FEATURES.sandBand;
-  ctx.fillStyle = MAP_COLORS.sand;
-  ctx.fillRect(X(sb.u), 0, X(sb.u2) - X(sb.u), H);
-  const wb = MAP_FEATURES.waterBand;
-  ctx.fillStyle = MAP_COLORS.water;
-  ctx.fillRect(X(wb.u), 0, W - X(wb.u), H);
+  // مسیرهای خاکی
+  ctx.strokeStyle = 'rgba(201,160,106,0.55)';
+  ctx.lineWidth = Math.max(2, W * 0.006);
+  ctx.lineCap = 'round';
+  ctx.setLineDash([W * 0.018, W * 0.014]);
+  for (const pts of MAP_PATHS) {
+    ctx.beginPath();
+    pts.forEach((p, i) => {
+      if (i === 0) ctx.moveTo(X(p.u), Y(p.v));
+      else ctx.lineTo(X(p.u), Y(p.v));
+    });
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
 
-  // رودخانه: خط ضخیم از برکه به سمت مخالف
-  ctx.strokeStyle = MAP_COLORS.river;
-  ctx.lineWidth = MAP_RIVER_WIDTH * W;
+  // ساحل شنی
+  const sb = MAP_FEATURES.sandBand;
+  const sand = ctx.createLinearGradient(X(sb.u), 0, X(sb.u2), 0);
+  sand.addColorStop(0, '#e9d6a8');
+  sand.addColorStop(1, '#d3b87e');
+  ctx.fillStyle = sand;
+  ctx.fillRect(X(sb.u), 0, X(sb.u2) - X(sb.u), H);
+
+  // الگوی موج روی ساحل
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+  ctx.lineWidth = Math.max(1, W * 0.003);
+  const waveStep = Math.max(8, W * 0.03);
+  for (let y = waveStep * 0.5; y < H; y += waveStep) {
+    ctx.beginPath();
+    for (let x = X(sb.u); x <= X(sb.u2); x += 6) {
+      const yy = y + Math.sin(x * 0.05) * waveStep * 0.18;
+      if (x === X(sb.u)) ctx.moveTo(x, yy);
+      else ctx.lineTo(x, yy);
+    }
+    ctx.stroke();
+  }
+
+  // اقیانوس
+  const wb = MAP_FEATURES.waterBand;
+  const ocean = ctx.createLinearGradient(X(wb.u), 0, W, 0);
+  ocean.addColorStop(0, '#1e5b78');
+  ocean.addColorStop(1, '#0b2f45');
+  ctx.fillStyle = ocean;
+  ctx.fillRect(X(wb.u), 0, W - X(wb.u), H);
+  ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+  ctx.lineWidth = Math.max(1.5, W * 0.004);
+  ctx.setLineDash([W * 0.012, W * 0.014]);
+  ctx.beginPath();
+  ctx.moveTo(X(wb.u), 0);
+  ctx.lineTo(X(wb.u), H);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // رودخانه با گرادیان + هاله
+  const riverGrad = ctx.createLinearGradient(X(0.15), 0, X(0.45), H);
+  riverGrad.addColorStop(0, '#7dd3fc');
+  riverGrad.addColorStop(0.55, '#3b82f6');
+  riverGrad.addColorStop(1, '#1d4ed8');
+  const riverPts = MAP_RIVER.map((p) => ({ x: X(p.u), y: Y(p.v) }));
+  const traceRiver = () => {
+    ctx.beginPath();
+    riverPts.forEach((p, i) => {
+      if (i === 0) ctx.moveTo(p.x, p.y);
+      else ctx.lineTo(p.x, p.y);
+    });
+  };
+  const riverW = MAP_RIVER_WIDTH * W;
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-  ctx.beginPath();
-  MAP_RIVER.forEach((p, i) => {
-    if (i === 0) ctx.moveTo(X(p.u), Y(p.v));
-    else ctx.lineTo(X(p.u), Y(p.v));
-  });
+  ctx.strokeStyle = 'rgba(59,130,246,0.3)';
+  ctx.lineWidth = riverW + Math.max(6, W * 0.02);
+  traceRiver();
   ctx.stroke();
+  ctx.strokeStyle = riverGrad;
+  ctx.lineWidth = riverW;
+  traceRiver();
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+  ctx.lineWidth = riverW * 0.22;
+  ctx.setLineDash([W * 0.03, W * 0.04]);
+  traceRiver();
+  ctx.stroke();
+  ctx.setLineDash([]);
 
   // برکه
   const pond = MAP_FEATURES.pond;
-  ctx.fillStyle = MAP_COLORS.river;
+  const pondGrad = ctx.createRadialGradient(X(pond.u), Y(pond.v), 2, X(pond.u), Y(pond.v), pond.r * W);
+  pondGrad.addColorStop(0, '#3b82f6');
+  pondGrad.addColorStop(1, '#0b2f45');
+  ctx.fillStyle = pondGrad;
   ctx.beginPath();
   ctx.arc(X(pond.u), Y(pond.v), pond.r * W, 0, Math.PI * 2);
   ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
 
-  // محدوده‌ی کمپ: دایره‌ی خط‌چین
+  // هاله‌ی کمپ
   const camp = MAP_FEATURES.camp;
-  ctx.strokeStyle = 'rgba(59,47,34,0.4)';
-  ctx.setLineDash([6, 5]);
-  ctx.lineWidth = 2;
+  const campGlow = ctx.createRadialGradient(
+    X(camp.u),
+    Y(camp.v),
+    2,
+    X(camp.u),
+    Y(camp.v),
+    camp.r * W * 1.45
+  );
+  campGlow.addColorStop(0, 'rgba(255,154,77,0.5)');
+  campGlow.addColorStop(0.7, 'rgba(255,154,77,0.14)');
+  campGlow.addColorStop(1, 'rgba(255,154,77,0)');
+  ctx.fillStyle = campGlow;
+  ctx.beginPath();
+  ctx.arc(X(camp.u), Y(camp.v), camp.r * W * 1.45, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,198,109,0.55)';
+  ctx.lineWidth = Math.max(1.5, W * 0.004);
+  ctx.setLineDash([W * 0.014, W * 0.01]);
   ctx.beginPath();
   ctx.arc(X(camp.u), Y(camp.v), camp.r * W, 0, Math.PI * 2);
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // نقطه‌های دیدنی
-  const dotColor = {
-    hub: '#c46a2a',
-    station: '#8a5a34',
-    fishing: '#2f6f8f',
-    npc: '#5d4a7a',
-    quest: '#b8842f',
-    landmark: '#3b2f22',
-    water: '#2f6f8f',
-    activity: '#2f8f5d',
-  };
+  // نشانه‌ها با آیکون ایموجی + هاله‌ی رنگی
+  const iconSize = Math.max(14, W * 0.05);
   for (const lm of MAP_LANDMARKS) {
     const cx = X(lm.u);
     const cy = Y(lm.v);
-    ctx.fillStyle = dotColor[lm.kind] || MAP_COLORS.ink;
+    const tint = KIND_TINT[lm.kind] || '#ffd166';
+    ctx.fillStyle = `${tint}44`;
     ctx.beginPath();
-    ctx.arc(cx, cy, 4.5, 0, Math.PI * 2);
+    ctx.arc(cx, cy, iconSize * 0.95, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255,250,235,0.85)';
-    ctx.lineWidth = 1.5;
+    ctx.fillStyle = tint;
+    ctx.beginPath();
+    ctx.arc(cx, cy, iconSize * 0.55, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,250,235,0.9)';
+    ctx.lineWidth = Math.max(1, W * 0.0025);
     ctx.stroke();
+
+    const emoji = KIND_EMOJI[lm.kind] || '📍';
+    ctx.font = `${iconSize}px "Segoe UI Emoji", "Apple Color Emoji", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(emoji, cx, cy + iconSize * 0.06);
   }
 
   // قاب
-  ctx.strokeStyle = MAP_COLORS.ink;
-  ctx.lineWidth = 10;
+  ctx.strokeStyle = MAP_COLORS.wood;
+  ctx.lineWidth = Math.max(6, W * 0.018);
   ctx.strokeRect(5, 5, W - 10, H - 10);
+  ctx.strokeStyle = 'rgba(255,198,109,0.35)';
+  ctx.lineWidth = Math.max(1, W * 0.003);
+  ctx.strokeRect(10, 10, W - 20, H - 20);
 }
 
 function useMapTexture(width = 512) {
+  // کیفیت بافت تابلوی چوبی از تنظیمات گرافیک پیروی می‌کند (basic/standard/…)
+  const detail = getQualitySettings().mapDetail;
+  const res = detail === 'basic' ? Math.min(width, 384) : detail === 'ultra' ? 1024 : width;
   return useMemo(() => {
+    if (typeof document === 'undefined') return null;
     const canvas = document.createElement('canvas');
-    canvas.width = width;
+    canvas.width = res;
     // نسبت نقشه (عرض/ارتفاع محدوده جهان)
-    canvas.height = Math.round(width * 0.92);
+    canvas.height = Math.round(res * 0.92);
     const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
     drawMap(ctx, canvas.width, canvas.height);
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 4;
     return tex;
-  }, [width]);
+  }, [res]);
 }
 
 // ---------------------------------------------------------------------------

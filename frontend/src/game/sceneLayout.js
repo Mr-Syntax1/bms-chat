@@ -8,10 +8,17 @@ import {
   CAMP_RADIUS,
   SAND_START_X,
   WATER_START_X,
+  OCEAN_START_X,
   WATER_LEVEL,
+  POND,
+  PLUNGE,
+  RIVER,
   isPlantable,
   pathDistance,
   isInWater,
+  riverDistance,
+  pondDistance,
+  plungeDistance,
   WATERFALL,
 } from './terrain';
 
@@ -158,6 +165,27 @@ function densityWeight(x, z) {
   return Math.max(0, Math.min(1, w));
 }
 
+// ---------------------------------------------------------------------------
+// حذف قطعی درخت از آب — با فاصله‌ی امن از لبه‌ی واقعی هر پهنه‌ی آبی.
+// isInWater فقط «داخل آب» را می‌گیرد؛ درخت روی ساحلِ رودخانه (فاصله‌ی ۳.۲..۴.۶)
+// هنوز بیرون از آب حساب می‌شد و تاجش روی رودخانه می‌افتاد. این تابع حاشیه‌ی
+// اضافی برای ریشه/تاج در نظر می‌گیرد و همه‌ی پهنه‌های آبی را پوشش می‌دهد.
+// ---------------------------------------------------------------------------
+export const TREE_WATER_MARGIN = 3.2;
+export const BEACH_TREE_CHANCE = 0.2;
+
+export function isInBeach(x) {
+  return x >= SAND_START_X && x < 96;
+}
+
+export function isNearWater(x, z, margin = 0) {
+  if (x > OCEAN_START_X - margin) return true;
+  if (riverDistance(x, z) < RIVER.width * 0.5 + margin) return true;
+  if (pondDistance(x, z) < POND.radius + margin) return true;
+  if (plungeDistance(x, z) < PLUNGE.radius + margin) return true;
+  return false;
+}
+
 // آیا این نقطه در منطقه‌ی مجاز درختان غول است؟
 function isGiantZone(x, z) {
   const behindCamp = z < -30 && z > -130 && x > -120 && x < -8;
@@ -210,7 +238,11 @@ function makeTree(rand, x, z, tierInfo, targetHeight) {
   };
 }
 
-export function buildTrees(limit = TREE_MAX) {
+export function buildTrees(limit = TREE_MAX, options = {}) {
+  // درصد درخت‌های ساحل از تنظیمات گرافیک می‌آید (کیفیت کم → ساحل خلوت‌تر)
+  const beachChance = Number.isFinite(options.beachChance)
+    ? Math.max(0, Math.min(1, options.beachChance))
+    : BEACH_TREE_CHANCE;
   const rand = mulberry32(20261121);
   const list = [];
 
@@ -249,6 +281,8 @@ export function buildTrees(limit = TREE_MAX) {
   // ۱) درختان غول نشانه‌گذاری‌شده (همیشه حاضر)
   for (const giant of LANDMARK_GIANTS) {
     if (!isPlantable(giant.x, giant.z, 0.62)) continue;
+    // غول‌ها هم نباید روی آب/لبه‌ی رود بیفتند
+    if (isInWater(giant.x, giant.z) || isNearWater(giant.x, giant.z, TREE_WATER_MARGIN)) continue;
     const tree = makeTree(rand, giant.x, giant.z, 'giant', giant.height);
     list.push(tree);
     insert(tree);
@@ -270,9 +304,13 @@ export function buildTrees(limit = TREE_MAX) {
     if (Math.abs(z) < 4.5 && x > 6 && x < SAND_START_X) continue;
     // هیچ درختی روی مسیرهای خاکی یا داخل پهنه‌ی آب نباشد
     if (pathDistance(x, z) < 2.6) continue;
-    if (isInWater(x, z)) continue;
+    // حاشیه‌ی امن آبی: نه داخل رود/برکه/حوضچه، نه روی ساحلِ چسبیده به آن
+    // (تاج درخت با درخت بلند تا چند متر پخش می‌شود، پس حاشیه لازم است)
+    if (isInWater(x, z) || isNearWater(x, z, TREE_WATER_MARGIN)) continue;
     // روی آب و شیب تند درخت نمی‌کاریم
     if (!isPlantable(x, z, 0.5)) continue;
+    // ساحل: فقط درصد کمی از درخت‌های جنگل (نخل‌ها بخش اصلی پوشش ساحل‌اند)
+    if (isInBeach(x) && rand() > beachChance) continue;
 
     // تراکم گرادیانی (biome-aware): در لبه‌ها بعضی نقاط رد می‌شوند
     if (rand() > densityWeight(x, z)) continue;
@@ -296,30 +334,47 @@ export const TREES = buildTrees(TREE_MAX);
 
 // ---------------------------------------------------------------------------
 // درختان نخل ساحل (۲۰ عدد) — مقیاس نهایی با targetHeight نرمال می‌شود
+// فقط روی شن خشک (نه داخل دریا/رود): هر نخل تا شعاع امن از آب فاصله دارد.
 // ---------------------------------------------------------------------------
+const PALM_WATER_MARGIN = 2.2;
+
 export const PALMS = (() => {
   const rand = mulberry32(5150);
-  return Array.from({ length: 20 }, () => ({
-    x: SAND_START_X + 4 + rand() * (WATER_START_X - SAND_START_X - 12),
-    z: -92 + rand() * 184,
-    scale: 0.85 + rand() * 0.35,
-    rotation: rand() * Math.PI * 2,
-    variant: Math.floor(rand() * 3),
-  }));
+  const list = [];
+  let guard = 0;
+  while (list.length < 20 && guard < 400) {
+    guard += 1;
+    const x = SAND_START_X + 4 + rand() * (WATER_START_X - SAND_START_X - 14);
+    const z = -92 + rand() * 184;
+    const scale = 0.85 + rand() * 0.35;
+    const rotation = rand() * Math.PI * 2;
+    const variant = Math.floor(rand() * 3);
+    // نخل نباید داخل آب یا روی لبه‌ی خیس ساحل بیفتد
+    if (isInWater(x, z) || isNearWater(x, z, PALM_WATER_MARGIN)) continue;
+    if (list.some((p) => Math.hypot(p.x - x, p.z - z) < 5)) continue;
+    list.push({ x, z, scale, rotation, variant });
+  }
+  return list;
 })();
 
 // ---------------------------------------------------------------------------
-// صدف/ستاره دریایی تزئینی روی شن (۳۰ عدد)
+// صدف/ستاره دریایی تزئینی روی شن (۳۰ عدد) — فقط روی شن خشک
 // ---------------------------------------------------------------------------
 export const BEACH_SHELLS = (() => {
   const rand = mulberry32(90210);
-  return Array.from({ length: 30 }, () => ({
-    x: SAND_START_X + 2 + rand() * (WATER_START_X - SAND_START_X - 6),
-    z: -92 + rand() * 184,
-    scale: 0.8 + rand() * 0.5,
-    rotation: rand() * Math.PI * 2,
-    variant: Math.floor(rand() * 3),
-  }));
+  const list = [];
+  let guard = 0;
+  while (list.length < 30 && guard < 600) {
+    guard += 1;
+    const x = SAND_START_X + 2 + rand() * (WATER_START_X - SAND_START_X - 8);
+    const z = -92 + rand() * 184;
+    const scale = 0.8 + rand() * 0.5;
+    const rotation = rand() * Math.PI * 2;
+    const variant = Math.floor(rand() * 3);
+    if (isInWater(x, z) || isNearWater(x, z, 0.6)) continue;
+    list.push({ x, z, scale, rotation, variant });
+  }
+  return list;
 })();
 
 // ---------------------------------------------------------------------------

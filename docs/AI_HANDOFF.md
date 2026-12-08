@@ -1987,3 +1987,36 @@ NPCها و دکورهای جنگل (چادر/سنگ/کنده) برخورد ند�
   پروژه از قبل بودند و به این تغییرات مربوط نیستند).
 - اسکریپت‌های موقت تحلیل GLB/نقشه (`frontend/scripts/_*`) پس از استفاده حذف شدند.
 - هیچ‌کدام از فایل‌های GLB تغییر نکرد؛ رفع NPC فقط در کد نرمال‌سازی است.
+
+---
+
+## فاز بهبودها: نقشه مدرن + فیکس‌ها
+**تاریخ:** ۱۴۰۵/۰۹/۱۷ (Tue Dec 08 2026)
+
+**تغییرات:**
+1. نقشه مدرن — `ModernMapPanel.jsx`: طراحی SVG با آیکون‌های ایموجی کیوت، گرادیان رود، الگوی موج ساحل، هاله‌ی کمپ، مسیرهای خاکی، انیمیشن ورود، زوم/درگ، کارت اطلاعات نشانه، نشانگر بازیکن با جهت و پالس، بازیکنان دیگر رنگی. تابلوی سه‌بعدی (`MapBoard.jsx`) هم با همان زبان بصری روی کانواس بازکشیده شد.
+2. فیکس خوردن غذا — `recipes.js` حالا `type:'food'` + `edible:true` + `hungerRestore` می‌دهد و ردیف `raw`/`burnt` در `tiers` هم سیری دارند؛ `eatFood` فقط آیتم معتبر می‌خورد و پیام «خوردنی نبود» حذف شد. `FoodTray`، `QuestLog`، `InteractionPrompt` و کلید E فقط آیتم‌های خوردنی را می‌بینند.
+3. پاکسازی رود — `sceneLayout.js`: تابع `isNearWater(x,z,margin)` با حاشیه‌ی ۳.۲ متر از رود/برکه/حوضچه/اقیانوس؛ تأیید شد که هیچ درختی داخل یا نزدیک آب نیست (تست: در ۴ سطح تراکم، inRiver=0 و inWater=0).
+4. کولایدر درخت‌ها — `colliders.js`: `generateTreeColliders` + `resolveTreeCollisions` از رجیستری `activeTrees` (همان چیزی که رندر می‌شود) و حالا داخل `resolveAllCollisions`؛ در `PlayerController` حلقه‌ی تکراری حذف شد تا هر درخت یک‌بار جابه‌جا شود.
+5. کاهش درخت‌های ساحل — `buildTrees(limit, { beachChance })`؛ ساحل ۱۰٪ (کم) تا ۲۵٪ (فوق) تراکم جنگل. نخل‌ها و صدف‌ها هم فقط روی شن خشک قرار می‌گیرند.
+6. تنظیمات گرافیکی — `lib/graphicsSettings.js` با presets (Low/Medium/High/Ultra) برای `treeDensity`, `colliderDetail`, `mapDetail`, `particleEffects`, `shadowQuality`, `renderDistance`؛ اعمال در StreamedWorld (تراکم ساحل)، colliders (ساده/کامل) و نقشه (basic/standard/detailed/ultra). هشدار «نیاز به بارگذاری مجدد» در `SettingsPanel`.
+
+**فایل‌های تغییر کرده:**
+- `frontend/src/game/ui/ModernMapPanel.jsx` (جدید)
+- `frontend/src/lib/graphicsSettings.js` (جدید)
+- `frontend/src/game/ui/MapPanel.jsx` (حذف شد — جایگزین با ModernMapPanel)
+- `frontend/src/game/GameOverlay.jsx`
+- `frontend/src/game/mapData.js`
+- `frontend/src/game/components/MapBoard.jsx`
+- `frontend/src/game/components/PlayerController.jsx`
+- `frontend/src/game/colliders.js`
+- `frontend/src/game/sceneLayout.js`
+- `frontend/src/game/world/StreamedWorld.jsx`
+- `frontend/src/game/stores/usePlayerStore.js`
+- `frontend/src/game/recipes.js`
+- `frontend/src/game/ui/FoodTray.jsx`
+- `frontend/src/game/ui/QuestLog.jsx`
+- `frontend/src/game/ui/InteractionPrompt.jsx`
+- `frontend/src/game/ui/SettingsPanel.jsx`
+
+**وضعیت:** `npm run build` موفق. تغییرات با rolldown/eslint روی فایل‌های دست‌خورده بررسی شد (خطاهای موجود در بقیه‌ی پروژه از قبل بوده‌اند).

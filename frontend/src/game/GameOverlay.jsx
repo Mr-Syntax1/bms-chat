@@ -27,7 +27,7 @@ import CharacterSelector from './ui/CharacterSelector';
 import Wardrobe from './ui/Wardrobe';
 import CookingUI from './ui/CookingUI';
 import FishingUI from './ui/FishingUI';
-import MapPanel from './ui/MapPanel';
+import ModernMapPanel from './ui/ModernMapPanel';
 import DecorPanel from './ui/DecorPanel';
 import ActivityPanel from './ui/ActivityPanel';
 import DialogueBox from './components/DialogueBox';
@@ -678,7 +678,7 @@ export default function GameOverlay({ roomId, user, onClose }) {
         <CookingUI key={cookingStation} stationId={cookingStation} roomId={roomId} user={user} />
       )}
       {entered && <FishingUI roomId={roomId} user={user} />}
-      {entered && <MapPanel />}
+      {entered && <ModernMapPanel />}
       <Wardrobe
         open={wardrobeOpen}
         userId={user?.id}

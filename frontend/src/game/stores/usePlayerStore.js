@@ -400,6 +400,12 @@ export const usePlayerStore = create((set, get) => ({
     const { foods } = get();
     const dish = foods.find((f) => f.uid === uid);
     if (!dish) return null;
+    // فقط آیتم‌های غذایی واقعی خورده می‌شوند؛ آیتم نامعتبر از سینی حذف نمی‌شود
+    if (dish.type !== 'food' && dish.edible !== true) {
+      get().pushToast(`${dish.name || 'این آیتم'} خوردنی نیست`, 'warn');
+      return null;
+    }
+    const restore = Math.max(0, Number(dish.hungerRestore ?? dish.hunger) || 0);
     set({ foods: foods.filter((f) => f.uid !== uid) });
     // انیمیشن خوردن + صداها (داده‌ی زنده بیرون React است)
     if (beginEating(local)) {
@@ -408,13 +414,13 @@ export const usePlayerStore = create((set, get) => ({
         if (get().action === 'eating') get().endAction();
       }, EAT_DURATION);
     }
-    if (dish.hunger > 0) {
-      get().addHunger(dish.hunger);
-      get().pushToast(`${dish.name} خورده شد (+${dish.hunger} سیری)`, 'success');
+    if (restore > 0) {
+      get().addHunger(restore);
+      get().pushToast(`${dish.name} خورده شد (+${restore} سیری)`, 'success');
       // متن شناور بالای صفحه: «+۲۰ سیری»
-      emitFloatText(`+${dish.hunger} سیری`, '#65F5A0');
+      emitFloatText(`+${restore} سیری`, '#65F5A0');
     } else {
-      get().pushToast(`${dish.name} خوردنی نبود…`, 'warn');
+      get().pushToast(`${dish.name} سوخته بود… سیری نداد`, 'warn');
     }
     return dish;
   },

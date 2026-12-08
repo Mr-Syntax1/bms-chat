@@ -542,18 +542,20 @@ function ForageSection({ forageGroups, forageItems }) {
 }
 
 function FoodSection({ foods, eatFood }) {
+  // فقط آیتم‌های خوردنی نمایش داده می‌شوند
+  const edible = foods.filter((f) => f?.type === 'food' || f?.edible === true);
   return (
     <section className="mt-5">
       <h3 className="mb-2 text-[10px] font-bold uppercase tracking-wider text-[#ffc66d]/80">
-        غذاهای پخته‌شده ({foods.length})
+        غذاهای پخته‌شده ({edible.length})
       </h3>
-      {foods.length === 0 ? (
+      {edible.length === 0 ? (
         <p className="rounded-xl border border-white/6 bg-black/20 p-2.5 text-[10px] text-[#f5ebdd]/40">
           هنوز چیزی نپختی. سر یک ایستگاه پخت برو و E را نگه دار.
         </p>
       ) : (
         <div className="grid grid-cols-4 gap-2">
-          {foods.map((dish) => (
+          {edible.map((dish) => (
             <button
               key={dish.uid}
               type="button"

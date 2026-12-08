@@ -9,10 +9,12 @@ export default function FoodTray() {
   const foods = usePlayerStore((s) => s.foods);
   const eatFood = usePlayerStore((s) => s.eatFood);
 
-  if (foods.length === 0) return null;
+  // فقط چیزهای خوردنی در سینی می‌آیند (آیتم غیرغذایی نباید حتی دیده شود)
+  const edible = foods.filter((f) => f?.type === 'food' || f?.edible === true);
+  if (edible.length === 0) return null;
 
   // آخرین ۵ غذا برای اینکه سینی کوچک بماند
-  const recent = foods.slice(-5).reverse();
+  const recent = edible.slice(-5).reverse();
 
   return (
     <div className="pointer-events-auto absolute right-3 bottom-[15.5rem] z-30 w-[168px] rounded-2xl border border-[#ffc66d]/30 bg-[#171426]/80 p-2 backdrop-blur-md">

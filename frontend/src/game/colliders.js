@@ -11,6 +11,8 @@ import { STATIONS } from './recipes';
 import { remoteMap, usePlayerStore } from './stores/usePlayerStore';
 import { DECOR_BY_ID } from './decorData';
 import { getNpcs } from './interactionRegistry';
+import { getNearbyTrees } from './activeTrees';
+import { getQualitySettings } from '../lib/graphicsSettings';
 import { VOLLEYBALL_SPOT } from './groupActivities';
 import { MAP_BOARD_SPOT } from './mapData';
 
@@ -194,6 +196,61 @@ export function resolveDecorCollisions(point, radius = BODY_RADIUS) {
 }
 
 // ---------------------------------------------------------------------------
+// برخورد درختان — منبع واحد: رجیستری activeTrees (همان چیزی که رندر می‌شود).
+// درخت‌ها در شبکه‌ی فضایی نگه داشته می‌شوند؛ PlayerController خودش این حلقه را
+// اجرا می‌کند، ولی این تابع برای بقیه (دوربین، ابزارها) هم در دسترس است.
+//  • کیفیت «کم» فقط تنه‌های بزرگ را سد می‌کند تا روی موبایل ضعیف سبک بماند.
+//  • شعاع همیشه از خود درخت خوانده می‌شود (`collision`)؛ اگر نبود از عرض مدل
+//    (scale) و در آخر از مقدار پیش‌فرض تنه استفاده می‌شود — پس هیچ درختی
+//    بی‌کولایدر نمی‌ماند.
+// ---------------------------------------------------------------------------
+export const DEFAULT_TRUNK_RADIUS = 0.34;
+
+export function generateTreeColliders(trees) {
+  if (!Array.isArray(trees)) return [];
+  const detail = getQualitySettings().colliderDetail;
+  const list = [];
+  for (let i = 0; i < trees.length; i += 1) {
+    const tree = trees[i];
+    if (!tree || !Number.isFinite(tree.x) || !Number.isFinite(tree.z)) continue;
+    const radius = tree.collision ?? (tree.scale ? tree.scale * 0.5 : DEFAULT_TRUNK_RADIUS);
+    // در کیفیت ساده فقط درخت‌های ضخیم کولایدر دارند (بقیه از کنار رد می‌شوند)
+    if (detail === 'simple' && radius < DEFAULT_TRUNK_RADIUS) continue;
+    list.push({
+      x: tree.x,
+      z: tree.z,
+      r: radius,
+      label: tree.id ?? `tree-${i}`,
+    });
+  }
+  return list;
+}
+
+export function resolveTreeCollisions(point, radius = BODY_RADIUS) {
+  const trees = getNearbyTrees(point.x, point.z, TREE_QUERY_BUF);
+  if (!trees.length) return 0;
+  const detail = getQualitySettings().colliderDetail;
+  let hits = 0;
+  for (let i = 0; i < trees.length; i += 1) {
+    const tree = trees[i];
+    const trunk = tree.collision ?? (tree.scale ? tree.scale * 0.5 : DEFAULT_TRUNK_RADIUS);
+    if (detail === 'simple' && trunk < DEFAULT_TRUNK_RADIUS) continue;
+    const minDist = trunk + radius;
+    const dx = point.x - tree.x;
+    const dz = point.z - tree.z;
+    const d2 = dx * dx + dz * dz;
+    if (d2 >= minDist * minDist) continue;
+    const d = Math.sqrt(d2) || 0.0001;
+    point.x = tree.x + (dx / d) * minDist;
+    point.z = tree.z + (dz / d) * minDist;
+    hits += 1;
+  }
+  return hits;
+}
+
+const TREE_QUERY_BUF = [];
+
+// ---------------------------------------------------------------------------
 // برخورد با NPCها: هر NPC یک سیلندر است؛ بازیکن محلی بیرون رانده می‌شود.
 // موقعیت زنده با updateNpcPosition از حلقه‌ی AI به‌روز می‌شود (بدون re-render).
 // ---------------------------------------------------------------------------
@@ -216,9 +273,10 @@ export function resolveNpcCollisions(point, radius = BODY_RADIUS) {
   return hits;
 }
 
-// ترکیب همه‌ی برخوردها — ترتیب: ثابت → دکور → NPCها → بازیکن‌ها
+// ترکیب همه‌ی برخوردها — ترتیب: ثابت → درخت → دکور → NPCها → بازیکن‌ها
 export function resolveAllCollisions(point, radius = BODY_RADIUS) {
   let hits = resolveStaticCollisions(point, radius);
+  hits += resolveTreeCollisions(point, radius);
   hits += resolveDecorCollisions(point, radius);
   hits += resolveNpcCollisions(point, radius);
   if (resolvePlayerCollisions(point, radius)) hits += 1;

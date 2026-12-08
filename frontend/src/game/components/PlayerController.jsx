@@ -289,10 +289,12 @@ export default function PlayerController({ roomId, user, look, active = true }) 
           }
           // هیچ هدف تعاملی نزدیک نیست: اگر غذای آماده داری، E آن را می‌خورد
           // (سینی غذای پایین-راست هم قابل کلیک است). قبل از نشستن بررسی می‌شود.
-          if (state.foods?.length > 0 && !state.action) {
-            const latest = state.foods[state.foods.length - 1];
-            if (latest) {
-              state.eatFood(latest.uid);
+          if (!state.action) {
+            const lastEdible = [...(state.foods || [])]
+              .reverse()
+              .find((f) => f?.type === 'food' || f?.edible === true);
+            if (lastEdible) {
+              state.eatFood(lastEdible.uid);
               break;
             }
           }
@@ -556,19 +558,8 @@ export default function PlayerController({ roomId, user, look, active = true }) 
     }
 
     // کالیژن با درختان — گرید فضایی، فقط سلول‌های اطراف
-    const trees = getNearbyTrees(nextX, nextZ, treeBuf);
-    for (let i = 0; i < trees.length; i += 1) {
-      const tree = trees[i];
-      const dx = nextX - tree.x;
-      const dz = nextZ - tree.z;
-      const d = Math.hypot(dx, dz) || 0.0001;
-      // شعاع برخورد = عرض تنه، نه ارتفاع درخت
-      const minDist = (tree.collision ?? tree.scale * 0.5) + BODY_RADIUS;
-      if (d < minDist) {
-        nextX = tree.x + (dx / d) * minDist;
-        nextZ = tree.z + (dz / d) * minDist;
-      }
-    }
+    // (منبع همان activeTrees است؛ resolveAllCollisions هم همان را می‌خواند،
+    //  پس این بخش حذف شد تا هر درخت دقیقاً یک‌بار جابه‌جا شود.)
 
     // کالیژن با ون
     const cosV = Math.cos(-VAN.rotation);

@@ -7,7 +7,7 @@
 //    مستقل دارد تا frustum culling هر سلول کار کند و draw call ها سبک بمانند.
 // ---------------------------------------------------------------------------
 import { useEffect, useMemo } from 'react';
-import { useQualityPreset } from '../stores/useSettingsStore';
+import { useQualityPreset, useSettingsStore } from '../stores/useSettingsStore';
 import ChunkCell from './Chunk';
 import { placeTrees } from './chunkModel';
 import { buildTrees } from '../sceneLayout';
@@ -28,7 +28,10 @@ const cellKey = (x, z) => `${Math.floor(x / CELL_SIZE)},${Math.floor(z / CELL_SI
 
 export default function StreamedWorld() {
   const preset = useQualityPreset();
+  const quality = useSettingsStore((s) => s.quality);
   const density = Math.min(TREE_MAX, Math.round(preset.treeDensity * 3.25));
+  // درصد درخت ساحل از تنظیمات گرافیک: کم ۱۰٪ / متوسط ۱۵٪ / زیاد ۲۰٪ / فوق ۲۵٪
+  const beachChance = { low: 0.1, medium: 0.15, high: 0.2, ultra: 0.25 }[quality] ?? 0.2;
 
   // درختان + فلور: هر دو یک‌بار ساخته و بر اساس سلول فضایی گروه‌بندی می‌شوند.
   const { cells, treeCount, floraCount } = useMemo(() => {
@@ -46,7 +49,7 @@ export default function StreamedWorld() {
       return cell;
     };
 
-    const trees = placeTrees(buildTrees(density));
+    const trees = placeTrees(buildTrees(density, { beachChance }));
     for (const tree of trees) ensure(tree.x, tree.z).trees.push(tree);
 
     let floraTotal = 0;
@@ -74,7 +77,7 @@ export default function StreamedWorld() {
     }
 
     return { cells: Array.from(buckets.values()), treeCount: trees.length, floraCount: floraTotal };
-  }, [density, preset.grassDensity]);
+  }, [density, preset.grassDensity, beachChance]);
 
   useEffect(() => {
     setActiveTrees(cells.flatMap((c) => c.trees));

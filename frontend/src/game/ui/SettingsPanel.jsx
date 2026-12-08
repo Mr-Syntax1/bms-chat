@@ -1,5 +1,6 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useSettingsStore, QUALITY_PRESETS, suggestQuality } from '../stores/useSettingsStore';
+import { QUALITY_PRESETS as GRAPHICS_PRESETS } from '../../lib/graphicsSettings';
 import { GlassPanel, Slider, SegmentedControl, Toggle, GhostButton, PrimaryButton } from './primitives';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 
@@ -22,6 +23,14 @@ export default function SettingsPanel({ onClose }) {
   const setAudio = useSettingsStore((s) => s.setAudio);
   const setControls = useSettingsStore((s) => s.setControls);
   const trapRef = useFocusTrap(true);
+  const [qualityNotice, setQualityNotice] = useState(false);
+
+  const changeQuality = (next) => {
+    if (next === quality) return;
+    setQuality(next);
+    // طبق نیاز: هشدار بارگذاری مجدد برای اعمال کامل روی صحنه
+    setQualityNotice(true);
+  };
 
   // بستن با ESC
   useEffect(() => {
@@ -73,8 +82,22 @@ export default function SettingsPanel({ onClose }) {
           <h3 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#ffc66d]/80">گرافیک</h3>
           <div className="mb-2.5 flex items-center justify-between">
             <span className="text-[11px] text-[#f5ebdd]/70">کیفیت</span>
-            <SegmentedControl options={QUALITY_OPTIONS} value={quality} onChange={setQuality} />
+            <SegmentedControl options={QUALITY_OPTIONS} value={quality} onChange={changeQuality} />
           </div>
+
+          {qualityNotice && (
+            <div className="mb-2 flex items-center gap-1.5 rounded-xl border border-[#ffc66d]/30 bg-[#ffc66d]/10 px-2.5 py-1.5 text-[10px] text-[#ffc66d]">
+              <span aria-hidden="true">♻️</span>
+              تغییر کیفیت نیاز به بارگذاری مجدد دارد تا کامل اعمال شود.
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="ml-auto rounded-lg border border-[#ffc66d]/40 px-1.5 py-0.5 text-[9.5px] font-bold hover:bg-[#ffc66d]/15"
+              >
+                بارگذاری
+              </button>
+            </div>
+          )}
 
           <div className="mb-2 grid grid-cols-2 gap-1.5 text-[10px] text-[#f5ebdd]/50">
             <span>سایه: خاموش (ثابت)</span>
@@ -83,6 +106,8 @@ export default function SettingsPanel({ onClose }) {
             <span>کرم شب‌تاب: {preset.fireflies}</span>
             <span>پروانه: {preset.butterflies}</span>
             <span>چمن: {preset.grassDensity}</span>
+            <span>جزئیات نقشه: {GRAPHICS_PRESETS[quality]?.mapDetail || '—'}</span>
+            <span>کولایدر: {GRAPHICS_PRESETS[quality]?.colliderDetail || '—'}</span>
           </div>
 
           <Toggle

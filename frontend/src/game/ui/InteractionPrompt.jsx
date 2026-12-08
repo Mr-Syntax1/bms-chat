@@ -12,7 +12,9 @@ export default function InteractionPrompt() {
   const hovered = usePlayerStore((s) => s.hovered);
   const nearBug = usePlayerStore((s) => s.nearBug);
   const nearForage = usePlayerStore((s) => s.nearForage);
-  const hasFood = usePlayerStore((s) => s.foods.length > 0);
+  const hasFood = usePlayerStore((s) =>
+    s.foods.some((f) => f?.type === 'food' || f?.edible === true)
+  );
 
   let label = null;
   let locked = false;
