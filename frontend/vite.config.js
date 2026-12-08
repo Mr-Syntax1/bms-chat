@@ -76,7 +76,11 @@ export default defineConfig(({ mode }) => {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,mp3,m4a,wasm}'],
 
           // دیکودر Draco و مدل‌های سنگین بازی نباید توسط Service Worker کش شوند
-          globIgnores: ['draco/**', 'game-models/**'],
+          // push-sw.js هم باید جدا از SW اصلی بماند
+          globIgnores: ['draco/**', 'game-models/**', 'push-sw.js'],
+
+          // افزودن هندلر پوش (web-push) به Service Worker تولیدشده
+          importScripts: ['push-sw.js'],
 
           //  رفع خطای اصلی: افزایش محدودیت حجم فایل مجاز برای کش به ۱۰ مگابایت
           maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,

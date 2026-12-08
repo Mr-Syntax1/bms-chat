@@ -5,6 +5,7 @@ import { Notification } from '../models/Notification.js';
 import { User } from '../models/User.js';
 import { verifyToken } from '../utils/jwt.js';
 import ably from '../config/ably.js';
+import { notifyPushNewMessage, pushEnabled } from '../services/pushService.js';
 
 export const messagesRouter = express.Router();
 
@@ -140,21 +141,38 @@ messagesRouter.post('/send', async (req, res) => {
     await ably.channels.get(channelName).publish('new-message', message);
 
     if (roomDoc) {
+      const isDm = room.startsWith('dm_');
+      const preview = safeText.slice(0, 120) || safeFileName || 'فایل';
+
       for (const member of roomDoc.members) {
         const memberId = member?.userId ?? member;
         if (String(memberId) === req.userId) continue;
 
         const notification = await Notification.create({
           userId: memberId, senderId: req.userId, senderName: req.username,
-          roomName: room, messagePreview: safeText.slice(0, 120) || safeFileName || 'فایل', isRead: false,
+          roomName: room, messagePreview: preview, isRead: false,
         });
 
         const notificationChannel = `private:notifications-${memberId.toString()}`;
         await ably.channels.get(notificationChannel).publish('new-notification', {
           id: notification._id.toString(), senderId: req.userId, senderName: req.username,
-          roomName: room, messagePreview: safeText.slice(0, 120) || safeFileName || 'فایل',
+          roomName: room, messagePreview: preview,
           createdAt: notification.createdAt,
         });
+
+        // Level 2: Push برای وقتی که مرورگر بسته است. خطا هرگز نباید ارسال پیام را بشکند.
+        if (pushEnabled()) {
+          notifyPushNewMessage({
+            userId: memberId,
+            senderName: req.username,
+            body: preview,
+            roomName: room,
+            senderId: req.userId,
+            isDm,
+          }).catch((pushErr) => {
+            console.warn('[Push] notify failed:', pushErr?.message || pushErr);
+          });
+        }
       }
     }
 

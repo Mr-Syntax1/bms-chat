@@ -23,7 +23,8 @@
     "express": "^4.22.3",
     "jsonwebtoken": "^9.0.3",
     "livekit-server-sdk": "^2.20.1",
-    "mongoose": "^9.11.4"
+    "mongoose": "^9.11.4",
+    "web-push": "^4.0.0"
   },
   "devDependencies": {
     "nodemon": "^3.1.14"

@@ -18,6 +18,7 @@ import { ablyRouter } from './routes/ably.js';
 import { livekitRouter } from './routes/livekit.js';
 import { turnCredentialsRouter } from './routes/turnCredentials.js';
 import { placementsRouter } from './routes/placements.js';
+import { pushRouter } from './routes/push.js';
 
 
 dotenv.config();
@@ -53,6 +54,7 @@ app.use('/api/ably', ablyRouter);
 app.use('/api/livekit', livekitRouter);
 app.use('/api/turn-credentials', turnCredentialsRouter);
 app.use('/api/placements', placementsRouter);
+app.use('/api/push', pushRouter);
 app.use('/api/messages', messagesRouter);
 app.use('/api/notifications', notificationsRouter);
 

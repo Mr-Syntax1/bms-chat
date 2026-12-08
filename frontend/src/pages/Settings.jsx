@@ -4,6 +4,7 @@ import { sileo } from 'sileo';
 import Avatar from '../components/Avatar';
 import { loadUiPrefs, saveUiPrefs } from '../lib/uiPrefs';
 import { usePageMeta } from '../hooks/usePageMeta';
+import { pushSupported, subscribeToPush, unsubscribeFromPush } from '../lib/pushNotifications';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -451,6 +452,46 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
         }
     };
 
+    const [pushBusy, setPushBusy] = useState(false);
+    const pushAvailable = pushSupported();
+
+    const togglePush = async (value) => {
+        if (pushBusy) return;
+        if (!value) {
+            setPushBusy(true);
+            await unsubscribeFromPush();
+            updatePref('push', false);
+            setPushBusy(false);
+            sileo.success({ title: 'پوش خاموش شد', description: 'اعلان‌های پس‌زمینه غیرفعال شدند.', duration: 2000 });
+            return;
+        }
+        if (!pushAvailable) {
+            return sileo.error({
+                title: 'پشتیبانی نمی‌شود',
+                description: 'این مرورگر یا سرور از اعلان پوش پشتیبانی نمی‌کند.',
+            });
+        }
+        setPushBusy(true);
+        const res = await subscribeToPush();
+        setPushBusy(false);
+        if (res.error) {
+            const map = {
+                'permission-denied': 'اجازه‌ی اعلان داده نشد.',
+                'unsupported': 'این مرورگر از پوش پشتیبانی نمی‌کند.',
+                'server-error': 'خطا در ارتباط با سرور.',
+            };
+            return sileo.error({ title: 'فعال‌سازی ناموفق', description: map[res.error] || 'دوباره تلاش کنید.' });
+        }
+        updatePref('push', true);
+        updatePref('notifications', true);
+        setNotifPerm(typeof Notification !== 'undefined' ? Notification.permission : notifPerm);
+        sileo.success({ title: 'پوش فعال شد', description: 'حتی با بسته‌بودن مرورگر پیام‌ها را می‌گیرید.', duration: 2500 });
+    };
+
+    const toggleInApp = (value) => {
+        updatePref('inAppNotifications', value);
+    };
+
     const [pw, setPw] = useState({ current: '', next: '', confirm: '' });
     const [savingPw, setSavingPw] = useState(false);
     const score = passwordScore(pw.next);
@@ -749,6 +790,17 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
 
                         <Section icon="bell" title="اعلان‌ها" description="روی همین دستگاه ذخیره می‌شود">
                             <SettingItem
+                                icon="sparkles"
+                                label="پنل اعلان‌ها"
+                                description="نمایش اعلان پیام‌های جدید داخل برنامه (استایل تلگرام)"
+                            >
+                                <Toggle
+                                    checked={prefs.inAppNotifications !== false}
+                                    onChange={toggleInApp}
+                                    label="پنل اعلان‌ها"
+                                />
+                            </SettingItem>
+                            <SettingItem
                                 icon="bell"
                                 label="اعلان مرورگر"
                                 description={
@@ -762,6 +814,22 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
                                     disabled={notifPerm === 'denied' || notifPerm === 'unsupported'}
                                     onChange={toggleNotifications}
                                     label="اعلان مرورگر"
+                                />
+                            </SettingItem>
+                            <SettingItem
+                                icon="bell"
+                                label="اعلان پوش (حتی بسته بودن مرورگر)"
+                                description={
+                                    pushAvailable
+                                        ? 'دریافت پیام حتی وقتی برنامه باز نیست'
+                                        : 'این مرورگر یا سرور از پوش پشتیبانی نمی‌کند.'
+                                }
+                            >
+                                <Toggle
+                                    checked={prefs.push === true}
+                                    disabled={!pushAvailable || pushBusy}
+                                    onChange={togglePush}
+                                    label="اعلان پوش"
                                 />
                             </SettingItem>
                             <SettingItem icon="volume" label="صدای پیام" description="پخش صدا هنگام دریافت پیام">

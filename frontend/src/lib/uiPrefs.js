@@ -5,7 +5,9 @@ const KEY = 'chat.uiPrefs.v1';
 const EVENT = 'uiprefs-change';
 
 export const DEFAULT_UI_PREFS = {
-  notifications: false, // نوتیفیکیشن مرورگر
+  notifications: false, // نوتیفیکیشن مرورگر (Level 1)
+  push: false,          // پوش واقعی حتی با بسته‌بودن مرورگر (Level 2)
+  inAppNotifications: true, // پنل اعلان‌های درون‌برنامه‌ای
   sound: true,          // صدای پیام جدید
   preview: true,        // نمایش متن پیام داخل نوتیفیکیشن
   animatedBackground: true,

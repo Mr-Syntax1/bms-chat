@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useRef, createElement } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { sileo } from 'sileo';
 import {
   ably,
@@ -16,6 +16,7 @@ import {
   getChannel,
 } from '../lib/ably';
 import { notifyIncomingMessage } from '../lib/notify';
+import useNotificationStore from '../stores/notificationStore';
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -24,8 +25,6 @@ const MAX_MESSAGES = 500;
 const TYPING_SEND_INTERVAL = 1500;
 const TYPING_STOP_DELAY = 2000;
 const PRESENCE_SYNC_INTERVAL = 30000;
-
-const isDmRoom = (name) => typeof name === 'string' && name.startsWith('dm_');
 
 // ---------------------------------------------------------------------------
 // لایه‌ی API
@@ -708,31 +707,19 @@ export function useChat() {
       }
       setNotifications((prev) => (prev.some((n) => n.id === notif.id) ? prev : [notif, ...prev]));
       setUnreadCount((prev) => prev + 1);
-      const isDm = isDmRoom(notif.roomName);
-      const goToRoom = () => {
-        if (isDm) {
-          chatNavigator?.('/chat', {
-            state: { dmTarget: { id: notif.senderId, username: notif.senderName }, ts: Date.now() },
-          });
-        } else {
-          chatNavigator?.('/chat', {
-            state: { roomToJoin: notif.roomName, ts: Date.now() },
-          });
-        }
-      };
-      const previewText = isDm
-        ? `پیام خصوصی: ${notif.messagePreview}`
-        : `در اتاق ${notif.roomName}: ${notif.messagePreview}`;
-      sileo.info({
-        title: `پیام جدید از ${notif.senderName}`,
-        description: createElement(
-          'span',
-          { onClick: goToRoom, style: { cursor: 'pointer' } },
-          previewText
-        ),
-        position: 'top-center',
-        duration: 5000,
-        button: { title: 'مشاهده', onClick: goToRoom },
+
+      // Category B → پنل اعلان‌های جدید (به‌جای توست Sileo).
+      // صدا و اعلان مرورگر فقط وقتی تب فوکوس ندارد در استور مدیریت می‌شود.
+      useNotificationStore.getState().addNotification({
+        id: notif.id,
+        type: 'message',
+        title: notif.senderName,
+        body: notif.messagePreview,
+        avatarIndex: notif.avatarIndex ?? null,
+        roomId: notif.roomName,
+        roomName: notif.roomName,
+        senderId: notif.senderId,
+        timestamp: notif.createdAt ? new Date(notif.createdAt).getTime() : Date.now(),
       });
     };
 
@@ -757,6 +744,8 @@ export function useChat() {
       if (res.success) {
         setNotifications(res.notifications);
         setUnreadCount(res.count);
+        // آینه‌کردن اعلان‌های ذخیره‌شده‌ی سرور در پنل جدید (بدون صدا/پوش)
+        useNotificationStore.getState().hydrate(res.notifications);
       }
       return res;
     } catch (err) {
@@ -838,6 +827,7 @@ export function useChat() {
     setNotifications([]);
     setUnreadCount(0);
     setShowNotifications(false);
+    useNotificationStore.getState().clearAll();
     setError(null);
     setConnected(false);
     currentUserRef.current = null;
@@ -1349,15 +1339,13 @@ export function useChat() {
   // اعلان‌ها
   // -------------------------------------------------------------------------
   const handleLoginNotifications = useCallback(async () => {
+    // خلاصه‌ی پیام‌های خوانده‌نشده دیگر با توست Sileo نمایش داده نمی‌شود؛
+    // فقط پنل اعلان‌ها و نشان (badge) هدر از داده‌ی سرور پر می‌شوند.
     const res = await fetchNotifications();
     if (res.success && res.count > 0) {
-      sileo.info({
-        title: 'پیام‌های جدید',
-        description: `شما ${res.count} پیام خوانده‌نشده دارید.`,
-        position: 'top-center',
-        duration: 4000,
-      });
+      useNotificationStore.getState().hydrate(res.notifications);
     }
+    return res;
   }, [fetchNotifications]);
 
   const markNotificationsAsRead = useCallback(() => markRead(null), [markRead]);

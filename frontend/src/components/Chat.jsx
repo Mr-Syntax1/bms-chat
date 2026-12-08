@@ -7,7 +7,9 @@ import ReplyBar from './ReplyBar';
 import TypingIndicator from './TypingIndicator';
 import RoomList from './RoomList';
 import RoomInfoModal from './RoomInfoModal';
-import NotificationDropdown from './NotificationDropdown';
+import NotificationPanel from './NotificationPanel';
+import useNotificationStore from '../stores/notificationStore';
+import { NOTIFICATION_CLICK_EVENT } from '../lib/browserNotifications';
 import WelcomeScreen from './WelcomeScreen';
 import LoadingSpinner from './LoadingSpinner';
 import { useWebRTC } from '../hooks/useWebRTC';
@@ -54,13 +56,8 @@ export default function Chat({ chat, user, onLogout }) {
     editMessage,
     reactToMessage,
     connected,
-    notifications,
-    unreadCount,
-    showNotifications,
     fetchNotifications,
     markNotificationsAsRead,
-    setUnreadCount,
-    setShowNotifications,
     markMessagesAsRead,
     markSingleNotificationAsRead,
   } = chat;
@@ -73,6 +70,9 @@ export default function Chat({ chat, user, onLogout }) {
   const [campsitesOpen, setCampsitesOpen] = useState(false);
   const [replyingTo, setReplyingTo] = useState(null);
   const [roomInfoName, setRoomInfoName] = useState(null);
+  const [notificationPanelOpen, setNotificationPanelOpen] = useState(false);
+
+  const unreadCount = useNotificationStore((s) => s.unreadCount);
 
   const closeSidebar = useCallback(() => setSidebar(null), []);
 
@@ -151,19 +151,6 @@ export default function Chat({ chat, user, onLogout }) {
     setSidebar((prev) => (prev === panel ? null : panel));
   }, []);
 
-  useEffect(() => {
-    const handleClickOutside = (e) => {
-      if (
-        !e.target.closest('.notification-dropdown') &&
-        !e.target.closest('[data-notification-toggle]')
-      ) {
-        setShowNotifications(false);
-      }
-    };
-    document.addEventListener('click', handleClickOutside);
-    return () => document.removeEventListener('click', handleClickOutside);
-  }, [setShowNotifications]);
-
   const handleGoHome = useCallback(() => {
     handleSwitchRoom(null);
   }, [handleSwitchRoom]);
@@ -230,13 +217,95 @@ export default function Chat({ chat, user, onLogout }) {
     window.history.replaceState({}, document.title);
   }, [location.state, openDM, switchRoom]);
 
+  // پشتیبانی از لینک‌های مستقیم: /chat?room=<name> و /chat?dm=<userId>&name=<username>
+  // (کلیک روی اعلان پوش هم با همین پارامترها باز می‌شود)
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const roomParam = params.get('room');
+    const dmParam = params.get('dm');
+    if (!roomParam && !dmParam) return;
+
+    const navKey = `q|${dmParam ?? ''}|${roomParam ?? ''}`;
+    if (handledNavRef.current === navKey) return;
+    handledNavRef.current = navKey;
+
+    if (dmParam) {
+      openDM(dmParam, params.get('name') || 'گفتگو');
+    } else if (roomParam) {
+      switchRoom(roomParam);
+    }
+
+    params.delete('room');
+    params.delete('dm');
+    params.delete('name');
+    const qs = params.toString();
+    navigate(`/chat${qs ? `?${qs}` : ''}`, { replace: true });
+  }, [location.search, navigate, openDM, switchRoom]);
+
+  // کلیک روی نوتیفیکیشن (مرورگر یا Service Worker) → باز کردن همان اتاق/DM
+  useEffect(() => {
+    const handleBrowserClick = (e) => {
+      const { roomId, roomName, senderId } = e.detail || {};
+      const targetRoom = roomName || roomId;
+      if (!targetRoom && !senderId) return;
+      if (typeof targetRoom === 'string' && targetRoom.startsWith('dm_')) {
+        handleOpenDM(senderId, 'گفتگو');
+      } else if (targetRoom) {
+        handleSwitchRoom(targetRoom);
+      }
+    };
+
+    const handleSwMessage = (event) => {
+      if (event.data?.type !== 'NOTIFICATION_CLICK') return;
+      const { roomId, senderId } = event.data;
+      if (typeof roomId === 'string' && roomId.startsWith('dm_')) {
+        handleOpenDM(senderId, 'گفتگو');
+      } else if (roomId) {
+        handleSwitchRoom(roomId);
+      }
+    };
+
+    window.addEventListener(NOTIFICATION_CLICK_EVENT, handleBrowserClick);
+    navigator.serviceWorker?.addEventListener('message', handleSwMessage);
+
+    return () => {
+      window.removeEventListener(NOTIFICATION_CLICK_EVENT, handleBrowserClick);
+      navigator.serviceWorker?.removeEventListener('message', handleSwMessage);
+    };
+  }, [handleOpenDM, handleSwitchRoom]);
+
   const handleOpenNotifications = useCallback(() => {
-    setShowNotifications((prev) => {
+    setNotificationPanelOpen((prev) => {
       const next = !prev;
       if (next) fetchNotifications?.();
       return next;
     });
-  }, [fetchNotifications, setShowNotifications]);
+  }, [fetchNotifications]);
+
+  // کلیک روی یک اعلان در پنل → رفتن به همان اتاق/گفتگو
+  const handleSelectNotification = useCallback(
+    (notif) => {
+      if (!notif?.roomName && !notif?.roomId) return;
+      const targetRoom = notif.roomName || notif.roomId;
+      const isDm = typeof targetRoom === 'string' && targetRoom.startsWith('dm_');
+
+      if (isDm) {
+        handleOpenDM(notif.senderId, notif.title);
+      } else {
+        handleSwitchRoom(targetRoom);
+        closeSidebar();
+      }
+
+      // همگام‌سازی «خوانده‌شده» با سرور
+      markSingleNotificationAsRead?.(notif.id, targetRoom);
+    },
+    [handleOpenDM, handleSwitchRoom, closeSidebar, markSingleNotificationAsRead]
+  );
+
+  const handleMarkAllNotificationsRead = useCallback(() => {
+    useNotificationStore.getState().markAllAsRead();
+    markNotificationsAsRead?.();
+  }, [markNotificationsAsRead]);
 
   // باز کردن کمپ آتش برای اتاق جاری
   const handleOpenGame = useCallback(() => {
@@ -502,25 +571,13 @@ export default function Chat({ chat, user, onLogout }) {
         </>
       )}
 
-      {/* دراپ‌داون اعلان‌ها */}
-      <div className="notification-dropdown absolute top-16 right-4 z-30">
-        <NotificationDropdown
-          notifications={notifications}
-          unreadCount={unreadCount}
-          onMarkAsRead={markSingleNotificationAsRead}
-          showNotifications={showNotifications}
-          onClose={() => setShowNotifications(false)}
-          onOpenDM={handleOpenDM}
-          onSwitchRoom={(name) => {
-            handleSwitchRoom(name);
-            closeSidebar();
-          }}
-          clearBadge={() => {
-            markNotificationsAsRead();
-            setUnreadCount(0);
-          }}
-        />
-      </div>
+      {/* پنل اعلان‌ها (تلگرام‌گونه) */}
+      <NotificationPanel
+        open={notificationPanelOpen}
+        onClose={() => setNotificationPanelOpen(false)}
+        onSelectNotification={handleSelectNotification}
+        onMarkAllAsRead={handleMarkAllNotificationsRead}
+      />
     </div>
   );
 }

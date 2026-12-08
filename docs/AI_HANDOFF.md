@@ -2020,3 +2020,59 @@ NPCها و دکورهای جنگل (چادر/سنگ/کنده) برخورد ند�
 - `frontend/src/game/ui/SettingsPanel.jsx`
 
 **وضعیت:** `npm run build` موفق. تغییرات با rolldown/eslint روی فایل‌های دست‌خورده بررسی شد (خطاهای موجود در بقیه‌ی پروژه از قبل بوده‌اند).
+
+---
+
+## ۱۴. سیستم اعلان‌ها: پنل درون‌برنامه‌ای + نوتیفیکیشن مرورگر + Web Push
+
+هدف: پیام‌های اتاق‌های دیگر دیگر با توست Sileo نمایش داده نمی‌شوند؛ به‌جای آن یک پنل اعلان تلگرام‌گونه داخل برنامه، به‌همراه دو لایه اعلان خارج از تب (Level 1 مرورگر، Level 2 پوش واقعی) پیاده شد. **توست‌های Sileo برای سایر کارهای کاربردی (خطا، موفقیت، کپی لینک و…) دست‌نخورده ماندند.**
+
+### معماری سه‌لایه
+1. **پنل درون‌برنامه‌ای (منبع اصلی UI):** استور Zustand در `frontend/src/stores/notificationStore.js` تنها منبع حقیقت برای لیست اعلان‌ها و `unreadCount` است. توست Sileo قبلیِ «پیام جدید از …» حذف و با `addNotification(...)` جایگزین شد. اگر کاربر روی تب فوکوس داشته باشد فقط پنل/بج به‌روز می‌شود؛ اگر فوکوس نداشته باشد صدا و نوتیفیکیشن مرورگر هم فعال می‌شوند.
+2. **Level 1 — اعلان مرورگر:** `frontend/src/lib/browserNotifications.js` با `Notification` API و رویداد سفارشی `chat:notification-click` برای پیمایش به اتاق/DM هنگام کلیک.
+3. **Level 2 — Web Push:** `frontend/public/push-sw.js` (هندلر `push` و `notificationclick`) که با `workbox.importScripts` داخل Service Worker تولیدی تزریق می‌شود؛ سمت سرور `web-push` + VAPID.
+
+### نکات کلیدی پیاده‌سازی
+- **ضدتکرار:** شناسه‌ی اعلان از سرور (`id`) استفاده می‌شود؛ چون همان اعلان هم از کانال Ably (`new-notification`) و هم از `GET /api/notifications` می‌رسد، `addNotification` و `hydrate` با `Set` شناسه‌ها از تکرار جلوگیری می‌کنند. سقف نگهداری ۵۰ مورد.
+- **هیدریت اولیه:** `fetchNotifications` علاوه بر state قدیمی، `useNotificationStore.getState().hydrate(res.notifications)` را صدا می‌زند (بدون صدا/پوش) تا پنل بعد از رفرش پر باشد. `handleLoginNotifications` دیگر `sileo.info` نمی‌زند و فقط هیدریت می‌کند (این تابع فعلاً جایی صدا زده نمی‌شود).
+- **پاک‌سازی روی قطع اتصال:** در `disconnectSocket` علاوه بر state قدیمی، `useNotificationStore.getState().clearAll()` صدا زده می‌شود.
+- **پیمایش از اعلان:** کلیک روی کارت پنل → اگر `roomName` با `dm_` شروع شود `openDM(senderId, title)` وگرنه `switchRoom(roomName)`؛ سپس `markSingleNotificationAsRead(id, room)` برای همگام‌سازی سرور. «خواندن همه» هم استور را صفر و هم `markNotificationsAsRead()` سرور را صدا می‌زند.
+- **پارامترهای URL:** `Chat.jsx` حالا `/chat?room=<name>` و `/chat?dm=<userId>&name=<username>` را می‌خواند و بعد از پیمایش با `navigate(..., {replace:true})` پارامترها را پاک می‌کند. لینکِ داخل پوش (`url`) هم از همین الگو استفاده می‌کند. شنونده‌ی `NOTIFICATION_CLICK_EVENT` (کلیک اعلان مرورگر) و `navigator.serviceWorker` `message` با `type:'NOTIFICATION_CLICK'` (کلیک پوش) هم به همین توابع وصل‌اند.
+- **ترجیحات دستگاه (`uiPrefs`)**: کلیدهای جدید `inAppNotifications` (پیش‌فرض `true`) و `push` (پیش‌فرض `false`). سوییچ‌های «پنل اعلان‌ها» و «اعلان پوش» در `Settings.jsx` اضافه شدند؛ «اعلان مرورگر» از قبل بود. خاموش‌کردن `inAppNotifications` فقط نمایش در پنل را متوقف می‌کند و اعلان مرورگر/پوش را نه.
+- **صدا:** `frontend/src/lib/notificationSound.js` (چایم دو نُتی) با `soundEnabled` استور؛ تغییر آن در `saveUiPrefs` ذخیره می‌شود (`persistSound`).
+
+### فایل‌های جدید
+- `frontend/src/stores/notificationStore.js` — استور Zustand پنل/بج/صدا.
+- `frontend/src/components/NotificationPanel.jsx` — پنل (دسکتاپ اسلاید از راست، موبایل bottom-sheet، گروه‌بندی امروز/دیروز/قدیمی‌تر، حالت خالی، فوکوس‌ترپ، Escape).
+- `frontend/src/lib/browserNotifications.js` — Level 1.
+- `frontend/src/lib/notificationSound.js` — صدای اعلان.
+- `frontend/src/lib/pushNotifications.js` — subscribe/unsubscribe سمت کلاینت (`VITE_VAPID_PUBLIC_KEY`).
+- `frontend/public/push-sw.js` — هندلر پوش داخل SW.
+- `backend/src/models/PushSubscription.js` — مدل اشتراک (endpoint یکتا + کلیدها).
+- `backend/src/services/pushService.js` — `sendPushToUser` / `notifyPushNewMessage` (پاک‌سازی endpointهای ۴۰۴/۴۱۰).
+- `backend/src/routes/push.js` — `GET /api/push/public-key`, `POST /subscribe`, `POST /unsubscribe`, `GET /status`.
+
+### فایل‌های تغییریافته
+- `frontend/src/hooks/useChat.js` — جایگزینی توست Category B با استور، هیدریت در `fetchNotifications`، پاک‌سازی استور در `disconnectSocket`، حذف `isDmRoom` بی‌استفاده.
+- `frontend/src/components/Chat.jsx` — حذف `NotificationDropdown`، افزودن `NotificationPanel`، بج از استور، هندلرهای انتخاب/خواندن‌همه، شنونده‌های کلیک، پارامترهای `?room`/`?dm`.
+- `frontend/src/pages/Settings.jsx` — سوییچ‌های پنل درون‌برنامه‌ای و پوش + `togglePush`.
+- `frontend/src/lib/uiPrefs.js` — کلیدهای `inAppNotifications`, `push`.
+- `frontend/vite.config.js` — `workbox.importScripts: ['push-sw.js']` و `globIgnores` شامل `push-sw.js`.
+- `backend/src/routes/messages.js` — فراخوانی fire-and-forget `notifyPushNewMessage` برای هر عضو (با `.catch`).
+- `backend/src/server.js` — mount کردن `app.use('/api/push', pushRouter)`.
+
+### متغیرهای محیطی (VAPID)
+- `backend/.env`: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`. نمونه در `backend/.env.example`.
+- `frontend/.env` و `.env.production`: `VITE_VAPID_PUBLIC_KEY`. نمونه در `frontend/.env.example`.
+- نکته: کلیدهای واقعی داخل `.env`ها هستند (gitignored) و نباید کامیت شوند. برای محیط جدید با `npx web-push generate-vapid-keys` کلید تازه بسازید. سرور بدون این کلیدها پوش را بی‌صدا رد می‌کند (`pushEnabled()` → `false`).
+
+### وضعیت تست
+- `npm run build` (frontend) موفق؛ `dist/sw.js` شامل `importScripts` و ارجاع به `push-sw.js` است و فایل در `dist` کپی می‌شود.
+- `node --check` روی فایل‌های بک‌اند جدید/تغییریافته پاس شد.
+- `eslint` فقط روی فایل‌های جدید پاک است؛ هشدارهای `useChat.js` و خطاهای `Settings.jsx`/`Profile.jsx`/`useWebRTC.js`/فایل‌های بازی از قبل موجود بودند و به این تغییرات مربوط نیستند.
+
+### گام‌های بعدی پیشنهادی
+- اجرای واقعی پوش روی HTTPS (چون فقط secure context پوش را پشتیبانی می‌کند؛ localhost هم مجاز است).
+- تست دستی: پیام از اتاق دیگر با تب غیرفوکوس → هم صدا/اعلان مرورگر، هم کارت پنل؛ کلیک روی کارت و روی اعلان پوش → پیمایش درست.
+- در صورت نیاز، انتقال سوییچ‌های اعلان به سمت سرور (ذخیره‌ی ترجیحات پوش در پروفایل کاربر) به‌جای `localStorage`.
+
