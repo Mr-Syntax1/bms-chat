@@ -61,7 +61,10 @@ export async function sendPushToUser(userId, payload, { pruneStale = true } = {}
       };
 
       try {
-        const res = await webpush.sendNotification(pushSubscription, body, { TTL: 60 * 60 * 12 });
+        const res = await webpush.sendNotification(pushSubscription, body, {
+          TTL: 60,
+          urgency: 'high',
+        });
         sent += 1;
         results.push({ endpoint: sub.endpoint, status: res?.statusCode ?? 201, ok: true });
       } catch (err) {

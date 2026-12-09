@@ -78,16 +78,6 @@ messagesRouter.post('/send', async (req, res) => {
     const { room, text, type, fileUrl, fileName, fileType, fileSize, replyTo } = req.body;
     if (!room) return res.status(400).json({ error: 'نام اتاق الزامی است.' });
 
-    const roomDoc = await Room.findOne({ name: room });
-    if (!roomDoc) return res.status(404).json({ error: 'اتاق پیدا نشد.' });
-
-    if (roomDoc.isPrivate) {
-      if (!roomDoc.isMember(req.userId)) return res.status(403).json({ error: 'شما عضو این اتاق نیستید.' });
-    } else if (!roomDoc.isMember(req.userId)) {
-      roomDoc.members.push({ userId: req.userId, role: 'member' });
-      await roomDoc.save();
-    }
-
     const safeText = typeof text === 'string' ? text.trim() : '';
     const safeFileUrl = typeof fileUrl === 'string' && fileUrl.trim() ? fileUrl.trim() : null;
     const safeFileName = typeof fileName === 'string' ? fileName.trim() : null;
@@ -98,30 +88,40 @@ messagesRouter.post('/send', async (req, res) => {
     if (!safeText && !isFileMessage) return res.status(400).json({ error: 'پیام خالی است.' });
     if (safeText.length > 500) return res.status(400).json({ error: 'پیام طولانی است.' });
 
-    // Fetch sender's avatarIndex for real-time payload
-    const sender = await User.findById(req.userId).select('avatarIndex').lean();
-    const senderAvatarIndex = sender?.avatarIndex ?? null;
+    const safeReplyTo = typeof replyTo === 'string' && replyTo.trim() ? replyTo.trim() : null;
+    const [roomDoc, sender] = await Promise.all([
+      Room.findOne({ name: room }),
+      User.findById(req.userId).select('avatarIndex').lean(),
+    ]);
 
-    const saved = await Message.create({
-      text: safeText, sender: req.username, senderId: req.userId,
-      type: isFileMessage ? 'file' : 'message', fileUrl: safeFileUrl,
-      fileName: safeFileName, fileType: safeFileType, fileSize: safeFileSize, room,
-      replyTo: typeof replyTo === 'string' && replyTo.trim() ? replyTo.trim() : null,
-    });
+    if (!roomDoc) return res.status(404).json({ error: 'اتاق پیدا نشد.' });
 
-    let replyPreview = null;
-    if (saved.replyTo) {
-      const replied = await Message.findById(saved.replyTo).select('text sender type fileName').lean();
-      if (replied) {
-        replyPreview = {
-          id: replied._id.toString(),
-          text: replied.text,
-          sender: replied.sender,
-          type: replied.type,
-          fileName: replied.fileName,
-        };
-      }
+    if (roomDoc.isPrivate) {
+      if (!roomDoc.isMember(req.userId)) return res.status(403).json({ error: 'شما عضو این اتاق نیستید.' });
+    } else if (!roomDoc.isMember(req.userId)) {
+      roomDoc.members.push({ userId: req.userId, role: 'member' });
+      await roomDoc.save();
     }
+
+    const [saved, replied] = await Promise.all([
+      Message.create({
+        text: safeText, sender: req.username, senderId: req.userId,
+        type: isFileMessage ? 'file' : 'message', fileUrl: safeFileUrl,
+        fileName: safeFileName, fileType: safeFileType, fileSize: safeFileSize, room,
+        replyTo: safeReplyTo,
+      }),
+      safeReplyTo
+        ? Message.findById(safeReplyTo).select('text sender type fileName').lean()
+        : Promise.resolve(null),
+    ]);
+
+    const replyPreview = replied ? {
+      id: replied._id.toString(),
+      text: replied.text,
+      sender: replied.sender,
+      type: replied.type,
+      fileName: replied.fileName,
+    } : null;
 
     const message = {
       id: saved._id.toString(), text: saved.text, sender: saved.sender,
@@ -130,24 +130,38 @@ messagesRouter.post('/send', async (req, res) => {
       room, createdAt: saved.createdAt.toISOString(),
       time: new Date(saved.createdAt).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }),
       readBy: [],
-      avatarIndex: senderAvatarIndex,
+      avatarIndex: sender?.avatarIndex ?? null,
       replyTo: saved.replyTo || null,
       replyPreview,
       reactions: [],
     };
 
     const channelName = getChannelName(room);
-    // تغییر: استفاده از publish به جای trigger. Ably خودش JSON می‌کند.
     await ably.channels.get(channelName).publish('new-message', message);
 
-    if (roomDoc) {
-      const isDm = room.startsWith('dm_');
-      const preview = safeText.slice(0, 120) || safeFileName || 'فایل';
+    const isDm = room.startsWith('dm_');
+    const preview = safeText.slice(0, 120) || safeFileName || 'فایل';
+    const recipients = roomDoc.members
+      .map((member) => member?.userId ?? member)
+      .filter((memberId) => String(memberId) !== req.userId);
 
-      for (const member of roomDoc.members) {
-        const memberId = member?.userId ?? member;
-        if (String(memberId) === req.userId) continue;
+    if (pushEnabled()) {
+      for (const memberId of recipients) {
+        notifyPushNewMessage({
+          userId: memberId,
+          senderName: req.username,
+          body: preview,
+          roomName: room,
+          senderId: req.userId,
+          isDm,
+        }).catch((pushErr) => {
+          console.warn('[Push] notify failed:', pushErr?.message || pushErr);
+        });
+      }
+    }
 
+    await Promise.all(recipients.map(async (memberId) => {
+      try {
         const notification = await Notification.create({
           userId: memberId, senderId: req.userId, senderName: req.username,
           roomName: room, messagePreview: preview, isRead: false,
@@ -159,22 +173,10 @@ messagesRouter.post('/send', async (req, res) => {
           roomName: room, messagePreview: preview,
           createdAt: notification.createdAt,
         });
-
-        // Level 2: Push برای وقتی که مرورگر بسته است. خطا هرگز نباید ارسال پیام را بشکند.
-        if (pushEnabled()) {
-          notifyPushNewMessage({
-            userId: memberId,
-            senderName: req.username,
-            body: preview,
-            roomName: room,
-            senderId: req.userId,
-            isDm,
-          }).catch((pushErr) => {
-            console.warn('[Push] notify failed:', pushErr?.message || pushErr);
-          });
-        }
+      } catch (notificationErr) {
+        console.warn('[Notification] delivery failed:', notificationErr?.message || notificationErr);
       }
-    }
+    }));
 
     res.json({ success: true, message });
   } catch (err) {
