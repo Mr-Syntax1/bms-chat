@@ -2214,3 +2214,27 @@ NPCها و دکورهای جنگل (چادر/سنگ/کنده) برخورد ند�
 - Push در iOS فقط برای وب‌اپ نصب‌شده روی Home Screen با iOS 16.4+ پشتیبانی می‌شود.
 - آزمون واقعی روی دستگاه‌های Windows/Android/iOS در این محیط انجام‌پذیر نبود؛ پس رفع قطعی نمایش در هر OS هنوز نیازمند اجرای تست روی دستگاه و بررسی log جدید است.
 
+## §۱۹. فیکس اعلان تکراری، نام PWA و صدای سفارشی
+
+### مشکلات و ریشه‌ها
+1. اعلان پیام از دو مسیر Ably اجرا می‌شد: رویداد `new-message` یک Notification سیستمی می‌ساخت و `new-notification` نیز از استور مسیر اعلان دیگری داشت؛ پوش هم مستقلاً از Service Worker اعلان نشان می‌دهد.
+2. Manifest نام `BMS Real-time Chat` و short name برابر `BMS Chat` داشت؛ برای نصب PWA به `BMS Chat` و `BMS` یکسان شد. نمایش نام به سیستم‌عامل و اجرای نسخه نصب‌شده نیز وابسته است.
+3. صداهای قبلی با Web Audio beep ساخته می‌شدند یا از مسیرهای پراکنده پخش می‌شدند.
+
+### تغییرات
+- `frontend/src/lib/notificationSound.js`: پخش `/sounds/phone/NOTIF.mp3` با ولوم `0.35`، رعایت کلید ذخیره‌شده‌ی `notificationSound` و دریافت پیام `PLAY_NOTIFICATION_SOUND` از Service Worker.
+- `frontend/src/App.jsx`: مقداردهی listener صدای Service Worker.
+- `frontend/public/push-sw.js`: بعد از نمایش push، پیام پخش صدا را به یک صفحه‌ی باز ارسال می‌کند و صدای پیش‌فرض سیستم را خاموش می‌کند.
+- `frontend/src/hooks/useChat.js`: حذف اعلان سیستمی تکراری از رویداد `new-message`؛ پنل درون‌برنامه از `new-notification` باقی است.
+- `frontend/src/stores/notificationStore.js`: حذف مسیر Notification سیستمی؛ صدای Ably هنگام فعال‌بودن پوش خاموش می‌شود تا صدای push دوباره پخش نشود.
+- `frontend/src/lib/browserNotifications.js`: نمایش صفحه‌ای فقط وقتی سند visible است.
+- `frontend/src/pages/Settings.jsx`: سوییچ «صدای اعلان» و ذخیره در localStorage به کلید `notificationSound`؛ راهنمای اجرای PWA نصب‌شده برای نام BMS Chat.
+- `frontend/vite.config.js`: نام، short name، scope، زبان، جهت و metadata نصب PWA تنظیم شد.
+- `backend/src/routes/push.js`: پیش از ثبت subscription، اشتراک‌های پیشین همان کاربر حذف می‌شوند؛ در نتیجه این endpoint عمداً فقط یک اشتراک فعال برای هر کاربر نگه می‌دارد.
+
+### تست
+1. از مسیر `frontend` دستور `npm run build` اجرا شد؛ تست واقعی دریافت پوش، صدای دستگاه و عنوان اعلان در Windows/Chrome نیازمند اجرای نصب‌شده روی دستگاه است.
+2. در Settings صدا را خاموش/روشن کنید؛ هنگام روشن بودن باید فایل `NOTIF.mp3` با ولوم ۳۵٪ پخش شود.
+3. برای بررسی نام برنامه، PWA نصب‌شده را از آیکون خودش باز کنید؛ تب معمولی Chrome ممکن است نام مرورگر را نشان دهد.
+
+

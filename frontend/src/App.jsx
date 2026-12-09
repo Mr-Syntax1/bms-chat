@@ -16,6 +16,7 @@ import HalloweenBackground from './components/HalloweenBackground';
 import LoadingSpinner from './components/LoadingSpinner';
 import { loadUiPrefs, applyUiPrefs, subscribeUiPrefs } from './lib/uiPrefs';
 import { ensurePushSubscription } from './lib/pushNotifications';
+import { initNotificationSound } from './lib/notificationSound';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -87,6 +88,8 @@ function App() {
     applyUiPrefs(uiPrefs);
     return subscribeUiPrefs(setUiPrefs);
   }, []);
+
+  useEffect(() => initNotificationSound(), []);
 
   // اتصال Ably یک‌بار در سطح App (نه در Chat) تا با تغییر مسیر قطع نشود.
   // فقط بعد از مشخص شدن کاربر اجرا می‌شود؛ پس currentUserRef پیش از presence پر است.

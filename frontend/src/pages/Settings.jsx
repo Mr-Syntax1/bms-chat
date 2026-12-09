@@ -5,6 +5,7 @@ import Avatar from '../components/Avatar';
 import { loadUiPrefs, saveUiPrefs } from '../lib/uiPrefs';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { pushSupported, subscribeToPush, unsubscribeFromPush, sendTestPush } from '../lib/pushNotifications';
+import useNotificationStore from '../stores/notificationStore';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -420,6 +421,9 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
     };
 
     const [prefs, setPrefs] = useState(loadUiPrefs);
+    const [soundEnabled, setSoundEnabled] = useState(() =>
+        localStorage.getItem('notificationSound') !== 'false' && loadUiPrefs().sound !== false
+    );
     const [notifPerm, setNotifPerm] = useState(
         typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'
     );
@@ -432,6 +436,13 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
         });
     };
 
+    const toggleNotificationSound = (value) => {
+        localStorage.setItem('notificationSound', String(value));
+        setSoundEnabled(value);
+        updatePref('sound', value);
+        useNotificationStore.getState().setSoundEnabled(value);
+    };
+
     const toggleNotifications = async (value) => {
         if (!value) return updatePref('notifications', false);
         if (notifPerm === 'unsupported') {
@@ -442,7 +453,6 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
         setNotifPerm(perm);
         if (perm === 'granted') {
             updatePref('notifications', true);
-            new Notification('اعلان‌ها فعال شد', { body: 'از این پس پیام‌های جدید را اینجا می‌بینید.' });
         } else {
             updatePref('notifications', false);
             sileo.error({
@@ -881,9 +891,12 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
                                     </button>
                                 </SettingItem>
                             )}
-                            <SettingItem icon="volume" label="صدای پیام" description="پخش صدا هنگام دریافت پیام">
-                                <Toggle checked={prefs.sound} onChange={(v) => updatePref('sound', v)} label="صدای پیام" />
+                            <SettingItem icon="volume" label="صدای اعلان" description="پخش صدای سفارشی با بلندی ۳۵٪">
+                                <Toggle checked={soundEnabled} onChange={toggleNotificationSound} label="صدای اعلان" />
                             </SettingItem>
+                            <p className="px-3 text-[11px] leading-5 text-surface-500">
+                                برای نمایش نام BMS Chat در اعلان‌ها، برنامه را از آیکون نصب‌شده باز کنید، نه از مرورگر Chrome.
+                            </p>
                             <SettingItem icon="text" label="نمایش متن پیام" description="نمایش محتوای پیام در اعلان">
                                 <Toggle checked={prefs.preview} onChange={(v) => updatePref('preview', v)} label="نمایش متن پیام" />
                             </SettingItem>

@@ -25,6 +25,7 @@ self.addEventListener('push', (event) => {
     lang: 'fa',
     renotify: false,
     requireInteraction: true,
+    silent: true,
     data: {
       roomId: data.roomId || null,
       senderId: data.senderId || null,
@@ -33,12 +34,16 @@ self.addEventListener('push', (event) => {
   };
 
   event.waitUntil(
-    self.registration.showNotification(title, options)
-      .then(() => console.info('[PushSW] Notification shown'))
-      .catch((err) => {
-        console.error('[PushSW] showNotification failed:', err);
-        throw err;
-      })
+    (async () => {
+      await self.registration.showNotification(title, options);
+      console.info('[PushSW] Notification shown');
+      const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      const client = clients.find((item) => item.focused) || clients[0];
+      client?.postMessage({ type: 'PLAY_NOTIFICATION_SOUND' });
+    })().catch((err) => {
+      console.error('[PushSW] showNotification failed:', err);
+      throw err;
+    })
   );
 });
 

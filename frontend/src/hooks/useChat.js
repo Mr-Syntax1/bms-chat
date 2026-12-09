@@ -15,7 +15,6 @@ import {
   unsubscribeFromPresence,
   getChannel,
 } from '../lib/ably';
-import { notifyIncomingMessage } from '../lib/notify';
 import useNotificationStore from '../stores/notificationStore';
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -497,16 +496,6 @@ export function useChat() {
 
       on('new-message', (msg) => {
         if (!msg) return;
-        const currentUserId = currentUserRef.current?.id;
-        const senderId = msg.senderId ?? msg.userId;
-
-        if (senderId && currentUserId && String(senderId) !== String(currentUserId)) {
-          notifyIncomingMessage({
-            sender: msg.sender || msg.username || 'کاربر ناشناس',
-            text: msg.text || (msg.type === 'file' ? 'فایل جدید' : 'پیام جدید'),
-          });
-        }
-
         if (msg.room && msg.room !== currentRoomRef.current) return;
 
         setMessages((prev) => {

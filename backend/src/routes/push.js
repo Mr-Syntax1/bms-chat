@@ -43,17 +43,16 @@ pushRouter.post('/subscribe', async (req, res) => {
 
     const userAgent = req.headers['user-agent']?.slice(0, 255) || null;
 
-    await PushSubscription.findOneAndUpdate(
-      { endpoint },
-      {
-        userId: req.userId,
-        endpoint,
-        keys: { p256dh, auth },
-        userAgent,
-        lastUsedAt: new Date(),
-      },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
-    );
+    await PushSubscription.deleteMany({ userId: req.userId });
+
+    const newSubscription = new PushSubscription({
+      userId: req.userId,
+      endpoint,
+      keys: { p256dh, auth },
+      userAgent,
+      lastUsedAt: new Date(),
+    });
+    await newSubscription.save();
 
     res.json({ success: true });
   } catch (err) {

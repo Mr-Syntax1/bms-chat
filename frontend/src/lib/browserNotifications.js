@@ -27,7 +27,7 @@ export async function requestNotificationPermission() {
 }
 
 export function showBrowserNotification({ title, body, roomId, senderId, url }) {
-  if (!canShowBrowserNotification()) return null;
+  if (!canShowBrowserNotification() || document.visibilityState !== 'visible') return null;
 
   try {
     const targetUrl = url || (roomId ? `/chat?room=${encodeURIComponent(roomId)}` : '/chat');

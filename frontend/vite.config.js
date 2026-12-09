@@ -47,13 +47,18 @@ export default defineConfig(({ mode }) => {
         },
 
         manifest: {
-          name: 'BMS Real-time Chat',
-          short_name: 'BMS Chat',
+          name: 'BMS Chat',
+          short_name: 'BMS',
           description: 'با دوستان خود در اتاق‌های عمومی و خصوصی چت کنید. تماس تصویری، بازی سه‌بعدی و امکانات بیشتر.',
           theme_color: '#6366f1',
           background_color: '#0f172a',
           display: 'standalone',
           start_url: '/',
+          scope: '/',
+          lang: 'fa',
+          dir: 'rtl',
+          orientation: 'any',
+          categories: ['social', 'communication'],
 
           icons: [
             {

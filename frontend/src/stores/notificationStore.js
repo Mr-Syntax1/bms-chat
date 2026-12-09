@@ -1,12 +1,12 @@
 import { create } from 'zustand';
 import { playNotificationSound } from '../lib/notificationSound';
-import { canShowBrowserNotification, showBrowserNotification } from '../lib/browserNotifications';
 import { loadUiPrefs, saveUiPrefs } from '../lib/uiPrefs';
 
 const NOTIFICATION_LIMIT = 50;
 
 const persistSound = (enabled) => {
   try {
+    localStorage.setItem('notificationSound', String(enabled));
     saveUiPrefs({ ...loadUiPrefs(), sound: enabled });
   } catch {
     /* ignore */
@@ -17,7 +17,7 @@ const useNotificationStore = create((set, get) => ({
   notifications: [],
   unreadCount: 0,
   // پیش‌فرض‌ها از ترجیحات دستگاه خوانده می‌شوند
-  soundEnabled: loadUiPrefs().sound !== false,
+  soundEnabled: localStorage.getItem('notificationSound') !== 'false' && loadUiPrefs().sound !== false,
 
   addNotification: (notification, options = {}) => {
     if (!notification) return null;
@@ -57,16 +57,8 @@ const useNotificationStore = create((set, get) => ({
 
     if (!added) return null;
 
-    if (!options.silent) {
-      if (get().soundEnabled && !document.hasFocus()) playNotificationSound();
-      if (!document.hasFocus() && canShowBrowserNotification()) {
-        showBrowserNotification({
-          title: newNotif.title,
-          body: newNotif.body,
-          roomId: newNotif.roomId,
-          senderId: newNotif.senderId,
-        });
-      }
+    if (!options.silent && get().soundEnabled && !loadUiPrefs().push && !document.hasFocus()) {
+      playNotificationSound();
     }
 
     return newNotif;
