@@ -2189,3 +2189,28 @@ NPCها و دکورهای جنگل (چادر/سنگ/کنده) برخورد ند�
 - `node --check` روی `pushService.js` و `push.js` پاس؛ ماژول سرویس با env درست بارگذاری و exportها تأیید شدند.
 - `dist/sw.js` همچنان `importScripts("push-sw.js")` و listener پوش را دارد.
 
+
+## §۱۷. بررسی و فیکس اعلان‌های سیستمی
+
+### یافته‌های بررسی
+- نسخه‌ی زنده‌ی `/sw.js` شامل `importScripts("push-sw.js")` در ابتدای callback تولیدشده‌ی Workbox است؛ فایل push handler زنده با نسخه‌ی source یکسان بود و handler دوم push دیده نشد.
+- هر دو آیکون `/pwa-192x192.png` و `/pwa-512x512.png` در زمان بررسی HTTP 200 دادند.
+- کلید عمومی VAPID در `backend/.env`، `frontend/.env` و `frontend/.env.production` موجود و دقیقاً یکسان بود؛ کلید خصوصی و subject بک‌اند نیز موجود بودند. مقادیر کلید در این گزارش عمداً درج نشده‌اند.
+- بک‌اند payload را با `JSON.stringify` ارسال می‌کند و خطاهای `sendNotification` را ثبت می‌کند؛ فرانت اشتراک را با `userVisibleOnly: true` و تبدیل base64url می‌سازد. تداخلی از Ably پیدا نشد.
+- از کد/بررسی HTTP به‌تنهایی نمی‌توان شکست واقعی نمایش روی OS را قطعی کرد. نقص قطعی کد این بود که اعلان‌های پیام tag ثابتِ اتاق و `renotify: true` داشتند (اعلان قبلی جایگزین می‌شد) و شکست `showNotification()` در Service Worker گزارش نمی‌شد.
+
+### تغییرات انجام‌شده
+- `frontend/public/push-sw.js`: ثبت رویداد push و خطاهای parse/نمایش؛ URL مطلق برای icon/badge؛ خاموش‌کردن `renotify`؛ حذف tag ثابت؛ فعال‌کردن `requireInteraction`؛ خطا بعد از log دوباره throw می‌شود تا Promise رویداد نیز شکست را منعکس کند.
+- `backend/src/services/pushService.js`: حذف tag ثابت اتاق از payload پیام؛ قالب JSON و ثبت خطای ارسال backend حفظ شدند.
+
+### چطور تست کنیم
+1. فرانت را build و deploy کنید تا Service Worker جدید منتشر شود، سپس از DevTools → Application → Service Workers آن را Update کنید.
+2. از Settings گزینه‌ی «ارسال تست» را بزنید.
+3. کنسول Service Worker را بررسی کنید: باید `[PushSW] Push event received` و سپس `Notification shown` یا خطای دقیق `showNotification failed` دیده شود.
+4. بررسی کنید اعلان در Windows Action Center یا Android tray ظاهر شود. برای iOS: iOS 16.4+، افزودن وب‌اپ به Home Screen و مجوز همان وب‌اپ لازم است.
+
+### محدودیت‌ها
+- تنظیمات OS همچنان می‌توانند نمایش را مسدود کنند؛ Focus Assist/تنظیمات اعلان Windows و مجوزهای اپ/مرورگر Android باید بررسی شوند.
+- Push در iOS فقط برای وب‌اپ نصب‌شده روی Home Screen با iOS 16.4+ پشتیبانی می‌شود.
+- آزمون واقعی روی دستگاه‌های Windows/Android/iOS در این محیط انجام‌پذیر نبود؛ پس رفع قطعی نمایش در هر OS هنوز نیازمند اجرای تست روی دستگاه و بررسی log جدید است.
+

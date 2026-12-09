@@ -2,22 +2,29 @@
 // با گزینه‌ی importScripts در vite.config.js وارد می‌شود.
 
 self.addEventListener('push', (event) => {
-  let data;
+  console.info('[PushSW] Push event received');
+
+  let data = {};
   try {
-    data = event.data ? event.data.json() : {};
-  } catch {
-    data = { body: event.data ? event.data.text() : '' };
+    if (event.data) data = event.data.json();
+  } catch (err) {
+    console.error('[PushSW] Invalid JSON payload:', err);
+    try {
+      data = { body: event.data?.text() || '' };
+    } catch (textError) {
+      console.error('[PushSW] Could not read payload text:', textError);
+    }
   }
 
   const title = data.title || 'پیام جدید';
   const options = {
     body: data.body || '',
-    icon: data.icon || '/pwa-192x192.png',
-    badge: data.badge || '/pwa-192x192.png',
+    icon: new URL(data.icon || '/pwa-192x192.png', self.location.origin).href,
+    badge: new URL(data.badge || '/pwa-192x192.png', self.location.origin).href,
     dir: 'rtl',
     lang: 'fa',
-    tag: data.tag || (data.roomId ? `chat-${data.roomId}` : 'chat-message'),
-    renotify: true,
+    renotify: false,
+    requireInteraction: true,
     data: {
       roomId: data.roomId || null,
       senderId: data.senderId || null,
@@ -25,7 +32,14 @@ self.addEventListener('push', (event) => {
     },
   };
 
-  event.waitUntil(self.registration.showNotification(title, options));
+  event.waitUntil(
+    self.registration.showNotification(title, options)
+      .then(() => console.info('[PushSW] Notification shown'))
+      .catch((err) => {
+        console.error('[PushSW] showNotification failed:', err);
+        throw err;
+      })
+  );
 });
 
 self.addEventListener('notificationclick', (event) => {

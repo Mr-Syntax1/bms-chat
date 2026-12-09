@@ -104,7 +104,6 @@ export async function notifyPushNewMessage({
     roomId: roomName,
     senderId,
     url,
-    tag: roomName ? `chat-${roomName}` : 'chat-message',
     icon: '/pwa-192x192.png',
   });
 }
