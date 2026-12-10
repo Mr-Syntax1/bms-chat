@@ -25,9 +25,9 @@ export function pushEnabled() {
   return Boolean(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY);
 }
 
-// endpointهای ۴۰۴/۴۱۰ یعنی اشتراک باطل شده. ۴۰۰/۴۰۳ هم اگر بعد از چند تلاش
-// تکرار شدند معمولاً یعنی کلید VAPID عوض شده و این اشتراک دیگر معتبر نیست.
-const STALE_STATUS = new Set([400, 403, 404, 410]);
+// فقط ۴۰۴/۴۱۰ یعنی خود اشتراک باطل شده. ۴۰۰/۴۰۳ ممکن است خطای پیکربندی
+// (VAPID/کلید/پیام) باشد؛ برای عیب‌یابی حذف نمی‌کنیم.
+const STALE_STATUS = new Set([404, 410]);
 
 function logPushError(endpoint, err) {
   const status = err?.statusCode ?? 'n/a';
@@ -35,6 +35,13 @@ function logPushError(endpoint, err) {
   console.warn(
     `[Push] send failed status=${status} endpoint=${String(endpoint).slice(0, 48)}… ${body}`
   );
+  if (status === 403) {
+    console.error('[Push] 403 usually means a VAPID key/subject mismatch; keeping subscription for diagnostics');
+  } else if (status === 400) {
+    console.error('[Push] 400 usually means a bad subscription/payload; keeping subscription for diagnostics');
+  } else if (status === 404 || status === 410) {
+    console.warn('[Push] subscription is gone; it will be pruned');
+  }
 }
 
 // ارسال Push به همه‌ی دستگاه‌های یک کاربر. endpointهای منقضی پاک می‌شوند.

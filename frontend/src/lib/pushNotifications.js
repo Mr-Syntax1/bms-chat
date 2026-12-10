@@ -50,37 +50,69 @@ export async function getExistingPushSubscription() {
 }
 
 export async function subscribeToPush() {
-  if (!pushSupported()) return { error: 'unsupported' };
+  if (!pushSupported()) {
+    console.error('[Push] subscribeToPush: not supported');
+    return { success: false, error: 'unsupported' };
+  }
 
   const permission = notificationPermission() === 'granted'
     ? 'granted'
     : await requestNotificationPermission();
-  if (permission !== 'granted') return { error: 'permission-denied' };
+  if (permission !== 'granted') {
+    console.error('[Push] subscribeToPush: permission not granted:', permission);
+    return { success: false, error: 'permission-denied' };
+  }
 
   const reg = await getRegistration();
-  if (!reg) return { error: 'no-service-worker' };
+  if (!reg) {
+    console.error('[Push] subscribeToPush: service worker not ready');
+    return { success: false, error: 'no-service-worker' };
+  }
 
-  let subscription = await getExistingPushSubscription();
-  if (!subscription) {
-    try {
+  try {
+    let subscription = await reg.pushManager.getSubscription();
+
+    // اگر اشتراک قدیمی با کلید VAPID دیگری ساخته شده باشد، ارسال پوش همیشه
+    // با خطای 403 رد می‌شود. پس همان‌جا آن را کنار می‌گذاریم.
+    if (subscription && !subscriptionMatchesVapid(subscription)) {
+      console.warn('[Push] Existing subscription has a different VAPID key; recreating');
+      try {
+        await subscription.unsubscribe();
+      } catch {
+        /* ignore */
+      }
+      subscription = null;
+    }
+
+    if (!subscription) {
       subscription = await reg.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
       });
-    } catch (err) {
-      return { error: err?.message || 'subscribe-failed' };
+      console.info('[Push] New subscription created');
     }
-  }
 
-  try {
-    const res = await apiRequest(`${BACKEND_URL}/api/push/subscribe`, {
-      method: 'POST',
-      body: JSON.stringify({ subscription: subscription.toJSON() }),
-    });
-    if (res?.error) return { error: res.error };
-    return { success: true, subscription };
+    try {
+      const res = await apiRequest(`${BACKEND_URL}/api/push/subscribe`, {
+        method: 'POST',
+        body: JSON.stringify({ subscription: subscription.toJSON() }),
+      });
+      if (res?.error) {
+        console.error('[Push] Backend rejected subscription:', res.error);
+        return { success: false, error: res.error };
+      }
+      return { success: true, subscription };
+    } catch (err) {
+      console.error('[Push] Backend subscribe failed:', err?.message || err);
+      return {
+        success: false,
+        error: err?.message || 'server-error',
+        details: err?.data,
+      };
+    }
   } catch (err) {
-    return { error: err?.message || 'server-error' };
+    console.error('[Push] Subscription failed:', err?.name, err?.message);
+    return { success: false, error: err?.name || 'subscribe-failed', details: err?.message };
   }
 }
 
@@ -123,56 +155,65 @@ function subscriptionMatchesVapid(subscription) {
 // خودترمیمی: اگر کاربر پوش را روشن کرده ولی اشتراک مرورگر نیست/باطل/با کلید
 // دیگری ساخته شده، اشتراک را تازه می‌سازد و به سرور می‌فرستد. بی‌صدا کار می‌کند.
 export async function ensurePushSubscription() {
-  if (!pushSupported()) return { skipped: true };
-  if (notificationPermission() !== 'granted') return { skipped: true };
-
-  const existing = await getExistingPushSubscription();
-  if (existing && subscriptionMatchesVapid(existing)) {
-    // حتی اگر معتبر است، برای اطمینان سرور را همگام نگه می‌داریم
-    try {
-      await apiRequest(`${BACKEND_URL}/api/push/subscribe`, {
-        method: 'POST',
-        body: JSON.stringify({ subscription: existing.toJSON() }),
-      });
-    } catch {
-      /* ignore */
-    }
-    return { success: true, reused: true };
+  if (!pushSupported()) {
+    console.warn('[Push] ensurePush: unsupported');
+    return { success: false, error: 'unsupported' };
   }
-
-  // اشتراک قدیمی/ناسازگار را پاک کن و از نو بساز
-  if (existing) {
-    try {
-      await existing.unsubscribe();
-    } catch {
-      /* ignore */
-    }
+  if (notificationPermission() !== 'granted') {
+    return { skipped: true, error: 'permission-not-granted' };
   }
-
-  const reg = await getRegistration();
-  if (!reg) return { skipped: true };
 
   try {
-    const subscription = await reg.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
-    });
-    await apiRequest(`${BACKEND_URL}/api/push/subscribe`, {
-      method: 'POST',
-      body: JSON.stringify({ subscription: subscription.toJSON() }),
-    });
-    return { success: true, recreated: true };
+    const existing = await getExistingPushSubscription();
+
+    if (existing && subscriptionMatchesVapid(existing)) {
+      // حتی اگر معتبر است، برای اطمینان سرور را همگام نگه می‌داریم
+      try {
+        await apiRequest(`${BACKEND_URL}/api/push/subscribe`, {
+          method: 'POST',
+          body: JSON.stringify({ subscription: existing.toJSON() }),
+        });
+      } catch (err) {
+        console.error('[Push] ensurePush: server sync failed:', err?.message || err);
+        return { success: false, error: err?.message || 'server-error', details: err?.data };
+      }
+      return { success: true, reused: true };
+    }
+
+    // اشتراک قدیمی/ناسازگار را پاک کن و از نو بساز
+    if (existing) {
+      console.warn('[Push] ensurePush: VAPID mismatch; recreating subscription');
+      try {
+        await existing.unsubscribe();
+      } catch {
+        /* ignore */
+      }
+    }
+
+    return await subscribeToPush();
   } catch (err) {
-    return { error: err?.message || 'subscribe-failed' };
+    console.error('[Push] ensurePushSubscription failed:', err);
+    return { success: false, error: err?.name || 'ensure-failed', details: err?.message };
   }
 }
 
 // ارسال پوش تستی به دستگاه‌های کاربر (برای عیب‌یابی)
 export async function sendTestPush() {
   try {
-    const res = await apiRequest(`${BACKEND_URL}/api/push/test`, { method: 'POST' });
-    return res;
+    const data = await apiRequest(`${BACKEND_URL}/api/push/test`, { method: 'POST' });
+    return {
+      success: true,
+      sent: data?.sent ?? 0,
+      failed: data?.failed ?? 0,
+      results: Array.isArray(data?.results) ? data.results : [],
+      skipped: Boolean(data?.skipped),
+    };
   } catch (err) {
-    return { error: err?.message || 'test-failed', status: err?.status };
+    return {
+      success: false,
+      error: err?.message || 'test-failed',
+      status: err?.status,
+      details: err?.data,
+    };
   }
 }

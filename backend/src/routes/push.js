@@ -43,16 +43,24 @@ pushRouter.post('/subscribe', async (req, res) => {
 
     const userAgent = req.headers['user-agent']?.slice(0, 255) || null;
 
-    await PushSubscription.deleteMany({ userId: req.userId });
-
-    const newSubscription = new PushSubscription({
-      userId: req.userId,
-      endpoint,
-      keys: { p256dh, auth },
-      userAgent,
-      lastUsedAt: new Date(),
-    });
-    await newSubscription.save();
+    // هر دستگاه endpoint خودش را دارد؛ به‌جای پاک‌کردن همه‌ی اشتراک‌های کاربر،
+    // فقط همین endpoint را به‌روزرسانی/ثبت می‌کنیم تا دستگاه‌های دیگر حذف نشوند.
+    const existing = await PushSubscription.findOne({ endpoint });
+    if (existing) {
+      existing.userId = req.userId;
+      existing.keys = { p256dh, auth };
+      existing.userAgent = userAgent;
+      existing.lastUsedAt = new Date();
+      await existing.save();
+    } else {
+      await PushSubscription.create({
+        userId: req.userId,
+        endpoint,
+        keys: { p256dh, auth },
+        userAgent,
+        lastUsedAt: new Date(),
+      });
+    }
 
     res.json({ success: true });
   } catch (err) {

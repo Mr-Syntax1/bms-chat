@@ -5,6 +5,8 @@ import Avatar from '../components/Avatar';
 import { loadUiPrefs, saveUiPrefs } from '../lib/uiPrefs';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { authHeader } from '../lib/authToken';
+import { detectPushSupport } from '../lib/detectPushSupport';
+import IOSInstallGuide from '../components/IOSInstallGuide';
 import { pushSupported, subscribeToPush, unsubscribeFromPush, sendTestPush } from '../lib/pushNotifications';
 import useNotificationStore from '../stores/notificationStore';
 
@@ -466,8 +468,19 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
         }
     };
 
+    const pushSupport = detectPushSupport();
+    const pushAvailable = pushSupport.supported && pushSupported();
     const [pushBusy, setPushBusy] = useState(false);
-    const pushAvailable = pushSupported();
+    const [showIOSGuide, setShowIOSGuide] = useState(false);
+    const [subStatus, setSubStatus] = useState(null);
+
+    const refreshPushStatus = useCallback(() => {
+        api('/api/push/status').then(setSubStatus).catch(() => {});
+    }, []);
+
+    useEffect(() => {
+        if (pushAvailable && prefs.push === true) refreshPushStatus();
+    }, [pushAvailable, prefs.push, refreshPushStatus]);
 
     const togglePush = async (value) => {
         if (pushBusy) return;
@@ -475,6 +488,7 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
             setPushBusy(true);
             await unsubscribeFromPush();
             updatePref('push', false);
+            setSubStatus(null);
             setPushBusy(false);
             sileo.success({ title: 'پوش خاموش شد', description: 'اعلان‌های پس‌زمینه غیرفعال شدند.', duration: 2000 });
             return;
@@ -482,7 +496,7 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
         if (!pushAvailable) {
             return sileo.error({
                 title: 'پشتیبانی نمی‌شود',
-                description: 'این مرورگر یا سرور از اعلان پوش پشتیبانی نمی‌کند.',
+                description: pushSupport.message || 'این مرورگر یا سرور از اعلان پوش پشتیبانی نمی‌کند.',
             });
         }
         setPushBusy(true);
@@ -492,14 +506,21 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
             const map = {
                 'permission-denied': 'اجازه‌ی اعلان داده نشد.',
                 'unsupported': 'این مرورگر از پوش پشتیبانی نمی‌کند.',
+                'no-service-worker': 'سرویس‌ورکر آماده نیست؛ صفحه را دوباره باز کنید.',
                 'server-error': 'خطا در ارتباط با سرور.',
             };
-            return sileo.error({ title: 'فعال‌سازی ناموفق', description: map[res.error] || 'دوباره تلاش کنید.' });
+            const detail = typeof res.details === 'string' ? res.details : res.details?.error;
+            return sileo.error({
+                title: 'فعال‌سازی ناموفق',
+                description: map[res.error] || detail || res.error || 'دوباره تلاش کنید.',
+                duration: 5000,
+            });
         }
         updatePref('push', true);
         updatePref('notifications', true);
         setNotifPerm(typeof Notification !== 'undefined' ? Notification.permission : notifPerm);
-        sileo.success({ title: 'پوش فعال شد', description: 'حتی با بسته‌بودن مرورگر پیام‌ها را می‌گیرید.', duration: 2500 });
+        refreshPushStatus();
+        sileo.success({ title: 'پوش فعال شد', description: 'دستگاه شما ثبت شد؛ حتی با بسته‌بودن مرورگر پیام می‌گیرید.', duration: 2500 });
     };
 
     const toggleInApp = (value) => {
@@ -512,18 +533,23 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
         setTestPushBusy(true);
         const res = await sendTestPush();
         setTestPushBusy(false);
-        if (res?.error) {
+
+        if (!res.success) {
+            const detail = typeof res.details === 'object' && res.details?.error
+                ? res.details.error
+                : res.details;
             sileo.error({
                 title: 'ارسال تست ناموفق',
-                description: res.error === 'test-failed'
-                    ? 'خطا در ارتباط با سرور.'
-                    : res.error,
-                duration: 4000,
+                description: detail || res.error || 'خطا در ارتباط با سرور.',
+                duration: 6000,
             });
+            if (res.details) console.error('[Push Test] Failed:', res.details);
+            refreshPushStatus();
             return;
         }
-        const sent = res?.sent ?? 0;
-        const failed = res?.failed ?? 0;
+
+        const sent = res.sent ?? 0;
+        const failed = res.failed ?? 0;
         if (sent > 0) {
             sileo.success({
                 title: 'تست ارسال شد',
@@ -531,12 +557,20 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
                 duration: 3000,
             });
         } else {
+            const firstFailure = res.results?.find((r) => !r.ok);
+            const detail = firstFailure
+                ? `${firstFailure.status || 'unknown'}${firstFailure.error ? ` — ${String(firstFailure.error).slice(0, 120)}` : ''}`
+                : '';
             sileo.error({
-                title: 'هیچ دستگاهی دریافت نکرد',
-                description: 'اشتراک را خاموش/روشن کنید و دوباره تلاش کنید.',
-                duration: 4000,
+                title: 'ارسال ناموفق بود',
+                description: detail
+                    ? `سرور پوش خطا داد: ${detail}`
+                    : 'هیچ دستگاهی اعلان را دریافت نکرد. جزئیات را در کنسول بررسی کنید.',
+                duration: 8000,
             });
+            if (res.results?.length) console.error('[Push Test] Delivery failures:', res.results);
         }
+        refreshPushStatus();
     };
 
     const [pw, setPw] = useState({ current: '', next: '', confirm: '' });
@@ -853,12 +887,18 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
                                 description={
                                     notifPerm === 'denied'
                                         ? 'دسترسی در مرورگر مسدود شده؛ از تنظیمات سایت آن را آزاد کنید.'
-                                        : 'دریافت نوتیفیکیشن هنگام رسیدن پیام جدید'
+                                        : pushSupport.reason === 'ios_browser'
+                                            ? 'در Safari مرورگر اعلان پوش نداریم؛ اپ را به Home Screen اضافه کنید.'
+                                            : 'دریافت نوتیفیکیشن هنگام رسیدن پیام جدید'
                                 }
                             >
                                 <Toggle
                                     checked={prefs.notifications && notifPerm === 'granted'}
-                                    disabled={notifPerm === 'denied' || notifPerm === 'unsupported'}
+                                    disabled={
+                                        notifPerm === 'denied'
+                                        || notifPerm === 'unsupported'
+                                        || pushSupport.reason === 'ios_browser'
+                                    }
                                     onChange={toggleNotifications}
                                     label="اعلان مرورگر"
                                 />
@@ -869,7 +909,7 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
                                 description={
                                     pushAvailable
                                         ? 'دریافت پیام حتی وقتی برنامه باز نیست'
-                                        : 'این مرورگر یا سرور از پوش پشتیبانی نمی‌کند.'
+                                        : (pushSupport.message || 'این مرورگر یا سرور از پوش پشتیبانی نمی‌کند.')
                                 }
                             >
                                 <Toggle
@@ -879,21 +919,42 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
                                     label="اعلان پوش"
                                 />
                             </SettingItem>
-                            {pushAvailable && prefs.push === true && (
-                                <SettingItem
-                                    icon="bell"
-                                    label="ارسال نوتیفیکیشن تستی"
-                                    description="برای بررسی اینکه پوش در سطح سیستم‌عامل نمایش داده می‌شود"
+                            {!pushAvailable && pushSupport.action === 'install_pwa' && (
+                                <button
+                                    type="button"
+                                    onClick={() => setShowIOSGuide(true)}
+                                    className="px-3 text-[11px] font-medium text-primary-300 hover:text-primary-200 underline underline-offset-4 cursor-pointer text-start"
                                 >
-                                    <button
-                                        type="button"
-                                        disabled={testPushBusy}
-                                        onClick={sendTestPushNotification}
-                                        className="px-3.5 py-2 rounded-xl text-xs font-medium bg-primary-500/15 text-primary-300 hover:bg-primary-500/25 disabled:opacity-50 disabled:cursor-default cursor-pointer transition-colors"
+                                    راهنمای نصب روی iPhone
+                                </button>
+                            )}
+                            {pushAvailable && prefs.push === true && (
+                                <>
+                                    <SettingItem
+                                        icon="bell"
+                                        label="ارسال نوتیفیکیشن تستی"
+                                        description="برای بررسی اینکه پوش در سطح سیستم‌عامل نمایش داده می‌شود"
                                     >
-                                        {testPushBusy ? 'در حال ارسال…' : 'ارسال تست'}
-                                    </button>
-                                </SettingItem>
+                                        <button
+                                            type="button"
+                                            disabled={testPushBusy}
+                                            onClick={sendTestPushNotification}
+                                            className="px-3.5 py-2 rounded-xl text-xs font-medium bg-primary-500/15 text-primary-300 hover:bg-primary-500/25 disabled:opacity-50 disabled:cursor-default cursor-pointer transition-colors"
+                                        >
+                                            {testPushBusy ? 'در حال ارسال…' : 'ارسال تست'}
+                                        </button>
+                                    </SettingItem>
+                                    {subStatus && (
+                                        <p className="px-3 text-[11px] leading-5 text-surface-500">
+                                            {subStatus.devices > 0
+                                                ? `${subStatus.devices} دستگاه برای این حساب ثبت شده است.`
+                                                : 'هیچ دستگاهی ثبت نشده؛ پوش را خاموش/روشن کنید.'}
+                                        </p>
+                                    )}
+                                </>
+                            )}
+                            {showIOSGuide && (
+                                <IOSInstallGuide onClose={() => setShowIOSGuide(false)} />
                             )}
                             <SettingItem icon="volume" label="صدای اعلان" description="پخش صدای سفارشی با بلندی ۳۵٪">
                                 <Toggle checked={soundEnabled} onChange={toggleNotificationSound} label="صدای اعلان" />

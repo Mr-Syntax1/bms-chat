@@ -2334,4 +2334,40 @@ NPCها و دکورهای جنگل (چادر/سنگ/کنده) برخورد ند�
 - تأیید وجود گارد iOS در CSS نهایی.
 - تست دستی iPhone Safari (عدم زوم، ورود → refresh → ماندن در حساب، باز شدن پروفایل) نیازمند دستگاه واقعی است.
 
+## §۲۳. فیکس Push در PWA + تشخیص Safari/iOS
+
+### چرا «هیچ دستگاهی دریافت نکرد» نمایش داده می‌شد
+- پیام «هیچ دستگاهی دریافت نکرد» فقط وقتی نمایش داده می‌شود که بک‌اند پاسخ موفق با `sent === 0` بدهد (`Settings.jsx`). اگر هیچ اشتراکی ثبت نشده بود، `/api/push/test` کد ۴۰۹ برمی‌گرداند و UI پیام «ارسال تست ناموفق» را نشان می‌داد.
+- یعنی **اشتراک وجود داشت ولی ارسال به Apple/WebPush شکست می‌خورد** (`failed > 0`). جزئیات خطا (`results[].status` و `results[].error`) در پاسخ بک‌اند بود ولی UI آن را دور می‌ریخت.
+
+### ریشه‌ها
+1. `subscribeToPush()` اشتراک موجود را بدون بررسی کلید VAPID استفاده می‌کرد؛ `subscriptionMatchesVapid()` فقط در `ensurePushSubscription()` صدا زده می‌شد. اشتراک قدیمی/ساخته‌شده با کلید دیگر باعث ۴۰۳ می‌شود.
+2. بک‌اند `/api/push/subscribe` با `deleteMany({ userId })` همه‌ی اشتراک‌های کاربر را پاک می‌کرد؛ هر دستگاه دیگر با reload اشتراک iPhone را حذف می‌کرد (multi-device clobbering).
+3. `sendPushToUser` کدهای ۴۰۰/۴۰۳ را هم «stale» حساب می‌کرد و اشتراک را حذف می‌کرد؛ در نتیجه بعد از اولین ۴۰۳، دیگر هیچ اشتراکی برای تست بعدی نمی‌ماند.
+4. خطاهای `ensurePushSubscription()` بی‌صدا swallow می‌شدند و `sendTestPush()` فقط پیام خطا را برمی‌گرداند، نه `results[]`.
+5. تشخیص Safari/iOS فقط `pushSupported()` بولی بود و دلیل disabled بودن، نسخه‌ی iOS، حالت مرورگر/نصب‌شده و راهنمای نصب را نمی‌گفت.
+
+### تغییرات
+- `frontend/src/lib/pushNotifications.js`:
+  - `subscribeToPush()` اشتراک موجود را با `subscriptionMatchesVapid()` اعتبارسنجی می‌کند و در صورت mismatch آن را unsubscribe و از نو می‌سازد؛ خطاها با `console.error` و `details` برمی‌گردند.
+  - `ensurePushSubscription()` دیگر خطا را بی‌صدا رد نمی‌کند؛ خطای sync با سرور و VAPID mismatch را log می‌کند و `subscribeToPush()` را برای ساخت مجدد صدا می‌زند.
+  - `sendTestPush()` حالا `{ success, sent, failed, results, details }` برمی‌گرداند.
+- `frontend/src/hooks/useChat.js`: `apiRequest` بدنه‌ی خطا را در `err.data` نگه می‌دارد تا جزئیات ۴۰۹/۵۰۳/۴۲۹ از دست نرود.
+- `backend/src/routes/push.js`: `/subscribe` به‌جای `deleteMany({ userId })` با `findOne({ endpoint })` اشتراک همان دستگاه را upsert می‌کند و دستگاه‌های دیگر حفظ می‌شوند.
+- `backend/src/services/pushService.js`: `STALE_STATUS` فقط `[404, 410]` است؛ ۴۰۳ و ۴۰۰ حذف نمی‌شوند و با پیام واضح log می‌شوند (۴۰۳ معمولاً VAPID key/subject mismatch).
+- `frontend/src/lib/detectPushSupport.js` (جدید): تشخیص iOS، Safari، نسخه‌ی iOS، حالت نصب‌شده (`display-mode: standalone` / `navigator.standalone`) و وجود SW/PushManager/Notification.
+- `frontend/src/components/IOSInstallGuide.jsx` (جدید): راهنمای Add to Home Screen با portal، فوکوس‌ترپ، بستن با Escape/بک‌دراپ و استایل هم‌خانواده‌ی مودال‌های موجود.
+- `frontend/src/pages/Settings.jsx`:
+  - `pushAvailable` ترکیبی از `detectPushSupport()` و `pushSupported()` است.
+  - در Safari/iOS مرورگر، هر دو Toggle غیرفعال‌اند و پیام «اپ را به Home Screen اضافه کنید» با دکمه‌ی «راهنمای نصب روی iPhone» نمایش داده می‌شود.
+  - تعداد دستگاه‌های ثبت‌شده از `GET /api/push/status` خوانده و نمایش داده می‌شود.
+  - پیام تست حالا `sent/failed` و اولین خطای واقعی (`status`/`error`) را نشان می‌دهد و `results` را در کنسول چاپ می‌کند.
+- قرارداد ارسال اشتراک همان `{ subscription: subscription.toJSON() }` باقی ماند (بک‌اند همین را انتظار دارد).
+
+### تست
+- `npm run build` فرانت‌اند → موفق؛ `node --check` روی `backend/src/routes/push.js` و `pushService.js` → بدون خطا.
+- ESLint فقط خطاهای از قبل موجود (`Settings` h/s/l، setState در effect، هشدار useChat) را نشان می‌دهد؛ هیچ خطای جدیدی اضافه نشد.
+- تست واقعی iPhone PWA/Safari نیازمند دستگاه است. پس از deploy، اگر هنوز ارسال ناموفق بود، log بک‌‌اند وضعیت دقیق (۴۰۳/۴۰۰) را نشان می‌دهد؛ در صورت ۴۰۳ باید `VAPID_SUBJECT` از `mailto:admin@bms-chat.local` به یک `https://` معتبر تغییر کند (در این فاز مقدار env دست‌نخورده ماند).
+- برای تست multi-device: روی دسکتاپ و iPhone وارد شوید و پوش را روشن کنید؛ نباید اشتراک هم را حذف کنند.
+
 

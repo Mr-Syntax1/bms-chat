@@ -105,6 +105,7 @@ export async function apiRequest(endpoint, options = {}) {
       const err = new Error(data.error || 'تعداد درخواست‌ها بیش از حد است');
       err.status = 429;
       err.retryAfter = retryAfter;
+      err.data = data;
       throw err;
     }
 
@@ -115,6 +116,7 @@ export async function apiRequest(endpoint, options = {}) {
       }
       const err = new Error(data.error || 'Request failed');
       err.status = response.status;
+      err.data = data;
       throw err;
     }
 
