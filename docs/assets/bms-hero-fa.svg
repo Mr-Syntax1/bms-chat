@@ -81,8 +81,8 @@
     <ellipse cx="1320" cy="90" rx="540" ry="350" fill="url(#faIndigo)"/>
     <ellipse cx="260" cy="495" rx="560" ry="360" fill="url(#faMagenta)"/>
     <ellipse cx="760" cy="780" rx="580" ry="300" fill="url(#faCyan)"/>
-    <path d="M750 0C660 150 660 520 750 680" stroke="#818cf8" stroke-opacity="0.12" stroke-width="1"/>
-    <path d="M710 0C620 160 620 520 710 680" stroke="#e879f9" stroke-opacity="0.1" stroke-width="1"/>
+    <path d="M750 0C660 150 660 520 750 680" fill="none" stroke="#818cf8" stroke-opacity="0.12" stroke-width="1"/>
+    <path d="M710 0C620 160 620 520 710 680" fill="none" stroke="#e879f9" stroke-opacity="0.1" stroke-width="1"/>
 
     <g opacity="0.88">
       <circle cx="1515" cy="62" r="2" fill="#67e8f9"/>
