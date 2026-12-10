@@ -23,8 +23,8 @@ The artwork is derived from the app's existing visual identity:
 | `bms-architecture.svg` | Verified system topology |
 | `bms-campfire-en.svg` | English 3D campsite feature illustration |
 | `bms-campfire-fa.svg` | Persian 3D campsite feature illustration |
-| `preview-placeholder-en.svg` | Explicit screenshot placeholder |
-| `preview-placeholder-fa.svg` | Persian screenshot placeholder |
+| `preview-placeholder-en.svg` | Screenshot showcase using real captures from `gamerealphotos/` |
+| `preview-placeholder-fa.svg` | Persian screenshot showcase using the same three captures |
 | `bms-divider.svg` | Section separator |
 | `icon-realtime.svg` | Realtime rooms and DMs |
 | `icon-presence.svg` | Presence, typing and read state |
@@ -40,4 +40,4 @@ The artwork is derived from the app's existing visual identity:
 - The READMEs use standalone `<img>` elements and GitHub-compatible HTML.
 - No `<style>`, JavaScript, external CSS framework or animation dependency is used.
 - Mermaid diagrams are plain fenced `mermaid` blocks.
-- The screenshot frames are intentionally labelled placeholders. Replace them only with genuine application captures.
+- The screenshot showcase uses the three genuine captures in `gamerealphotos/`; keep both localized SVGs aligned if those images change.

@@ -163,7 +163,7 @@ The product is designed as a Persian-first RTL experience, but its technical sur
 ## 3. Screenshots / Preview
 
 > [!NOTE]
-> No authentic application screenshots are committed to this repository. The frame below is an explicit placeholder, not a fabricated product capture. The wide banner is genuine artwork already shipped by the app.
+> The showcase below uses three authentic BMS Chat captures: room chat, a group call, and the Cozy Forest Campfire. The wide banner is genuine artwork already shipped by the app.
 
 <p align="center">
   <img src="frontend/public/NeonPurpleBMSCosmicWelcomeBanner.webp" alt="Official BMS Chat welcome artwork from the application's public assets">
@@ -174,11 +174,11 @@ The product is designed as a Persian-first RTL experience, but its technical sur
 </p>
 
 <p align="center">
-  <img src="docs/assets/preview-placeholder-en.svg" alt="Reserved space for real BMS Chat screenshots">
+  <img src="docs/assets/preview-placeholder-en.svg" alt="BMS Chat product screenshots: room chat, group call, and campfire">
 </p>
 
 <p align="center">
-  <sub>Suggested captures: room chat, direct messages, an active call, and the 3D campsite. Replace the placeholder after taking real screenshots.</sub>
+  <sub>Authentic captures: room chat, group call, and the Cozy Forest Campfire inside BMS Chat.</sub>
 </p>
 
 ## 4. Architecture Overview
