@@ -91,7 +91,7 @@
 مخزن شامل دو پروژهٔ مستقل npm در `frontend/` و `backend/` است. مرورگر برای عملیات پایدار از HTTP REST و برای تحویل بلادرنگ و سیگنالینگ از کانال‌های Ably استفاده می‌کند. Express کاربران، اتاق‌ها، پیام‌ها و داده‌های مرتبط را در MongoDB ذخیره می‌کند. مرورگرها تماس را مستقیماً با WebRTC مذاکره می‌کنند؛ LiveKit مسیر صوتی جداگانه و اختیاری برای بازی سه‌بعدی است.
 
 > [!NOTE]
-> پیاده‌سازی فعال از **Socket.IO** استفاده نمی‌کند. توضیحات معماری Socket.IO و دستورهای قدیمی مستندات قبلی با کد فعلی هم‌خوان نبودند. همچنین فایل مجوزی در ریشهٔ مخزن وجود ندارد؛ بخش [مجوز](#27-مجوز) را ببینید.
+> پیاده‌سازی فعال از **Socket.IO** استفاده نمی‌کند. توضیحات معماری Socket.IO و دستورهای قدیمی مستندات قبلی با کد فعلی هم‌خوان نبودند.
 
 تجربهٔ محصول با اولویت فارسی و RTL طراحی شده است، اما لایهٔ فنی آن وابسته به زبان نیست: فرانت‌اند، API، لایهٔ بلادرنگ و ماژول بازی همگی سرویس‌های مدرن JavaScript هستند.
 
@@ -599,7 +599,7 @@ npm ci
 
 ### 7.3 ساخت فایل‌های محیطی محلی
 
-اگر قالب موجود است، `backend/.env` را از `backend/.env.example` بسازید. قواعد `.gitignore` پکیج‌ها اکنون فایل‌های `.env*` را نادیده می‌گیرند؛ Clone عمومی ممکن است قالب را نداشته باشد. در این صورت فایل را با استفاده از [فصل ۱۲](#12-پیکربندی-متغیرهای-محیطی) دستی بسازید.
+فایل `backend/.env` را از قالب ردیابی‌شدهٔ `backend/.env.example` بسازید و مقادیر لازم را وارد کنید. فایل نهایی `.env` همچنان توسط Git نادیده گرفته می‌شود و نباید Commit شود.
 
 حداقل تنظیمات محلی بک‌اند:
 
@@ -670,10 +670,11 @@ npm start
 .
 ├── README.md
 ├── READMEFA.md
+├── LICENSE
 ├── docs/
 │   └── assets/                 # custom SVG documentation artwork
 ├── frontend/
-│   ├── .env.example            # may be excluded locally by the package ignore rules
+│   ├── .env.example            # tracked environment template
 │   ├── package.json
 │   ├── vite.config.js
 │   ├── public/                 # PWA assets, service worker, 3D and audio assets
@@ -686,7 +687,7 @@ npm start
 │       ├── stores/             # notification state
 │       └── game/               # 3D campsite and game networking
 ├── backend/
-│   ├── .env.example            # may be excluded locally by the package ignore rules
+│   ├── .env.example            # tracked environment template
 │   ├── package.json
 │   └── src/
 │       ├── server.js           # middleware, routes, startup and SPA serving
@@ -701,7 +702,7 @@ npm start
 ```
 
 > [!IMPORTANT]
-> هر دو فایل `.gitignore` پکیج‌ها در وضعیت فعلی فایل‌های محیطی را نادیده می‌گیرند (`backend/.env*` و `frontend/.env.*`). اگر مخزن منتشرشده را Clone کردید و فایل‌های `.env.example` را ندیدید، فایل‌های محیطی محلی را از جدول‌های [بخش ۱۲](#12-پیکربندی-متغیرهای-محیطی) بسازید؛ اطلاعات واقعی را commit نکنید. دارایی‌های مستندات فقط منبع طراحی برای GitHub هستند و توسط برنامه بارگذاری نمی‌شوند.
+> فایل‌های `.env.example` ردیابی‌شده، قالب‌های امن هستند. فایل‌های نهایی `.env` همچنان توسط Git نادیده گرفته می‌شوند؛ اطلاعات واقعی را هرگز commit نکنید. دارایی‌های مستندات فقط منبع طراحی برای GitHub هستند و توسط برنامه بارگذاری نمی‌شوند.
 
 ## 9. نیازمندی‌های سیستم
 
@@ -1039,7 +1040,9 @@ flowchart LR
 
 ## 27. مجوز
 
-در زمان این بررسی فایل `LICENSE` در ریشه وجود نداشت. manifest بک‌اند `ISC` را اعلام می‌کند، اما این به‌تنهایی مجوز کل مخزن را مشخص نمی‌کند. پیش از درنظرگرفتن مخزن به‌عنوان پروژهٔ دارای مجوز برای بازتوزیع، مجوز موردنظر پروژه را تأیید و فایل رسمی مجوز ریشه را اضافه کنید.
+BMS Chat تحت مجوز **MIT** منتشر شده است. متن کامل در [LICENSE](./LICENSE) قرار دارد.
+
+حق نشر (c) 2026 Green. Rose.
 
 <p align="center">
   <img src="docs/assets/bms-divider.svg" alt="">

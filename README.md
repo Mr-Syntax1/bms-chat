@@ -91,7 +91,7 @@
 The repository contains independent `frontend/` and `backend/` npm projects. The browser uses HTTP REST calls for durable operations and Ably channels for realtime delivery and signaling. Express persists users, rooms, messages and related records in MongoDB. Browsers negotiate calls directly with one another; LiveKit is a separate optional voice transport for the 3D game.
 
 > [!NOTE]
-> The active implementation does **not** use Socket.IO. The old Socket.IO architecture and commands in earlier documentation were stale. There is also no committed root license file; see [License](#27-license).
+> The active implementation does **not** use Socket.IO. The old Socket.IO architecture and commands in earlier documentation were stale.
 
 The product is designed as a Persian-first RTL experience, but its technical surface is language-neutral: the frontend, API, realtime layer and game module are ordinary modern JavaScript services.
 
@@ -597,7 +597,7 @@ npm ci
 
 ### 7.3 Create local environment files
 
-Create `backend/.env` from `backend/.env.example` if the template is present. The package `.gitignore` rules currently ignore `.env*`, so a published clone may not include the template; if missing, create the file manually using [Chapter 12](#12-environment-variables-configuration).
+Create `backend/.env` from the tracked `backend/.env.example`, then fill the required values. The populated `.env` file remains ignored by Git and must not be committed.
 
 Minimum local backend configuration:
 
@@ -668,10 +668,11 @@ This uses `concurrently` to start the backend and Vite. Two terminals are still 
 .
 ├── README.md
 ├── READMEFA.md
+├── LICENSE
 ├── docs/
 │   └── assets/                 # custom SVG documentation artwork
 ├── frontend/
-│   ├── .env.example            # may be excluded locally by the package ignore rules
+│   ├── .env.example            # tracked environment template
 │   ├── package.json
 │   ├── vite.config.js
 │   ├── public/                 # PWA assets, service worker and 3D/audio assets
@@ -684,7 +685,7 @@ This uses `concurrently` to start the backend and Vite. Two terminals are still 
 │       ├── stores/             # notification state
 │       └── game/               # 3D campsite and game networking
 ├── backend/
-│   ├── .env.example            # may be excluded locally by the package ignore rules
+│   ├── .env.example            # tracked environment template
 │   ├── package.json
 │   └── src/
 │       ├── server.js           # middleware, routes, startup and SPA serving
@@ -699,7 +700,7 @@ This uses `concurrently` to start the backend and Vite. Two terminals are still 
 ```
 
 > [!IMPORTANT]
-> Both package `.gitignore` files currently ignore environment files (`backend/.env*` and `frontend/.env.*`). If you clone a published repository and do not see the `.env.example` files, create local env files from the variable tables in [section 12](#12-environment-variables-configuration); do not commit real credentials. The documentation artwork is source material for GitHub only and is not loaded by the application.
+> The tracked `.env.example` files are safe templates. Populated `.env` files remain ignored by Git; never commit real credentials. The documentation artwork is source material for GitHub only and is not loaded by the application.
 
 ## 9. System Requirements
 
@@ -1037,7 +1038,9 @@ For documentation artwork, edit the SVGs under `docs/assets/`. The shared palett
 
 ## 27. License
 
-No root `LICENSE` file was present during this audit. The backend package manifest declares `ISC`, but that does not establish a repository-wide license. Confirm the project's intended license and add an authoritative root license file before treating the repository as licensed for redistribution.
+BMS Chat is released under the **MIT License**. See [LICENSE](./LICENSE) for the full text.
+
+Copyright (c) 2026 Green. Rose.
 
 <p align="center">
   <img src="docs/assets/bms-divider.svg" alt="">
