@@ -145,6 +145,9 @@ authRouter.get('/me', authMiddleware, async (req, res) => {
     if (!user) {
       return res.status(404).json({ error: 'کاربر یافت نشد' });
     }
+    // کوکی را روی هر بارگذاری تازه می‌کنیم (sliding). اگر Safari کوکی
+    // third-party را بلاک کند، فرانت با Bearer fallback وارد می‌ماند.
+    if (req.token) setTokenCookie(res, req.token);
     // توکن فعلی را برمی‌گردانیم، نه یک توکن جدید
     res.json({ user: serializeUser(user, { self: true }), token: req.token });
   } catch (err) {

@@ -258,7 +258,7 @@ export default function RoomInfoModal({
                     maxLength={200}
                     rows={2}
                     placeholder="درباره این اتاق بنویسید..."
-                    className="w-full bg-surface-800/60 border border-white/10 rounded-xl px-4 py-3 text-sm text-surface-50 focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none resize-none"
+                    className="w-full bg-surface-800/60 border border-white/10 rounded-xl px-4 py-3 text-[16px] text-surface-50 focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none resize-none"
                   />
                   <button
                     type="button"

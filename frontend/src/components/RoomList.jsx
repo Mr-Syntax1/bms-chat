@@ -445,7 +445,7 @@ export default function RoomList({
             placeholder="جستجوی اتاق یا کاربر..."
             value={searchQuery}
             onChange={(e) => handleSearch(e.target.value)}
-            className="w-full bg-surface-900/50 border border-white/10 text-white rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary-500 focus:border-transparent pr-10"
+            className="w-full bg-surface-900/50 border border-white/10 text-white rounded-xl px-4 py-2.5 text-[16px] focus:ring-2 focus:ring-primary-500 focus:border-transparent pr-10"
             aria-label="جستجوی اتاق یا کاربر"
           />
           <svg className="w-4 h-4 text-surface-500 absolute right-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -608,7 +608,7 @@ export default function RoomList({
               value={newRoom}
               onChange={(e) => setNewRoom(e.target.value)}
               placeholder="نام اتاق جدید..."
-              className="input-sm w-full bg-surface-800 border border-white/10 text-white rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              className="input-sm w-full bg-surface-800 border border-white/10 text-white rounded-xl px-4 py-2.5 text-[16px] focus:ring-2 focus:ring-primary-500 focus:border-transparent"
               disabled={creating}
               autoComplete="off"
               aria-label="نام اتاق جدید"

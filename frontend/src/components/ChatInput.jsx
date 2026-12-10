@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useMemo, useCallback, lazy, Suspense } from 'react';
+import { authHeader } from '../lib/authToken';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const EmojiPickerPanel = lazy(() => import('./EmojiPickerPanel'));
@@ -229,7 +230,7 @@ export default function ChatInput({ onSend, onTyping }) {
   const presignAndUpload = async (blobOrFile, fileName, fileType) => {
     const presignRes = await fetch(`${API_URL}/upload/presign`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...authHeader() },
       credentials: 'include',
       body: JSON.stringify({ fileName, fileType }),
     });
@@ -560,7 +561,7 @@ export default function ChatInput({ onSend, onTyping }) {
                 enterKeyHint={isTouch ? 'enter' : 'send'}
                 autoComplete="off"
                 spellCheck={false}
-                className="block w-full resize-none bg-transparent px-3 py-3 sm:px-3 sm:py-[11px] text-[16px] sm:text-[15px] placeholder:text-right leading-[22px]
+                className="block w-full resize-none bg-transparent px-3 py-3 sm:px-3 sm:py-[11px] text-[16px] sm:text-[16px] placeholder:text-right leading-[22px]
                            text-surface-50 placeholder:text-surface-500 outline-none
                            max-h-40 overflow-y-auto scrollbar-thin"
               />

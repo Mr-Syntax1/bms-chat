@@ -317,7 +317,7 @@ export default function Login({ onAuth }) {
   const lastMineIdx = messages.reduce((acc, m, i) => (m.from === 'me' && m.kind === 'username' ? i : acc), -1);
 
   const inputClass =
-    'flex-1 min-w-0 bg-transparent outline-none text-sm md:text-base text-surface-50 placeholder:text-surface-500 placeholder:text-right py-3 md:py-3.5 disabled:opacity-60';
+    'flex-1 min-w-0 bg-transparent outline-none text-[16px] md:text-base text-surface-50 placeholder:text-surface-500 placeholder:text-right py-3 md:py-3.5 disabled:opacity-60';
 
   return (
     <div className="min-h-[100dvh] flex items-center justify-center p-4 sm:p-6 md:p-8 relative overflow-hidden">

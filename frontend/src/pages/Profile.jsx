@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Avatar from '../components/Avatar';
 import { usePageMeta } from '../hooks/usePageMeta';
+import { authHeader } from '../lib/authToken';
 import { sileo } from "sileo";
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -220,7 +221,7 @@ export default function Profile({ onClose, currentUser }) {
   // fetchProfile دیگر setState ندارد — فقط داده برمی‌گرداند
   const fetchProfile = useCallback(async () => {
     const url = isMyProfile ? `${API_URL}/auth/profile` : `${API_URL}/auth/profile/${targetUsername}`;
-    const res = await fetch(url, { credentials: 'include' });
+    const res = await fetch(url, { credentials: 'include', headers: authHeader() });
     const data = await res.json();
     if (!res.ok || !data.success) {
       throw new Error(data.error || 'کاربر پیدا نشد');

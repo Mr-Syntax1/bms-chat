@@ -17,6 +17,11 @@ import LoadingSpinner from './components/LoadingSpinner';
 import { loadUiPrefs, applyUiPrefs, subscribeUiPrefs } from './lib/uiPrefs';
 import { ensurePushSubscription } from './lib/pushNotifications';
 import { initNotificationSound } from './lib/notificationSound';
+import {
+  loadAuthToken,
+  saveAuthToken,
+  clearAuthToken,
+} from './lib/authToken';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -119,12 +124,29 @@ function App() {
 
   // بررسی احراز هویت هنگام بارگذاری صفحه
   useEffect(() => {
-    fetch(`${API_URL}/auth/me`, { credentials: 'include' })
-      .then((res) => (res.ok ? res.json() : null))
+    const storedToken = loadAuthToken();
+    if (storedToken) {
+      // توکن ذخیره‌شده (fallback iOS) را قبل از درخواست‌های دیگر فعال کن
+      setAblyAuthToken(storedToken);
+      setApiToken(storedToken);
+    }
+
+    fetch(`${API_URL}/auth/me`, {
+      credentials: 'include',
+      headers: storedToken ? { Authorization: `Bearer ${storedToken}` } : undefined,
+    })
+      .then((res) => {
+        if (res.status === 401) {
+          clearAuthToken();
+          return null;
+        }
+        return res.ok ? res.json() : null;
+      })
       .then((data) => {
         if (data?.user) {
           setAuthUser(data.user);
           if (data.token) {
+            saveAuthToken(data.token);
             setAblyAuthToken(data.token);
             setApiToken(data.token);
           }
@@ -146,6 +168,7 @@ function App() {
   const handleUserUpdate = (user, token) => {
     setAuthUser(user);
     if (token) {
+      saveAuthToken(token);
       setAblyAuthToken(token);
       setApiToken(token);
     }
@@ -154,6 +177,7 @@ function App() {
   const handleAuth = (userData, token) => {
     setAuthUser(userData);
     if (token) {
+      saveAuthToken(token);
       setAblyAuthToken(token);
       setApiToken(token);
     }
@@ -177,6 +201,7 @@ function App() {
       if (import.meta.env.DEV) console.warn('[Auth] Chat cleanup failed:', err);
     }
 
+    clearAuthToken();
     setApiToken(null);
     setAblyAuthToken(null);
   };

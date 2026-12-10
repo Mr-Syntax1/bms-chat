@@ -1,3 +1,5 @@
+import { authHeader } from './authToken';
+
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
 const CACHE_TTL = 5 * 60 * 1000;
@@ -41,6 +43,7 @@ export function primeIceServers({ force = false } = {}) {
     try {
       const response = await fetch(`${API_BASE}/api/turn-credentials`, {
         credentials: 'include',
+        headers: authHeader(),
         signal: controller.signal,
       });
       if (!response.ok) return cachedServers;

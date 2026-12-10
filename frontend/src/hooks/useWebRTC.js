@@ -11,6 +11,7 @@ import {
   getNotificationChannelName,
 } from '../lib/ably';
 import { apiRequest } from './useChat';
+import { authHeader } from '../lib/authToken';
 import { primeIceServers, mergeTurnServers, getCachedTurnIceServers } from '../lib/iceServers';
 
 /*
@@ -667,7 +668,7 @@ export function useWebRTC({ currentUser, connected = true, iceServers, ringTimeo
     try {
       fetch('/api/calls/signal', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...authHeader() },
         body,
         keepalive: true,
         credentials: 'include',

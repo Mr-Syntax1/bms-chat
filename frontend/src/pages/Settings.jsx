@@ -4,6 +4,7 @@ import { sileo } from 'sileo';
 import Avatar from '../components/Avatar';
 import { loadUiPrefs, saveUiPrefs } from '../lib/uiPrefs';
 import { usePageMeta } from '../hooks/usePageMeta';
+import { authHeader } from '../lib/authToken';
 import { pushSupported, subscribeToPush, unsubscribeFromPush, sendTestPush } from '../lib/pushNotifications';
 import useNotificationStore from '../stores/notificationStore';
 
@@ -66,7 +67,10 @@ async function api(path, { method = 'GET', body } = {}) {
     const res = await fetch(`${API_URL}${path}`, {
         method,
         credentials: 'include',
-        headers: body ? { 'Content-Type': 'application/json' } : undefined,
+        headers: {
+            ...authHeader(),
+            ...(body ? { 'Content-Type': 'application/json' } : {}),
+        },
         body: body ? JSON.stringify(body) : undefined,
     });
     let data = null;
@@ -230,7 +234,7 @@ function Field({ label, hint, error, children, counter }) {
 }
 
 const inputCls =
-    'w-full rounded-xl bg-surface-950/60 ring-1 ring-white/10 px-3.5 py-2.5 text-[16px] sm:text-sm text-surface-50 ' +
+    'w-full rounded-xl bg-surface-950/60 ring-1 ring-white/10 px-3.5 py-2.5 text-[16px] sm:text-[16px] text-surface-50 ' +
     'placeholder:text-surface-600 outline-none transition focus:ring-2 focus:ring-primary-500/50 disabled:opacity-50';
 
 function PasswordInput({ value, onChange, placeholder, autoComplete }) {

@@ -16,6 +16,7 @@ import {
   getChannel,
 } from '../lib/ably';
 import useNotificationStore from '../stores/notificationStore';
+import { saveAuthToken, clearAuthToken } from '../lib/authToken';
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -108,11 +109,17 @@ export async function apiRequest(endpoint, options = {}) {
     }
 
     if (!response.ok) {
-      if (response.status === 401 && unauthorizedHandler) unauthorizedHandler();
+      if (response.status === 401) {
+        clearAuthToken();
+        if (unauthorizedHandler) unauthorizedHandler();
+      }
       const err = new Error(data.error || 'Request failed');
       err.status = response.status;
       throw err;
     }
+
+    // اگر سرور توکن تازه برگرداند (تغییر نام کاربری/رمز)، نسخه‌ی iOS را هم به‌روز کن
+    if (data?.token) saveAuthToken(data.token);
 
     return data;
   } catch (err) {

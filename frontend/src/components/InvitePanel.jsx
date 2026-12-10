@@ -27,7 +27,7 @@ const MAX_USES_OPTIONS = [
   { value: 0, label: 'نامحدود' },
 ];
 
-const selectClass = 'w-full bg-surface-900/60 border border-white/10 text-surface-100 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none cursor-pointer';
+const selectClass = 'w-full bg-surface-900/60 border border-white/10 text-surface-100 rounded-xl px-4 py-3 text-[16px] focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none cursor-pointer';
 
 function formatExpiry(value) {
   if (!value) return 'بدون انقضا';
@@ -295,7 +295,7 @@ export default function InvitePanel({
                   readOnly
                   value={inviteUrl}
                   dir="ltr"
-                  className="flex-1 min-w-0 bg-transparent text-sm text-surface-200 outline-none truncate"
+                  className="flex-1 min-w-0 bg-transparent text-[16px] text-surface-200 outline-none truncate"
                   aria-label="لینک دعوت فعلی"
                   onFocus={(e) => e.target.select()}
                 />
@@ -394,7 +394,7 @@ export default function InvitePanel({
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="نام کاربری..."
-                className="input-sm flex-1 rounded-xl px-4 py-3 bg-surface-900/60 border border-white/10 text-surface-100 text-sm focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none"
+                className="input-sm flex-1 rounded-xl px-4 py-3 bg-surface-900/60 border border-white/10 text-surface-100 text-[16px] focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none"
                 disabled={busy}
                 autoComplete="off"
               />

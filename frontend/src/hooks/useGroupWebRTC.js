@@ -5,6 +5,7 @@ import {
   publishEvent,
 } from '../lib/ably';
 import { apiRequest } from './useChat';
+import { authHeader } from '../lib/authToken';
 import { primeIceServers, mergeTurnServers, getCachedTurnIceServers } from '../lib/iceServers';
 
 /*
@@ -1415,7 +1416,7 @@ export function useGroupWebRTC({ currentUser, connected = false, currentRoom = n
         try {
           fetch(`${API_BASE}/api/calls/group/leave`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', ...authHeader() },
             body,
             keepalive: true,
             credentials: 'include',

@@ -2290,4 +2290,48 @@ NPCها و دکورهای جنگل (چادر/سنگ/کنده) برخورد ند�
 - `npm run build` فرانت‌اند → موفق؛ `dist/push-sw.js` تولید و `dist/sw.js` شامل `importScripts("push-sw.js")` است.
 - تست زنده‌ی تیک دوم با دو حساب، نمایش واقعی آواتار/لوگو روی دستگاه، و رفتار چند-instance (MemoryStore مشترک نیست) نیازمند محیط اجرا با DB/Ably/VAPID است.
 
+## §۲۲. فیکس مشکلات iPhone (زوم input و کوکی)
+
+### ۱) زوم شدن صفحه هنگام فوکوس input
+**ریشه:**
+- `Login.jsx` و `Register.jsx` کلاس `text-sm md:text-base` داشتند؛ یعنی روی موبایل (زیر ۷۶۸px) فونت ۱۴px بود و iOS Safari روی کنترل‌های کمتر از ۱۶px زوم می‌کند. روی دسکتاپ ۱۶px بود، پس مشکل فقط iPhone دیده می‌شد.
+- `uiPrefs.js` ریشه‌ی فونت را ۱۵/۱۶/۱۸px می‌کند و کلاس‌های rem-based (`text-base`، `.input` با `1rem`) با مقیاس «کوچک» به ۱۵px می‌رسند؛ `.input-sm` هم `0.875rem` بود.
+- کنترل‌های دیگر با `text-sm`/`input-sm` (جستجو و ساخت اتاق، لینک/دعوت، ویرایش پیام، بیوی اتاق) هم زیر ۱۶px بودند.
+
+**تغییرات:**
+- `Login.jsx` و `Register.jsx`: `text-sm md:text-base` → `text-[16px] md:text-base`.
+- `index.css`: گارد مخصوص WebKit/Safari در انتهای فایل:
+  `@supports (-webkit-touch-callout: none) { @media (pointer: coarse) { ... font-size: max(16px, 1em) !important; } }`
+  این قاعده Chrome اندروید و دسکتاپ را تغییر نمی‌دهد و مقیاس بزرگ‌تر فونت کاربر را حفظ می‌کند.
+- سایر کنترل‌ها به `text-[16px]` تغییر کردند: `RoomList` (جستجو/ساخت)، `InvitePanel` (select، لینک دعوت، نام کاربری)، `MessageBubble` (ویرایش)، `RoomInfoModal` (بیو)، `ChatInput` (`sm:text-[15px]` → `sm:text-[16px]`)، `Settings` (`sm:text-sm` → `sm:text-[16px]`).
+- viewport دست‌نخورده ماند (`user-scalable=yes`) تا دسترسی‌پذیری و pinch-zoom از بین نرود.
+
+**تست:** `npm run build` موفق؛ قاعده‌ی `@supports` و `font-size:max(16px,1em)` در CSS نهایی `dist` تأیید شد. تست واقعی زوم نیازمند iPhone/Safari است.
+
+### ۲) از دست رفتن کوکی بعد از refresh در Safari
+**یافته‌های بررسی:**
+- `backend/src/routes/auth.js`: کوکی با `httpOnly:true`، `secure:true`، `sameSite:'none'`، `path:'/'`، `maxAge` هفت روز و **بدون domain** ست می‌شود.
+- `backend/src/server.js`: `app.set('trust proxy', 1)` تنظیم شده است.
+- `backend/src/utils/corsConfig.js`: `credentials: true` و originهای Vercel/workers/localhost مجازند.
+- همه‌ی fetchهای احراز هویت‌شده `credentials:'include'` دارند و هیچ `document.cookie` در فرانت نیست.
+- **ریشه‌ی اصلی:** فرانت production روی `*.vercel.app`/`*.workers.dev` و API روی `*.suga.run` است؛ بنابراین کوکی از دید Safari **third-party** است و ITP آن را بلاک می‌کند. Chrome/Android کوکی `SameSite=None; Secure` را می‌پذیرند، پس فقط iPhone خطا می‌داد.
+- تغییر `sameSite` به `lax` این معماری را می‌شکند (کوکی در درخواست cross-site فرستاده نمی‌شود)؛ بنابراین `none` حفظ شد.
+
+**تغییرات:**
+- `frontend/src/lib/authToken.js` (جدید): ذخیره‌ی توکن در localStorage **فقط روی iOS** به‌عنوان fallback، به‌همراه `authHeader()`.
+- `App.jsx`: توکن ذخیره‌شده قبل از `/auth/me` فعال می‌شود، درخواست با `Authorization: Bearer` ارسال می‌شود، توکن تازه ذخیره می‌شود و در logout/401 پاک می‌شود.
+- `useChat.js` (`apiRequest`): توکن برگشتی سرور (تغییر نام کاربری/رمز) ذخیره و در 401 پاک می‌شود.
+- هدر Bearer به fetchهای مستقیم اضافه شد: `Profile`، `Settings`، `ChatInput` (presign)، `placementsApi`، `iceServers` (TURN)، سیگنالینگ `useWebRTC` و leave گروهی `useGroupWebRTC`.
+- `backend/src/routes/auth.js`: در `/auth/me` کوکی دوباره ست می‌شود (sliding) تا در مرورگرهایی که کوکی را قبول می‌کنند عمر نشست تمدید شود.
+
+**امنیت/محدودیت:**
+- localStorage فقط روی iOS نوشته می‌شود و از httpOnly ضعیف‌تر است (ریسک XSS)؛ مسیر اصلی همچنان کوکی است.
+- راه‌حل بلندمدت و تمیزتر: سرو کردن API هم‌origin با فرانت از طریق rewriteهای `frontend/vercel.json` (که از قبل وجود دارند) و استفاده از مسیرهای نسبی، تا کوکی first-party شود و نیاز به fallback از بین برود.
+
+### تست
+- `npm run build` فرانت‌اند → موفق (chunk جدید `authToken`، precache ۹۰ ورودی).
+- `node --check` روی `backend/src/server.js` و `backend/src/routes/auth.js` → بدون خطا.
+- تأیید وجود گارد iOS در CSS نهایی.
+- تست دستی iPhone Safari (عدم زوم، ورود → refresh → ماندن در حساب، باز شدن پروفایل) نیازمند دستگاه واقعی است.
+
 

@@ -363,7 +363,7 @@ export default function Register({ onAuth }) {
 
   // تغییر ۳: اضافه شدن placeholder:text-right به کلاس اینپوت
   const inputClass =
-    'flex-1 min-w-0 bg-transparent outline-none text-sm md:text-base text-surface-50 placeholder:text-surface-500 placeholder:text-right py-3 md:py-3.5 disabled:opacity-60';
+    'flex-1 min-w-0 bg-transparent outline-none text-[16px] md:text-base text-surface-50 placeholder:text-surface-500 placeholder:text-right py-3 md:py-3.5 disabled:opacity-60';
 
   const fields = [
     { key: 'username', placeholder: 'نام کاربری…', label: 'نام کاربری', type: 'text', auto: 'username' },

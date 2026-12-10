@@ -397,7 +397,7 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
                   }
                   if (e.key === 'Escape') handleCancelEdit();
                 }}
-                className="w-full bg-surface-700/80 text-white rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-primary-500 focus:border-transparent resize-none outline-none border border-white/5 transition-all"
+                className="w-full bg-surface-700/80 text-white rounded-xl px-3.5 py-2.5 text-[16px] focus:ring-2 focus:ring-primary-500 focus:border-transparent resize-none outline-none border border-white/5 transition-all"
                 rows={2}
                 autoFocus
                 placeholder="پیام خود را ویرایش کنید..."

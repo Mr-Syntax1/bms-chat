@@ -4,12 +4,13 @@
 //  • GET عمومی؛ PUT/DELETE با توکن (کوکی یا Bearer).
 //  • همه‌ی خطاها بی‌صدا برمی‌گردند تا بازی آفلاین هم کار کند.
 // ---------------------------------------------------------------------------
+import { authHeader } from '../lib/authToken';
+
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
 function authHeaders() {
-  // توکن از localStorage اگر بک‌اند Bearer می‌خواهد؛ کوکی هم خودکار می‌رود
-  const token = typeof localStorage !== 'undefined' ? localStorage.getItem('token') : null;
-  return token ? { Authorization: `Bearer ${token}` } : {};
+  // کوکی httpOnly مسیر اصلی است؛ روی iOS توکن Bearer به‌عنوان fallback اضافه می‌شود.
+  return authHeader();
 }
 
 export async function fetchPlacements(roomName) {

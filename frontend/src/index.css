@@ -1813,3 +1813,17 @@ body {
     opacity: 0.7;
   }
 }
+
+/* جلوگیری از زوم خودکار iOS Safari روی کنترل‌های متنی کوچک‌تر از 16px.
+   -webkit-touch-callout فقط در WebKit/Safari (از جمله همه مرورگرهای iOS)
+   پشتیبانی می‌شود، بنابراین Chrome اندروید و دسکتاپ دست‌نخورده می‌مانند. */
+@supports (-webkit-touch-callout: none) {
+  @media (pointer: coarse) {
+
+    input:not([type='checkbox']):not([type='radio']),
+    textarea,
+    select {
+      font-size: max(16px, 1em) !important;
+    }
+  }
+}
