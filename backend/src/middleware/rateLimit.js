@@ -1,0 +1,117 @@
+import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
+import { verifyToken } from '../utils/jwt.js';
+
+// ---------------------------------------------------------------------------
+// Rate limiting
+// ---------------------------------------------------------------------------
+// محدودیت‌ها عمداً سخاوتمندانه انتخاب شده‌اند تا تجربه‌ی کاربری عادی نشکند.
+// کلید کاربر بر اساس توکن (اگر معتبر باشد) و در غیر این صورت IP است.
+// ---------------------------------------------------------------------------
+
+const MINUTE = 60 * 1000;
+const HOUR = 60 * MINUTE;
+const FIFTEEN_MINUTES = 15 * MINUTE;
+
+function extractToken(req) {
+  let token = req.cookies?.token;
+  if (!token && req.headers.authorization) {
+    const [scheme, ...rest] = req.headers.authorization.split(' ');
+    if (scheme?.toLowerCase() === 'bearer' && rest.length === 1) token = rest[0];
+  }
+  return token;
+}
+
+function userOrIpKey(req) {
+  const token = extractToken(req);
+  if (token) {
+    const decoded = verifyToken(token);
+    if (decoded?.id != null) return `user:${decoded.id}`;
+  }
+  return ipKeyGenerator(req.ip);
+}
+
+function makeHandler(message) {
+  return (req, res) => {
+    const reset = req.rateLimit?.resetTime;
+    const retryAfter = reset instanceof Date
+      ? Math.max(1, Math.ceil((reset.getTime() - Date.now()) / 1000))
+      : 60;
+    res.status(429).json({ error: message, retryAfter });
+  };
+}
+
+const baseOptions = {
+  standardHeaders: true,
+  legacyHeaders: false,
+};
+
+// محافظ کلی API
+export const generalLimiter = rateLimit({
+  ...baseOptions,
+  windowMs: FIFTEEN_MINUTES,
+  max: 100,
+  message: { error: 'تعداد درخواست‌ها بیش از حد است. لطفاً بعداً تلاش کنید.' },
+  handler: makeHandler('تعداد درخواست‌ها بیش از حد است. لطفاً بعداً تلاش کنید.'),
+});
+
+// ورود/ثبت‌نام — محافظت در برابر brute force
+export const authLimiter = rateLimit({
+  ...baseOptions,
+  windowMs: FIFTEEN_MINUTES,
+  max: 20,
+  skipSuccessfulRequests: true,
+  handler: makeHandler('تعداد تلاش‌های ورود بیش از حد است. لطفاً بعداً تلاش کنید.'),
+});
+
+// عملیات حساس (تغییر رمز و مشابه)
+export const sensitiveLimiter = rateLimit({
+  ...baseOptions,
+  windowMs: HOUR,
+  max: 5,
+  keyGenerator: userOrIpKey,
+  handler: makeHandler('تعداد تلاش‌ها بیش از حد است. لطفاً بعداً تلاش کنید.'),
+});
+
+// ارسال پیام — ضد اسپم (به‌ازای هر کاربر)
+export const messageLimiter = rateLimit({
+  ...baseOptions,
+  windowMs: MINUTE,
+  max: 30,
+  keyGenerator: userOrIpKey,
+  handler: makeHandler('تعداد پیام‌های ارسالی بیش از حد است. لطفاً کمی صبر کنید.'),
+});
+
+// اشتراک Push
+export const pushLimiter = rateLimit({
+  ...baseOptions,
+  windowMs: HOUR,
+  max: 10,
+  keyGenerator: userOrIpKey,
+  handler: makeHandler('تعداد درخواست‌های اشتراک اعلان بیش از حد است.'),
+});
+
+// اکشن‌های بازی (ذخیره‌ی چیدمان، انتخاب کاراکتر و ...)
+export const gameActionLimiter = rateLimit({
+  ...baseOptions,
+  windowMs: 10 * 1000,
+  max: 20,
+  keyGenerator: userOrIpKey,
+  skip: (req) => req.method === 'GET',
+  handler: makeHandler('تعداد اکشن‌های بازی بیش از حد است. لطفاً کمی صبر کنید.'),
+});
+
+// آپلود فایل
+export const uploadLimiter = rateLimit({
+  ...baseOptions,
+  windowMs: HOUR,
+  max: 20,
+  handler: makeHandler('تعداد درخواست‌های آپلود بیش از حد است.'),
+});
+
+// بارگذاری صفحه‌های SPA (فقط fallback، نه assetها)
+export const pageLimiter = rateLimit({
+  ...baseOptions,
+  windowMs: MINUTE,
+  max: 60,
+  handler: makeHandler('لطفاً کمی صبر کنید و دوباره تلاش کنید.'),
+});

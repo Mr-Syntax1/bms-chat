@@ -59,6 +59,7 @@ export default function Chat({ chat, user, onLogout }) {
     fetchNotifications,
     markNotificationsAsRead,
     markMessagesAsRead,
+    markRoomAsRead,
     markSingleNotificationAsRead,
   } = chat;
 
@@ -302,10 +303,23 @@ export default function Chat({ chat, user, onLogout }) {
     [handleOpenDM, handleSwitchRoom, closeSidebar, markSingleNotificationAsRead]
   );
 
-  const handleMarkAllNotificationsRead = useCallback(() => {
+  const handleMarkAllNotificationsRead = useCallback((items) => {
+    const list = Array.isArray(items)
+      ? items
+      : useNotificationStore.getState().notifications;
+    const rooms = [
+      ...new Set(
+        list
+          .filter((n) => n && !n.read)
+          .map((n) => n.roomName || n.roomId)
+          .filter(Boolean)
+      ),
+    ];
+
     useNotificationStore.getState().markAllAsRead();
     markNotificationsAsRead?.();
-  }, [markNotificationsAsRead]);
+    rooms.forEach((roomName) => markRoomAsRead?.(roomName));
+  }, [markNotificationsAsRead, markRoomAsRead]);
 
   // باز کردن کمپ آتش برای اتاق جاری
   const handleOpenGame = useCallback(() => {

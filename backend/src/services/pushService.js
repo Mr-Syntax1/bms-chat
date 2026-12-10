@@ -96,17 +96,28 @@ export async function notifyPushNewMessage({
   roomName,
   senderId,
   isDm,
+  chatType,
+  senderAvatar,
 }) {
   if (!userId) return;
   const preview = typeof body === 'string' ? body.slice(0, 120) : '';
   const url = roomName ? `/chat?room=${encodeURIComponent(roomName)}` : '/chat';
+  const type = chatType || (isDm ? 'dm' : 'group');
+  const avatar = typeof senderAvatar === 'string' && senderAvatar ? senderAvatar : null;
+
+  // آیکون پیش‌فرض گروه/عمومی لوگوی BMS است. آیکون DM توسط Service Worker
+  // بر اساس chatType و senderAvatar انتخاب می‌شود.
+  const icon = type === 'dm' && avatar ? avatar : '/pwa-192x192.png';
 
   await sendPushToUser(userId, {
     title: isDm ? `${senderName} (خصوصی)` : senderName,
     body: preview || 'پیام جدید',
     roomId: roomName,
     senderId,
+    senderAvatar: avatar,
+    chatType: type,
     url,
-    icon: '/pwa-192x192.png',
+    icon,
+    badge: '/pwa-192x192.png',
   });
 }

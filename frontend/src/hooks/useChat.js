@@ -93,6 +93,20 @@ export async function apiRequest(endpoint, options = {}) {
 
     const data = await response.json().catch(() => ({}));
 
+    if (response.status === 429) {
+      const retryAfter = Number(data.retryAfter)
+        || Number(response.headers.get('retry-after'))
+        || 60;
+      sileo.error({
+        title: 'کمی صبر کنید',
+        description: `تعداد درخواست‌ها زیاد است. لطفاً ${retryAfter} ثانیه دیگر تلاش کنید.`,
+      });
+      const err = new Error(data.error || 'تعداد درخواست‌ها بیش از حد است');
+      err.status = 429;
+      err.retryAfter = retryAfter;
+      throw err;
+    }
+
     if (!response.ok) {
       if (response.status === 401 && unauthorizedHandler) unauthorizedHandler();
       const err = new Error(data.error || 'Request failed');
@@ -159,6 +173,25 @@ export function useChat() {
       });
     } catch (err) {
       console.error('[Chat] Mark read error:', err);
+    }
+  }, []);
+
+  // علامت‌زدن کل پیام‌های یک اتاق به‌عنوان خوانده‌شده (برای «خواندن همه» در پنل اعلان)
+  const markRoomAsRead = useCallback(async (roomName) => {
+    const userSettings = currentUserRef.current?.settings;
+    if (userSettings?.readReceipts === false) return;
+    if (!roomName) return;
+
+    try {
+      await apiRequest(`/api/messages/${encodeURIComponent(roomName)}/read`, {
+        method: 'POST',
+        body: JSON.stringify({}),
+      });
+    } catch (err) {
+      // اتاق حذف‌شده یا عضویت نداشته باشد؛ برای اعلان‌های قدیمی طبیعی است.
+      if (err?.status !== 403 && err?.status !== 404) {
+        console.error('[Chat] Mark room read error:', err);
+      }
     }
   }, []);
 
@@ -1352,6 +1385,7 @@ export function useChat() {
     currentRoom,
     error,
     markMessagesAsRead,
+    markRoomAsRead,
     connected,
     connectSocket,
     disconnectSocket,

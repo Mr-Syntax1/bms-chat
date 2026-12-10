@@ -233,6 +233,12 @@ export default function ChatInput({ onSend, onTyping }) {
       credentials: 'include',
       body: JSON.stringify({ fileName, fileType }),
     });
+    if (presignRes.status === 429) {
+      const data = await presignRes.json().catch(() => ({}));
+      throw new Error(
+        data.error || 'تعداد درخواست‌های آپلود بیش از حد است. لطفاً بعداً تلاش کنید.'
+      );
+    }
     if (!presignRes.ok) throw new Error('خطا در ارتباط با سرور');
     const { uploadUrl, headers, publicUrl } = await presignRes.json();
     if (!uploadUrl) throw new Error('لینک آپلود دریافت نشد');

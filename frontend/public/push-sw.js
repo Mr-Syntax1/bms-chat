@@ -16,11 +16,29 @@ self.addEventListener('push', (event) => {
     }
   }
 
+  const resolveUrl = (value, fallback = '/pwa-192x192.png') => {
+    try {
+      return new URL(value || fallback, self.location.origin).href;
+    } catch {
+      return new URL(fallback, self.location.origin).href;
+    }
+  };
+
+  const chatType = data.chatType || (data.isDm ? 'dm' : '');
+  let iconPath = data.icon || '/pwa-192x192.png';
+  if (chatType === 'dm' && data.senderAvatar) {
+    // چت خصوصی → عکس پروفایل فرستنده
+    iconPath = data.senderAvatar;
+  } else if (chatType === 'group') {
+    // گروه عمومی/خصوصی → لوگوی BMS
+    iconPath = '/pwa-192x192.png';
+  }
+
   const title = data.title || 'پیام جدید';
   const options = {
     body: data.body || '',
-    icon: new URL(data.icon || '/pwa-192x192.png', self.location.origin).href,
-    badge: new URL(data.badge || '/pwa-192x192.png', self.location.origin).href,
+    icon: resolveUrl(iconPath),
+    badge: resolveUrl(data.badge, '/pwa-192x192.png'),
     dir: 'rtl',
     lang: 'fa',
     renotify: false,

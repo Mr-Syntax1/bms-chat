@@ -2255,4 +2255,39 @@ NPCها و دکورهای جنگل (چادر/سنگ/کنده) برخورد ند�
 - `node --check` روی فایل‌های بک‌اند و `npm run build` فرانت‌اند اجرا شد.
 - تأخیر واقعی زیر ۲ ثانیه، ثبت پیام و دریافت Push نیازمند اجرای سرور با Ably/DB/VAPID معتبر و تست دو حساب روی دستگاه است؛ این تست زنده در محیط ساخت اجرا نشده است.
 
+## §۲۱. خواندن همه، آیکون هوشمند اعلان و Rate Limiting
+
+### ۱) «خواندن همه» و تیک دوم
+**ریشه:** دکمه‌ی «خواندن همه» فقط استور محلی و اعلان‌های درون‌برنامه‌ای را خوانده می‌کرد؛ `Message.readBy` در دیتابیس آپدیت نمی‌شد و رویداد `messages-read` روی Ably منتشر نمی‌شد، پس فرستنده تیک دوم را نمی‌دید.
+
+**تغییرات:**
+- `backend/src/routes/messages.js`: منطق علامت‌زدن خوانده‌شده به تابع مشترک `markRoomMessagesRead` منتقل شد (آپدیت `readBy` + انتشار `messages-read`). مسیر جدید `POST /api/messages/:roomId/read` با بررسی وجود اتاق و عضویت کاربر اضافه شد؛ `/mark-read` قبلی هم از همان تابع استفاده می‌کند و رفتارش حفظ شده است.
+- `frontend/src/hooks/useChat.js`: تابع `markRoomAsRead(roomName)` اضافه شد و تنظیم `readReceipts === false` کاربر همچنان رعایت می‌شود. خطاهای ۴۰۳/۴۰۴ برای اعلان‌های اتاق‌های حذف‌شده نادیده گرفته می‌شوند.
+- `frontend/src/components/Chat.jsx`: `handleMarkAllNotificationsRead` اتاق‌های یکتای اعلان‌های خوانده‌نشده را استخراج می‌کند، استور را به‌صورت optimistic خوانده می‌کند، اعلان‌ها را در سرور می‌بندد و برای هر اتاق `markRoomAsRead` را صدا می‌زند. فرستنده از طریق `messages-read` تیک دوم را می‌بیند.
+
+### ۲) آیکون هوشمند اعلان
+**ریشه:** مدل `User` فیلد `avatarUrl` ندارد و فقط `avatarIndex` دارد؛ payload پوش هم `chatType`/آواتار فرستنده را نداشت و Service Worker همیشه لوگو نشان می‌داد.
+
+**تغییرات:**
+- `backend/src/utils/avatarUrl.js` (جدید): نگاشت `avatarIndex` به همان ۱۰ فایل `/avatars/*.webp` فرانت‌اند، به‌همراه همان الگوریتم هش نام کاربری برای آواتار پیش‌فرض.
+- `backend/src/routes/messages.js`: `chatType` (`dm` برای اتاق‌های `dm_*` و `group` برای بقیه)، `senderAvatar` و `avatarIndex` محاسبه/ارسال می‌شوند؛ `avatarIndex` به payload اعلان Ably هم اضافه شد.
+- `backend/src/services/pushService.js`: payload پوش شامل `chatType`، `senderAvatar`، `icon` و `badge` شد.
+- `frontend/public/push-sw.js`: برای `chatType === 'dm'` آواتار فرستنده و برای `group` لوگوی `/pwa-192x192.png` انتخاب می‌شود؛ URLها با `self.location.origin` مطلق می‌شوند.
+
+### ۳) Rate Limiting
+**معماری بررسی‌شده:** ۱۱ گروه مسیر روی بک‌اند mount است: `/auth`، `/upload`، `/api/calls`، `/api/rooms`، `/api/ably`، `/api/livekit`، `/api/turn-credentials`، `/api/placements`، `/api/push`، `/api/messages` و `/api/notifications`. مسیرهای حساس: ورود/ثبت‌نام، تغییر رمز، آپلود، ارسال پیام، اشتراک پوش و اکشن‌های بازی. قبلاً `express-rate-limit` وجود نداشت و فقط محدودیت‌های in-memory در `rooms.js` (لینک دعوت) و `calls.js` (سیگنالینگ) بود. مسیر password-reset در پروژه وجود ندارد.
+
+**تغییرات:**
+- `express-rate-limit@8.7.5` در `backend/package.json` نصب شد.
+- `backend/src/middleware/rateLimit.js` (جدید): `generalLimiter` (۱۰۰/۱۵دقیقه)، `authLimiter` (۲۰/۱۵دقیقه با skip موفق)، `sensitiveLimiter` (۵/ساعت)، `messageLimiter` (۳۰/دقیقه)، `pushLimiter` (۱۰/ساعت)، `gameActionLimiter` (۲۰/۱۰ثانیه، بدون GET)، `uploadLimiter` (۲۰/ساعت) و `pageLimiter` (۶۰/دقیقه). کلید کاربرانِ لاگین‌شده با توکن و در غیر این صورت IP است؛ پاسخ ۴۲۹ شامل `retryAfter` است.
+- `backend/src/server.js`: محدودیت‌ها قبل از routeها اعمال شدند: `/api/`، `/auth/login`، `/auth/register`، `/auth/change-password`، `/api/messages/send`، `/api/push/subscribe`، `/api/calls/game`، `/api/placements`، `/upload/presign` و fallback صفحه‌های SPA.
+- `frontend/src/hooks/useChat.js`: `apiRequest` پاسخ ۴۲۹ را با پیام فارسی و `retryAfter` مدیریت می‌کند. `frontend/src/components/ChatInput.jsx` هم خطای ۴۲۹ پیش‌از‌آپلود را با پیام مناسب نشان می‌دهد.
+
+### تست
+- `node --check` روی `server.js`، `messages.js`، `pushService.js`، `rateLimit.js` و `avatarUrl.js` → بدون خطا.
+- ایمپورت ماژول محدودیت‌ها → ۸ محدودیت لود شد.
+- تست واقعی روی هارنس موقت Express: از ۱۱ درخواست به `pushLimiter`، ده‌تا `200` و یازدهمی `429` با `retryAfter: 3600` برگشت.
+- `npm run build` فرانت‌اند → موفق؛ `dist/push-sw.js` تولید و `dist/sw.js` شامل `importScripts("push-sw.js")` است.
+- تست زنده‌ی تیک دوم با دو حساب، نمایش واقعی آواتار/لوگو روی دستگاه، و رفتار چند-instance (MemoryStore مشترک نیست) نیازمند محیط اجرا با DB/Ably/VAPID است.
+
 

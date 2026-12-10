@@ -7,6 +7,16 @@ import { fileURLToPath } from 'node:url';
 import { connectDB } from './config/db.js';
 import { migrateLegacyRoomMembers } from './utils/migrateRoomMembers.js';
 import { corsOptions, corsErrorHandler } from './utils/corsConfig.js';
+import {
+  generalLimiter,
+  authLimiter,
+  sensitiveLimiter,
+  messageLimiter,
+  pushLimiter,
+  gameActionLimiter,
+  uploadLimiter,
+  pageLimiter,
+} from './middleware/rateLimit.js';
 // Routes
 import { authRouter } from './routes/auth.js';
 import { uploadRouter } from './routes/upload.js';
@@ -46,6 +56,20 @@ app.use(corsErrorHandler);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
+
+// ---------------------------------------------------------------------------
+// Rate limiting
+// ---------------------------------------------------------------------------
+app.use('/api/', generalLimiter);
+app.use('/auth/login', authLimiter);
+app.use('/auth/register', authLimiter);
+app.use('/auth/change-password', sensitiveLimiter);
+app.use('/api/messages/send', messageLimiter);
+app.use('/api/push/subscribe', pushLimiter);
+app.use('/api/calls/game', gameActionLimiter);
+app.use('/api/placements', gameActionLimiter);
+app.use('/upload/presign', uploadLimiter);
+
 app.use('/auth', authRouter);
 app.use('/upload', uploadRouter);
 app.use('/api/calls', callsRouter);
@@ -62,7 +86,7 @@ app.use('/api/notifications', notificationsRouter);
 app.use(express.static(distPath));
 
 // SPA fallback - serve index.html for all non-API routes
-app.get('*', (req, res, next) => {
+app.get('*', pageLimiter, (req, res, next) => {
   if (req.path.startsWith('/auth') || req.path.startsWith('/upload') || req.path.startsWith('/api')) {
     return next();
   }

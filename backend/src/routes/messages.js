@@ -6,6 +6,7 @@ import { User } from '../models/User.js';
 import { verifyToken } from '../utils/jwt.js';
 import ably from '../config/ably.js';
 import { notifyPushNewMessage, pushEnabled } from '../services/pushService.js';
+import { avatarUrlForIndex, resolveAvatarIndex } from '../utils/avatarUrl.js';
 
 export const messagesRouter = express.Router();
 
@@ -140,6 +141,9 @@ messagesRouter.post('/send', async (req, res) => {
     await ably.channels.get(channelName).publish('new-message', message);
 
     const isDm = room.startsWith('dm_');
+    const chatType = isDm ? 'dm' : 'group';
+    const senderAvatarIndex = resolveAvatarIndex(sender?.avatarIndex, req.username);
+    const senderAvatar = avatarUrlForIndex(senderAvatarIndex);
     const preview = safeText.slice(0, 120) || safeFileName || 'فایل';
     const recipients = roomDoc.members
       .map((member) => member?.userId ?? member)
@@ -154,6 +158,8 @@ messagesRouter.post('/send', async (req, res) => {
           roomName: room,
           senderId: req.userId,
           isDm,
+          chatType,
+          senderAvatar,
         }).catch((pushErr) => {
           console.warn('[Push] notify failed:', pushErr?.message || pushErr);
         });
@@ -171,6 +177,7 @@ messagesRouter.post('/send', async (req, res) => {
         await ably.channels.get(notificationChannel).publish('new-notification', {
           id: notification._id.toString(), senderId: req.userId, senderName: req.username,
           roomName: room, messagePreview: preview,
+          avatarIndex: senderAvatarIndex,
           createdAt: notification.createdAt,
         });
       } catch (notificationErr) {
@@ -307,6 +314,46 @@ messagesRouter.post('/system', async (req, res) => {  try {
   }
 });
 
+async function markRoomMessagesRead(roomName, userId, messageIds = []) {
+  // فیلتر کردن messageIds نامعتبر
+  const validIds = Array.isArray(messageIds)
+    ? messageIds.filter((id) => typeof id === 'string' && id.length > 0)
+    : [];
+
+  const updateQuery = {
+    room: roomName,
+    senderId: { $ne: userId }, // پیام‌های خود کاربر را علامت نزن
+    readBy: { $ne: userId },
+  };
+
+  // اگر لیست معتبر وجود دارد، فقط آن‌ها؛ وگرنه همه پیام‌های خوانده‌نشده‌ی اتاق
+  if (validIds.length > 0) {
+    updateQuery._id = { $in: validIds };
+  }
+
+  const updateResult = await Message.updateMany(
+    updateQuery,
+    { $addToSet: { readBy: userId } }
+  );
+
+  // ارسال رویداد به Ably تا فرستنده تیک دوم را ببیند
+  if (updateResult.modifiedCount > 0) {
+    try {
+      const channelName = getChannelName(roomName);
+      await ably.channels.get(channelName).publish('messages-read', {
+        userId,
+        roomName,
+        all: validIds.length === 0,
+        messageIds: validIds,
+      });
+    } catch (ablyErr) {
+      console.warn('[Ably] publish messages-read failed:', ablyErr.message);
+    }
+  }
+
+  return updateResult.modifiedCount;
+}
+
 messagesRouter.post('/mark-read', async (req, res) => {
   try {
     const { roomName, messageIds } = req.body;
@@ -316,47 +363,36 @@ messagesRouter.post('/mark-read', async (req, res) => {
       return res.status(400).json({ error: 'نام اتاق الزامی است' });
     }
 
-    // 👇 فیلتر کردن messageIds نامعتبر 👇
-    const validIds = Array.isArray(messageIds)
-      ? messageIds.filter((id) => typeof id === 'string' && id.length > 0)
-      : [];
+    const marked = await markRoomMessagesRead(roomName, userId, messageIds);
+    console.log(`✅ [Backend] mark-read | room: ${roomName} | modified: ${marked}`);
 
-    const updateQuery = {
-      room: roomName,
-      senderId: { $ne: userId }, // پیام‌های خود کاربر را علامت نزن
-      readBy: { $ne: userId },
-    };
-
-    // اگر لیست معتبر وجود دارد، فقط آن‌ها؛ وگرنه همه پیام‌های خوانده‌نشده‌ی اتاق
-    if (validIds.length > 0) {
-      updateQuery._id = { $in: validIds };
-    }
-
-    const updateResult = await Message.updateMany(
-      updateQuery,
-      { $addToSet: { readBy: userId } }
-    );
-
-    console.log(`✅ [Backend] mark-read | room: ${roomName} | validIds: ${validIds.length} | modified: ${updateResult.modifiedCount}`);
-
-    // ارسال رویداد به Ably (فقط اگر چیزی آپدیت شده)
-    if (updateResult.modifiedCount > 0) {
-      try {
-        const channelName = getChannelName(roomName);
-        await ably.channels.get(channelName).publish('messages-read', {
-          userId,
-          roomName,
-          all: validIds.length === 0, // اگر true، فرانت‌اند همه پیام‌ها را آپدیت می‌کند
-          messageIds: validIds,
-        });
-      } catch (ablyErr) {
-        console.warn('[Ably] publish messages-read failed:', ablyErr.message);
-      }
-    }
-
-    res.json({ success: true, count: updateResult.modifiedCount });
+    res.json({ success: true, count: marked });
   } catch (err) {
     console.error('❌ [Backend] /mark-read ERROR:', err);
+    res.status(500).json({ error: err.message || 'خطای داخلی سرور' });
+  }
+});
+
+// علامت‌زدن همه‌ی پیام‌های خوانده‌نشده‌ی یک اتاق به‌عنوان خوانده‌شده
+messagesRouter.post('/:roomId/read', async (req, res) => {
+  try {
+    const roomName = req.params.roomId;
+    const userId = req.userId;
+
+    if (!roomName) {
+      return res.status(400).json({ error: 'نام اتاق الزامی است' });
+    }
+
+    const roomDoc = await Room.findOne({ name: roomName });
+    if (!roomDoc) return res.status(404).json({ error: 'اتاق پیدا نشد.' });
+    if (!roomDoc.isMember(userId)) {
+      return res.status(403).json({ error: 'شما عضو این اتاق نیستید.' });
+    }
+
+    const marked = await markRoomMessagesRead(roomName, userId, []);
+    res.json({ success: true, marked });
+  } catch (err) {
+    console.error('❌ [Backend] /:roomId/read ERROR:', err);
     res.status(500).json({ error: err.message || 'خطای داخلی سرور' });
   }
 });
