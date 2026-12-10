@@ -98,13 +98,19 @@ export async function apiRequest(endpoint, options = {}) {
       const retryAfter = Number(data.retryAfter)
         || Number(response.headers.get('retry-after'))
         || 60;
+      const retryAfterMinutes = Number(data.retryAfterMinutes)
+        || Math.max(1, Math.ceil(retryAfter / 60));
+      const waitHint = retryAfterMinutes > 1
+        ? `لطفاً ${retryAfterMinutes} دقیقه دیگر تلاش کنید.`
+        : `لطفاً ${retryAfter} ثانیه دیگر تلاش کنید.`;
       sileo.error({
         title: 'کمی صبر کنید',
-        description: `تعداد درخواست‌ها زیاد است. لطفاً ${retryAfter} ثانیه دیگر تلاش کنید.`,
+        description: data.message || `تعداد درخواست‌ها زیاد است. ${waitHint}`,
       });
       const err = new Error(data.error || 'تعداد درخواست‌ها بیش از حد است');
       err.status = 429;
       err.retryAfter = retryAfter;
+      err.retryAfterMinutes = retryAfterMinutes;
       err.data = data;
       throw err;
     }

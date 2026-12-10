@@ -2370,4 +2370,34 @@ NPCها و دکورهای جنگل (چادر/سنگ/کنده) برخورد ند�
 - تست واقعی iPhone PWA/Safari نیازمند دستگاه است. پس از deploy، اگر هنوز ارسال ناموفق بود، log بک‌‌اند وضعیت دقیق (۴۰۳/۴۰۰) را نشان می‌دهد؛ در صورت ۴۰۳ باید `VAPID_SUBJECT` از `mailto:admin@bms-chat.local` به یک `https://` معتبر تغییر کند (در این فاز مقدار env دست‌نخورده ماند).
 - برای تست multi-device: روی دسکتاپ و iPhone وارد شوید و پوش را روشن کنید؛ نباید اشتراک هم را حذف کنند.
 
+## §۲۴. فیکس Rate Limiting خیلی سخت‌گیرانه
+
+### مشکل
+کاربران با فعالیت کاملاً عادی (یک تماس WebRTC، دو رفرش صفحه) به rate limit می‌خوردند:
+«تعداد درخواست‌ها زیاد است. لطفاً ۷۹۴ ثانیه دیگر تلاش کنید» (بیش از ۱۳ دقیقه).
+
+### ریشهٔ واقعی (بررسی‌شده، نه حدس)
+1. **محدودکنندهٔ اصلی:** `generalLimiter` روی `/api/` با سقف **۱۰۰ درخواست / ۱۵ دقیقه** بود و پنجره‌اش با اولین درخواست شروع می‌شد. عدد ۷۹۴ ثانیه دقیقاً از همین محدودکننده می‌آمد (باقی‌ماندهٔ پنجرهٔ ۹۰۰ ثانیه‌ای).
+2. **درخواست‌های پس‌زمینه:** `useGroupWebRTC` هر **۴ ثانیه** `GET /api/calls/group/active` (پُلینگ بنر تماس) و در طول تماس هر **۶ ثانیه** `POST /api/calls/group/heartbeat` می‌زد؛ یعنی حدود ۱۵ + ۱۰ درخواست در دقیقه فقط از پس‌زمینه. صفحه‌رفرش‌ها و بار اولیه هم روی همین سقف جمع می‌شدند.
+3. **چند محدودکننده روی یک مسیر:** مثلاً `/api/messages/send` هم `generalLimiter` و هم `messageLimiter` را می‌خورد؛ `/api/calls/game` و `/api/placements` هم `generalLimiter` + `gameActionLimiter`.
+4. **محدودکننده بر اساس IP:** `generalLimiter` از IP استفاده می‌کرد (نه `userOrIpKey`)؛ چند کاربر پشت یک NAT/شبکهٔ موبایل سهمیهٔ هم را مصرف می‌کردند.
+5. **پیام گیج‌کننده:** `retryAfter` فقط به ثانیه برگردانده می‌شد و فرانت همان ثانیه را نمایش می‌داد.
+
+### تغییرات
+- `backend/src/middleware/rateLimit.js`:
+  - `generalLimiter`: ۱۰۰ → **۲۰۰** در ۱۵ دقیقه، کلید **userId** (توکن) و در غیر این صورت IP، و `skip` برای مسیرهای پس‌زمینه.
+  - `EXEMPT_PATHS`: `/api/health`، `/api/ping`، `/api/push/status`، `/api/calls/group/active`، `/api/calls/group/heartbeat`، `/api/turn-credentials`، `/api/ably/token`، `/socket.io` (مقایسه با `originalUrl` تا با mount شدن `/api/` هم درست کار کند؛ این مسیرها همچنان محدودکنندهٔ اختصاصی خودشان در `calls.js` را دارند).
+  - سقف‌ها ۲× شدند: `authLimiter` ۲۰→۳۰/۱۵دقیقه، `messageLimiter` ۳۰→۶۰/دقیقه، `pushLimiter` ۱۰→۳۰/ساعت، `gameActionLimiter` ۲۰→۴۰/۱۰ثانیه، `uploadLimiter` ۲۰→۵۰/ساعت، `sensitiveLimiter` ۵→۱۰/ساعت، `pageLimiter` ۶۰→۱۲۰/دقیقه.
+  - `makeHandler`: پاسخ ۴۲۹ حالا `retryAfter` (ثانیه)، `retryAfterMinutes` و `message` فارسی («X دقیقه دیگر…» یا «X ثانیه دیگر…») دارد و هدر `Retry-After` هم ست می‌شود. `uploadLimiter` هم کلید user-based شد.
+- `frontend/src/hooks/useGroupWebRTC.js`: `ROOM_POLL_INTERVAL` از ۴۰۰۰ به **۱۰۰۰۰** میلی‌ثانیه (ریشهٔ اصلی پر شدن سهمیه).
+- `frontend/src/hooks/useChat.js`: مدیریت ۴۲۹ از `data.message`/`retryAfterMinutes` استفاده می‌کند و فقط در نبودشان از ثانیه به دقیقه تبدیل می‌کند.
+- `frontend/src/components/ChatInput.jsx`: خطای ۴۲۹ آپلود هم `data.message` را ترجیح می‌دهد.
+
+### تست
+- `node --check` روی `server.js` و `rateLimit.js` → بدون خطا.
+- `npm run build` → موفق (precache ۹۱ ورودی).
+- ESLint روی فایل‌های تغییرکرده → فقط خطا/هشدارهای ازقبل‌موجود (`ChatInput` setState-in-effect و هشدار useChat)؛ خطای جدیدی اضافه نشد.
+- سناریوهای مورد انتظار: ۵ رفرش پیاپی، ۱۰ پیام در دقیقه و یک تماس WebRTC نباید ۴۲۹ بدهند؛ ارسال پیام ۶۱ام در یک دقیقه باید ۴۲۹ با پیام دقیقه‌ای بدهد.
+
+
 

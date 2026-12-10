@@ -237,7 +237,7 @@ export default function ChatInput({ onSend, onTyping }) {
     if (presignRes.status === 429) {
       const data = await presignRes.json().catch(() => ({}));
       throw new Error(
-        data.error || 'تعداد درخواست‌های آپلود بیش از حد است. لطفاً بعداً تلاش کنید.'
+        data.message || data.error || 'تعداد درخواست‌های آپلود بیش از حد است. لطفاً بعداً تلاش کنید.'
       );
     }
     if (!presignRes.ok) throw new Error('خطا در ارتباط با سرور');

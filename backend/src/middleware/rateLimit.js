@@ -30,13 +30,51 @@ function userOrIpKey(req) {
   return ipKeyGenerator(req.ip);
 }
 
+// ---------------------------------------------------------------------------
+// مسیرهایی که نباید در سقف کلی API شمرده شوند:
+// درخواست‌های پس‌زمینه (polling تماس، heartbeat)، سلامت سرویس و
+// بررسی‌های سبک وضعیت. این‌ها یا اصلاً کاربرمحور نیستند یا توسط
+// محدودکننده‌های اختصاصی خودشان کنترل می‌شوند.
+// ---------------------------------------------------------------------------
+const EXEMPT_PATHS = [
+  '/api/health',
+  '/api/ping',
+  '/api/push/status',
+  '/api/calls/group/active',
+  '/api/calls/group/heartbeat',
+  '/api/turn-credentials',
+  '/api/ably/token',
+  '/socket.io',
+];
+
+function requestPath(req) {
+  const full = req.originalUrl || req.url || '';
+  return full.split('?')[0].split('#')[0];
+}
+
+function isExempt(req) {
+  const path = requestPath(req);
+  return EXEMPT_PATHS.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
+}
+
 function makeHandler(message) {
   return (req, res) => {
     const reset = req.rateLimit?.resetTime;
     const retryAfter = reset instanceof Date
       ? Math.max(1, Math.ceil((reset.getTime() - Date.now()) / 1000))
       : 60;
-    res.status(429).json({ error: message, retryAfter });
+    const retryAfterMinutes = Math.max(1, Math.ceil(retryAfter / 60));
+    const waitHint = retryAfterMinutes > 1
+      ? `لطفاً ${retryAfterMinutes} دقیقه دیگر تلاش کنید.`
+      : `لطفاً ${retryAfter} ثانیه دیگر تلاش کنید.`;
+
+    res.set('Retry-After', String(retryAfter));
+    res.status(429).json({
+      error: message,
+      retryAfter,
+      retryAfterMinutes,
+      message: `${message} ${waitHint}`,
+    });
   };
 }
 
@@ -45,47 +83,51 @@ const baseOptions = {
   legacyHeaders: false,
 };
 
-// محافظ کلی API
+// محافظ کلی API — کلید user-based تا چند کاربر پشت یک IP (NAT) همدیگر را نبندند.
+// درخواست‌های پس‌زمینه در EXEMPT_PATHS مستثنا هستند.
 export const generalLimiter = rateLimit({
   ...baseOptions,
   windowMs: FIFTEEN_MINUTES,
-  max: 100,
+  max: 200,
+  keyGenerator: userOrIpKey,
+  skip: isExempt,
   message: { error: 'تعداد درخواست‌ها بیش از حد است. لطفاً بعداً تلاش کنید.' },
-  handler: makeHandler('تعداد درخواست‌ها بیش از حد است. لطفاً بعداً تلاش کنید.'),
+  handler: makeHandler('تعداد درخواست‌ها بیش از حد است.'),
 });
 
 // ورود/ثبت‌نام — محافظت در برابر brute force
 export const authLimiter = rateLimit({
   ...baseOptions,
   windowMs: FIFTEEN_MINUTES,
-  max: 20,
+  max: 30,
   skipSuccessfulRequests: true,
-  handler: makeHandler('تعداد تلاش‌های ورود بیش از حد است. لطفاً بعداً تلاش کنید.'),
+  handler: makeHandler('تعداد تلاش‌های ورود بیش از حد است.'),
 });
 
 // عملیات حساس (تغییر رمز و مشابه)
 export const sensitiveLimiter = rateLimit({
   ...baseOptions,
   windowMs: HOUR,
-  max: 5,
+  max: 10,
   keyGenerator: userOrIpKey,
-  handler: makeHandler('تعداد تلاش‌ها بیش از حد است. لطفاً بعداً تلاش کنید.'),
+  handler: makeHandler('تعداد تلاش‌ها بیش از حد است.'),
 });
 
 // ارسال پیام — ضد اسپم (به‌ازای هر کاربر)
 export const messageLimiter = rateLimit({
   ...baseOptions,
   windowMs: MINUTE,
-  max: 30,
+  max: 60,
   keyGenerator: userOrIpKey,
-  handler: makeHandler('تعداد پیام‌های ارسالی بیش از حد است. لطفاً کمی صبر کنید.'),
+  skip: isExempt,
+  handler: makeHandler('تعداد پیام‌های ارسالی بیش از حد است.'),
 });
 
 // اشتراک Push
 export const pushLimiter = rateLimit({
   ...baseOptions,
   windowMs: HOUR,
-  max: 10,
+  max: 30,
   keyGenerator: userOrIpKey,
   handler: makeHandler('تعداد درخواست‌های اشتراک اعلان بیش از حد است.'),
 });
@@ -94,17 +136,18 @@ export const pushLimiter = rateLimit({
 export const gameActionLimiter = rateLimit({
   ...baseOptions,
   windowMs: 10 * 1000,
-  max: 20,
+  max: 40,
   keyGenerator: userOrIpKey,
-  skip: (req) => req.method === 'GET',
-  handler: makeHandler('تعداد اکشن‌های بازی بیش از حد است. لطفاً کمی صبر کنید.'),
+  skip: (req) => req.method === 'GET' || isExempt(req),
+  handler: makeHandler('تعداد اکشن‌های بازی بیش از حد است.'),
 });
 
 // آپلود فایل
 export const uploadLimiter = rateLimit({
   ...baseOptions,
   windowMs: HOUR,
-  max: 20,
+  max: 50,
+  keyGenerator: userOrIpKey,
   handler: makeHandler('تعداد درخواست‌های آپلود بیش از حد است.'),
 });
 
@@ -112,6 +155,6 @@ export const uploadLimiter = rateLimit({
 export const pageLimiter = rateLimit({
   ...baseOptions,
   windowMs: MINUTE,
-  max: 60,
+  max: 120,
   handler: makeHandler('لطفاً کمی صبر کنید و دوباره تلاش کنید.'),
 });
