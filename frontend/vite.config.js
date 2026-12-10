@@ -24,6 +24,7 @@ export default defineConfig(({ mode }) => {
           'apple-touch-icon.png',
           'pwa-192x192.png',
           'pwa-512x512.png',
+          'sounds/phone/NOTIF.mp3',
           'fonts/vazirmatn/Vazirmatn-Regular.woff2',
           'fonts/vazirmatn/Vazirmatn-Medium.woff2',
           'fonts/vazirmatn/Vazirmatn-Bold.woff2',
