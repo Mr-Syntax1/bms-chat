@@ -15,8 +15,9 @@
 
 <p align="center">
   <a href="https://bms-chat.borhan13.workers.dev"><img alt="دموی زنده روی Cloudflare Workers" src="https://img.shields.io/badge/LIVE_DEMO-CLOUDFLARE_WORKERS-0A0C18?style=for-the-badge&logo=cloudflare&logoColor=F5F7FF"></a>
-  <a href="#9-راهنمای-نصب"><img alt="شروع سریع" src="https://img.shields.io/badge/QUICK_START-6366F1?style=for-the-badge"></a>
-  <a href="#17-مستندات-api"><img alt="مستندات API" src="https://img.shields.io/badge/API_REFERENCE-8B5CF6?style=for-the-badge"></a>
+  <a href="#6-استقرار-نسخهٔ-تولیدی-خودتان"><img alt="استقرار نسخهٔ تولیدی اختصاصی" src="https://img.shields.io/badge/DEPLOY_YOUR_OWN-6366F1?style=for-the-badge"></a>
+  <a href="#7-اجرای-محلی"><img alt="اجرای محلی" src="https://img.shields.io/badge/RUN_LOCALLY-8B5CF6?style=for-the-badge"></a>
+  <a href="#18-مستندات-api"><img alt="مستندات API" src="https://img.shields.io/badge/API_REFERENCE-8B5CF6?style=for-the-badge"></a>
   <a href="./README.md"><img alt="خواندن نسخهٔ انگلیسی" src="https://img.shields.io/badge/READ_IN_ENGLISH-D946EF?style=for-the-badge"></a>
 </p>
 
@@ -41,7 +42,7 @@
 </p>
 
 <details open>
-<summary><strong>فهرست مطالب / ۲۶ فصل</strong></summary>
+<summary><strong>فهرست مطالب / ۲۷ فصل</strong></summary>
 
 <table>
 <tr>
@@ -52,31 +53,32 @@
 <a href="#3-تصاویر-و-پیشنمایش">۰۳. تصاویر و پیش‌نمایش</a><br>
 <a href="#4-نمای-کلی-معماری">۰۴. نمای کلی معماری</a><br>
 <a href="#5-پشتهٔ-فناوری">۰۵. پشتهٔ فناوری</a><br>
-<a href="#6-ساختار-پروژه">۰۶. ساختار پروژه</a><br>
-<a href="#7-نیازمندیهای-سیستم">۰۷. نیازمندی‌های سیستم</a><br>
-<a href="#8-پیشنیازها">۰۸. پیش‌نیازها</a><br>
-<a href="#9-راهنمای-نصب">۰۹. راهنمای نصب</a><br>
-<a href="#10-پیکربندی-متغیرهای-محیطی">۱۰. پیکربندی متغیرهای محیطی</a><br>
-<a href="#11-راهاندازی-فرانتاند">۱۱. راه‌اندازی فرانت‌اند</a><br>
-<a href="#12-راهاندازی-بکاند">۱۲. راه‌اندازی بک‌اند</a><br>
-<a href="#13-راهاندازی-دیتابیس">۱۳. راه‌اندازی دیتابیس</a>
+<a href="#6-استقرار-نسخهٔ-تولیدی-خودتان">۰۶. استقرار نسخهٔ تولیدی خودتان</a><br>
+<a href="#7-اجرای-محلی">۰۷. اجرای محلی</a><br>
+<a href="#8-ساختار-پروژه">۰۸. ساختار پروژه</a><br>
+<a href="#9-نیازمندیهای-سیستم">۰۹. نیازمندی‌های سیستم</a><br>
+<a href="#10-پیشنیازها">۱۰. پیش‌نیازها</a><br>
+<a href="#11-راهنمای-نصب">۱۱. راهنمای نصب</a><br>
+<a href="#12-پیکربندی-متغیرهای-محیطی">۱۲. پیکربندی متغیرهای محیطی</a><br>
+<a href="#13-راهاندازی-فرانتاند">۱۳. راه‌اندازی فرانت‌اند</a>
 
 </td>
 <td width="50%" valign="top" align="right">
 
-<a href="#14-اجرای-محلی">۱۴. اجرای محلی</a><br>
-<a href="#15-ساخت-نسخهٔ-production">۱۵. ساخت نسخهٔ Production</a><br>
-<a href="#16-راهنمای-استقرار">۱۶. راهنمای استقرار</a><br>
-<a href="#17-مستندات-api">۱۷. مستندات API</a><br>
-<a href="#18-معماری-ارتباط-بلادرنگ">۱۸. معماری ارتباط بلادرنگ</a><br>
-<a href="#19-احراز-هویت-و-امنیت">۱۹. احراز هویت و امنیت</a><br>
-<a href="#20-معماری-webrtc">۲۰. معماری WebRTC</a><br>
-<a href="#21-معماری-ماژول-بازی">۲۱. معماری ماژول بازی</a><br>
-<a href="#22-پشتیبانی-pwa">۲۲. پشتیبانی PWA</a><br>
-<a href="#23-سرویسها-و-یکپارچهسازیهای-خارجی">۲۳. سرویس‌ها و یکپارچه‌سازی‌های خارجی</a><br>
-<a href="#24-عیبیابی">۲۴. عیب‌یابی</a><br>
-<a href="#25-مشارکت">۲۵. مشارکت</a><br>
-<a href="#26-مجوز">۲۶. مجوز</a>
+<a href="#14-راهاندازی-بکاند">۱۴. راه‌اندازی بک‌اند</a><br>
+<a href="#15-راهاندازی-دیتابیس">۱۵. راه‌اندازی دیتابیس</a><br>
+<a href="#16-ساخت-نسخهٔ-production">۱۶. ساخت نسخهٔ Production</a><br>
+<a href="#17-عملیات-و-نکات-میزبانی">۱۷. عملیات و نکات میزبانی</a><br>
+<a href="#18-مستندات-api">۱۸. مستندات API</a><br>
+<a href="#19-معماری-ارتباط-بلادرنگ">۱۹. معماری ارتباط بلادرنگ</a><br>
+<a href="#20-احراز-هویت-و-امنیت">۲۰. احراز هویت و امنیت</a><br>
+<a href="#21-معماری-webrtc">۲۱. معماری WebRTC</a><br>
+<a href="#22-معماری-ماژول-بازی">۲۲. معماری ماژول بازی</a><br>
+<a href="#23-پشتیبانی-pwa">۲۳. پشتیبانی PWA</a><br>
+<a href="#24-سرویسها-و-یکپارچهسازیهای-خارجی">۲۴. سرویس‌ها و یکپارچه‌سازی‌های خارجی</a><br>
+<a href="#25-عیبیابی">۲۵. عیب‌یابی</a><br>
+<a href="#26-مشارکت">۲۶. مشارکت</a><br>
+<a href="#27-مجوز">۲۷. مجوز</a>
 
 </td>
 </tr>
@@ -89,7 +91,7 @@
 مخزن شامل دو پروژهٔ مستقل npm در `frontend/` و `backend/` است. مرورگر برای عملیات پایدار از HTTP REST و برای تحویل بلادرنگ و سیگنالینگ از کانال‌های Ably استفاده می‌کند. Express کاربران، اتاق‌ها، پیام‌ها و داده‌های مرتبط را در MongoDB ذخیره می‌کند. مرورگرها تماس را مستقیماً با WebRTC مذاکره می‌کنند؛ LiveKit مسیر صوتی جداگانه و اختیاری برای بازی سه‌بعدی است.
 
 > [!NOTE]
-> پیاده‌سازی فعال از **Socket.IO** استفاده نمی‌کند. توضیحات معماری Socket.IO و دستورهای قدیمی مستندات قبلی با کد فعلی هم‌خوان نبودند. همچنین فایل مجوزی در ریشهٔ مخزن وجود ندارد؛ بخش [مجوز](#26-مجوز) را ببینید.
+> پیاده‌سازی فعال از **Socket.IO** استفاده نمی‌کند. توضیحات معماری Socket.IO و دستورهای قدیمی مستندات قبلی با کد فعلی هم‌خوان نبودند. همچنین فایل مجوزی در ریشهٔ مخزن وجود ندارد؛ بخش [مجوز](#27-مجوز) را ببینید.
 
 تجربهٔ محصول با اولویت فارسی و RTL طراحی شده است، اما لایهٔ فنی آن وابسته به زبان نیست: فرانت‌اند، API، لایهٔ بلادرنگ و ماژول بازی همگی سرویس‌های مدرن JavaScript هستند.
 
@@ -300,7 +302,369 @@ sequenceDiagram
 
 `@upstash/blob` در فهرست وابستگی‌های بک‌اند است، اما در Runtime بررسی‌شده استفاده نمی‌شود. وابستگی/سرور/کلاینت فعال Socket.IO وجود ندارد. فرانت‌اند برای رفتارهای تأییدشده از `react-hook-form`، `yup`، `sileo` و `emoji-picker-react` نیز استفاده می‌کند.
 
-## 6. ساختار پروژه
+## 6. استقرار نسخهٔ تولیدی خودتان
+
+می‌خواهید BMS Chat را متعلق به خودتان کنید؟ می‌توانید با حساب‌های میزبانی، دیتابیس، ذخیره‌سازی و سرویس‌های بلادرنگ خودتان یک نسخهٔ کاملاً مستقل راه‌اندازی کنید. این فصل راهنمای Production است: هر سرویس چه کاری انجام می‌دهد، اعتبارنامه‌ها را از کجا بگیرید، در کدام متغیر محیطی قرار دهید و چطور فرانت‌اند و بک‌اند را منتشر کنید.
+
+> [!IMPORTANT]
+> از حساب‌ها، اعتبارنامه‌ها، دامنه‌ها، Bucket، دیتابیس و برنامهٔ Ably **خودتان** استفاده کنید. از استقرار، API key، دیتابیس، فضای ذخیره‌سازی یا دامنهٔ توسعه‌دهندهٔ اصلی استفاده نکنید. مسیر زیر بر پایهٔ معماری واقعی Cloudflare Worker + Suga + Lexoya در همین مخزن است.
+
+### زیرساخت پیشنهادی Production
+
+| مؤلفه | ارائه‌دهندهٔ پیشنهادی | نقش |
+|---|---|---|
+| میزبانی فرانت‌اند | [Cloudflare](https://www.cloudflare.com/) | سرو اپلیکیشن React و اجرای پراکسی API در Worker |
+| میزبانی بک‌اند | [Suga](https://dashboard.suga.app/) | اجرای API مبتنی بر Node.js / Express |
+| زیرساخت بلادرنگ | [Ably](https://ably.com/) | کانال‌ها، Presence، اعلان‌ها و سیگنالینگ |
+| دیتابیس | [MongoDB Atlas](https://cloud.mongodb.com/) | ذخیرهٔ کاربران، اتاق‌ها، پیام‌ها، تماس‌ها و چیدمان |
+| ذخیره‌سازی اشیا | [Lexoya S3](https://console.lexoya.com/s3) | Bucket سازگار با S3 برای فایل و پیام صوتی |
+| اعتبارنامهٔ TURN | [Hugging Face](https://huggingface.co/) | Access Token برای یکپارچه‌سازی FastRTC |
+
+ارائه‌دهندگان دیگر هم ممکن است کار کنند، اما این مسیر با تنظیمات استقرار واقعی مخزن هم‌خوان است. بک‌اند وابستگی Socket.IO ندارد؛ Ably لایهٔ بلادرنگ است.
+
+### معماری Production
+
+```mermaid
+flowchart TB
+  Browser[مرورگر]
+  CF[Cloudflare Worker<br/>فرانت‌اند ثابت + پراکسی API]
+  Suga[Suga<br/>Express REST API]
+  Mongo[(MongoDB Atlas)]
+  Ably[Ably Pub/Sub]
+  Lexoya[(Lexoya S3)]
+  HF[حساب Hugging Face<br/>HF_TOKEN]
+  FastRTC[FastRTC credential endpoints]
+  TURN[TURN / STUN برگشتی در ICE]
+  Peer[مرورگرهای همتا]
+  LK[LiveKit اختیاری]
+
+  Browser -->|HTTPS app| CF
+  CF -->|سرو assetهای فرانت‌اند| Browser
+  CF -->|پراکسی /api، /auth، /upload| Suga
+  Suga -->|Mongoose| Mongo
+  Suga <-->|توکن + انتشار| Ably
+  Browser <-->|کانال‌ها + Presence| Ably
+  Suga -.->|امضای PUT مرورگر| Lexoya
+  Browser -->|PUT مستقیم و امضاشده| Lexoya
+  HF -.->|توکن در Suga| Suga
+  Suga -->|Bearer HF_TOKEN| FastRTC
+  FastRTC -->|ICE موقت| Suga
+  Suga -->|/api/turn-credentials| Browser
+  Browser <-->|WebRTC media + data| Peer
+  Browser <-->|رله در صورت وجود اعتبارنامه| TURN
+  Suga -->|توکن صدای اختیاری| LK
+  Browser <-->|صدای مکانی اختیاری| LK
+```
+
+مرورگر به origin کلادفلر متصل می‌شود. Worker فایل‌های `frontend/dist` را سرو می‌کند و مسیرهای `/api/*`، `/auth/*` و `/upload/*` را به Suga می‌فرستد. رسانه در WebRTC همتا‌به‌همتا می‌ماند؛ LiveKit فقط مسیر اختیاری صدای بازی است.
+
+### 6.1 Cloudflare — میزبانی فرانت‌اند
+
+**چه می‌کند:** Cloudflare اپلیکیشن ساخته‌شدهٔ React را میزبانی می‌کند و Worker آن درخواست‌های API، احراز هویت و آپلود را به Suga پراکسی می‌کند.
+
+**چرا لازم است:** مخزن شامل `wrangler.jsonc`، `worker/index.js` و پوشهٔ assetهای `frontend/dist` است. این استقرار **Cloudflare Workers با Static Assets** است، نه Cloudflare Pages. قاعدهٔ `run_worker_first` مسیرهای `/api/*`، `/auth/*` و `/upload/*` را به پراکسی بک‌اند می‌فرستد.
+
+1. در [cloudflare.com](https://www.cloudflare.com/) حساب بسازید.
+2. در **Workers & Pages** یک Worker بسازید یا Fork خودتان را با Git به آن وصل کنید. Git Integration کلادفلر از **Workers Builds** استفاده می‌کند.
+3. این تنظیمات Build را وارد کنید:
+
+| تنظیم | مقدار |
+|---|---|
+| Root directory | ریشهٔ مخزن؛ همان پوشه‌ای که `wrangler.jsonc` دارد |
+| Build command | `cd frontend && npm ci && npm run build` |
+| Output / assets directory | `frontend/dist`؛ مطابق `assets.directory` در `wrangler.jsonc` |
+| Deploy command | `npx wrangler deploy` |
+| Production branch | شاخهٔ دلخواه، معمولاً `main` |
+
+4. نام Worker در داشبورد باید با `name` در `wrangler.jsonc` یکسان باشد. در Fork خودتان `name` را به نام Worker خودتان تغییر دهید.
+5. متغیرهای Build فرانت‌اند را در **Settings > Build > Build variables and secrets** تنظیم کنید:
+   - `VITE_API_URL` — origin نهایی و عمومی Cloudflare، مثل `https://chat.example.com` یا آدرس تولیدشدهٔ `https://<worker-name>.<account>.workers.dev` (بدون اسلش انتهایی). این مقدار باعث می‌شود درخواست‌های API از همان origin و Worker Proxy عبور کنند.
+   - `VITE_VAPID_PUBLIC_KEY` — اختیاری؛ فقط برای Web Push.
+6. متغیر Runtime مربوط به Worker را با نام `BACKEND_ORIGIN` روی آدرس عمومی Suga تنظیم کنید. محل آن `vars` در `wrangler.jsonc` یا **Settings > Variables and Secrets** در Worker است. این مقدار Vite نیست.
+
+> [!IMPORTANT]
+> در استقرار پیشنهادی Worker، مقدار `VITE_API_URL` باید **origin کلادفلر** باشد، نه آدرس Suga. مرورگر به Cloudflare وصل می‌شود و Worker با `BACKEND_ORIGIN` به Suga می‌رسد. مقدار `VITE_API_URL` را فقط در صورتی روی Suga بگذارید که عمداً Worker Proxy را دور بزنید و دسترسی مستقیم cross-origin را تنظیم کنید.
+
+7. Worker را Deploy کنید. اگر آدرس `workers.dev` پیش از اولین Deploy مشخص نیست، یک بار Deploy کنید، origin نهایی را بردارید، `VITE_API_URL` را روی آن تنظیم کنید و دوباره Deploy کنید.
+8. در صورت نیاز، در **Domains & Routes** دامنهٔ اختصاصی اضافه کنید. Cloudflare گواهی HTTPS را برای Worker و دامنهٔ متصل فراهم می‌کند.
+9. در محیط Build کلادفلر از نسخه‌ای سازگار با Vite 8 استفاده کنید: **20.19+ یا 22.12+**. برای هم‌خوانی با Runtime بک‌اند، Node 22 توصیه می‌شود. اگر تصویر Build کلادفلر تنظیم نسخهٔ Node دارد، همان را انتخاب کنید.
+
+> [!NOTE]
+> تنظیمات rewrite فایل `frontend/vercel.json` برای Cloudflare استفاده نمی‌شوند. آن فایل گزینهٔ جداگانهٔ Vercel است. Cloudflare از `worker/index.js` و `wrangler.jsonc` استفاده می‌کند.
+
+### 6.2 Suga — میزبانی بک‌اند
+
+**چه می‌کند:** Suga بک‌اند Express را اجرا می‌کند، به MongoDB وصل می‌شود، توکن Ably صادر می‌کند، آپلود S3 را امضا می‌کند، تماس‌ها را هماهنگ می‌کند، در صورت وجود تنظیمات توکن LiveKit می‌دهد و API را سرو می‌کند.
+
+**چرا لازم است:** Worker کلادفلر فقط فرانت‌اند و پراکسی مسیرها را انجام می‌دهد. منطق پایدار برنامه در `backend/` اجرا می‌شود.
+
+1. در [dashboard.suga.app](https://dashboard.suga.app/) حساب بسازید.
+2. یک سرویس/اپلیکیشن Node.js بسازید و Fork خودتان را وصل کنید یا از روش استقرار پشتیبانی‌شدهٔ Suga استفاده کنید. رابط داشبورد Suga در این محیط قابل بررسی نبود؛ ممکن است برچسب فیلدها متفاوت باشد. مقادیر تأییدشدهٔ زیر را به فیلدهای متناظر نگاشت کنید.
+3. تنظیمات تأییدشدهٔ مخزن:
+
+| تنظیم | مقدار |
+|---|---|
+| Root / working directory | `backend` |
+| Install command | `npm ci` |
+| Build command | خالی بگذارید؛ بک‌اند مرحلهٔ Build ندارد |
+| Start command | `npm start` (اجرای `node src/server.js`) |
+| Node version | Node 22 الزامی/توصیه‌شده؛ `@ably/pubsub-server` نیازمند `node >=22` است |
+| Listening address | `0.0.0.0` (در `backend/src/server.js` تنظیم شده) |
+
+> [!IMPORTANT]
+> بررسی کنید Runtime انتخاب‌شده در Suga از Node 22 پشتیبانی می‌کند. اگر انتخاب نسخه متفاوت است، از Runtime سازگار با Node 22 یا مسیر استقرار مناسب استفاده کنید؛ Node قدیمی‌تر ممکن است به دلیل الزام Engine در SDK مربوط به Ably شکست بخورد.
+
+4. اگر Suga پورت را تزریق می‌کند، `PORT` را خودکار بپذیرید. در نبود `PORT`، بک‌اند روی `3000` گوش می‌دهد. بک‌اند را از ریشهٔ مخزن اجرا نکنید؛ `npm start` ریشه معتبر نیست.
+5. متغیرهای محیطی بک‌اند را در بخش Environment/Secrets سرویس Suga وارد کنید. حداقل: `MONGODB_URI`، `JWT_SECRET`، `ABLY_API_KEY` و در صورت فعال بودن آپلود، پنج متغیر `S3_*`.
+6. `CORS_ORIGIN` را روی origin دقیق فرانت‌اند Cloudflare تنظیم کنید، مثلاً `https://chat.example.com`. اگر هم دامنهٔ اختصاصی و هم `workers.dev` فعال است، هر دو را با کاما جدا کنید. `CORS_ORIGINS` و `FRONTEND_URL` جایگزین‌های fallback هستند. به originهای پیش‌فرض داخلی اتکا نکنید؛ آن‌ها متعلق به استقرار اصلی هستند.
+7. Deploy کنید و URL عمومی Suga را بردارید. همان origin امن (HTTPS) را در `BACKEND_ORIGIN` کلادفلر قرار دهید.
+8. لاگ‌های شروع باید اتصال موفق MongoDB و گوش‌دادن روی پورت را نشان دهند. بک‌اند endpoint سلامت عمومی ندارد؛ `/api/livekit/health` فقط وضعیت LiveKit را برمی‌گرداند.
+
+### 6.3 Ably — زیرساخت بلادرنگ
+
+**چه می‌کند:** Ably رویدادهای اتاق/DM، Presence، وضعیت تایپ، اعلان‌ها، سیگنالینگ تماس و همگام‌سازی بازی را می‌رساند. API key به فرانت‌اند داده نمی‌شود.
+
+**چرا لازم است:** پیاده‌سازی فعال از Ably به‌جای Socket.IO استفاده می‌کند. بدون Ably، چت بلادرنگ، تماس‌ها و همگام‌سازی بازی کار نمی‌کنند.
+
+1. در [ably.com](https://ably.com/) حساب بسازید.
+2. در حساب خودتان یک برنامهٔ Ably بسازید.
+3. کلید API برنامه را بسازید یا کپی کنید.
+4. `ABLY_API_KEY` را در Suga تنظیم کنید. این مقدار فقط سمت سرور می‌ماند.
+5. فرانت‌اند با `POST /api/ably/auth` احراز هویت می‌کند. این مسیر به JWT برنامه نیاز دارد و یک Token Request کوتاه‌عمر با `clientId` برابر شناسهٔ کاربر برمی‌گرداند. SDK مرورگر با آن متصل می‌شود؛ API key در کد کلاینت قرار نمی‌گیرد.
+6. هنگام تست، فعالیت اتصال/پیام را در داشبورد Ably حساب خودتان بررسی کنید.
+
+> [!WARNING]
+> `ABLY_API_KEY` خصوصی است و هرگز نباید در متغیر `VITE_` یا Build فرانت‌اند قرار بگیرد. مسیر توکن فعلی مجوز wildcard برای همهٔ کانال‌ها می‌دهد (`"*": ["*"]`)؛ این یک محدودیت موجود است و پیش از عرضه به کاربران نامطمئن باید سخت‌تر شود.
+
+### 6.4 MongoDB Atlas — دیتابیس
+
+**چه می‌کند:** MongoDB کاربران، اتاق‌ها، پیام‌ها، اعلان‌ها، اشتراک‌های Push، تماس‌های گروهی و چیدمان کمپ را ذخیره می‌کند.
+
+**چرا لازم است:** بک‌اند پیش از گوش‌دادن به MongoDB وصل می‌شود و در صورت شکست، فرآیند خارج می‌شود.
+
+1. در [cloud.mongodb.com](https://cloud.mongodb.com/) حساب بسازید.
+2. Cluster و دیتابیس اختصاصی خودتان را بسازید. نام دیتابیس می‌تواند `bms-chat` باشد.
+3. یک کاربر دیتابیس با رمز قوی بسازید.
+4. دسترسی شبکه را طوری تنظیم کنید که Suga بتواند به Atlas وصل شود. اگر Suga IP خروجی ثابت ارائه می‌دهد، فقط همان‌ها را مجاز کنید. وجود قابلیت egress ثابت در Suga باید در داشبورد آن به‌صورت دستی بررسی شود؛ بدون دلیل، دیتابیس را برای همهٔ آدرس‌ها باز نگذارید.
+5. رشتهٔ اتصال Node.js را از Atlas کپی کنید، نام کاربر/رمز خودتان را جایگزین کنید و نام دیتابیس را اضافه کنید:
+   ```text
+   mongodb+srv://<user>:<password>@<cluster>/bms-chat?retryWrites=true&w=majority
+   ```
+6. `MONGODB_URI` را در Suga روی رشتهٔ اتصال خودتان تنظیم کنید. از دیتابیس اصلی BMS Chat استفاده نکنید.
+7. بک‌اند را Restart/Redeploy کنید و موفقیت اتصال را بررسی کنید. Mongoose collectionها را ایجاد/استفاده می‌کند و در شروع، مهاجرت قدیمی اعضای اتاق را نیز اجرا می‌کند.
+
+### 6.5 Lexoya S3 — ذخیره‌سازی اشیا
+
+**چه می‌کند:** Lexoya فضای سازگار با S3 برای فایل‌های چت و پیام‌های صوتی فراهم می‌کند. بک‌اند یک URL کوتاه‌عمر PUT امضا می‌کند؛ مرورگر بایت‌های فایل را مستقیم آپلود می‌کند.
+
+**چرا لازم است:** جریان آپلود به Bucket و اعتبارنامهٔ سالم وابسته است. بدون آن چت متنی کار می‌کند ولی ارسال فایل شکست می‌خورد.
+
+1. حساب بسازید و کنسول S3 را در [console.lexoya.com/s3](https://console.lexoya.com/s3) باز کنید. برچسب‌های کنسول پس از ورود در این محیط قابل بررسی نبود؛ از فیلدهای متناظر Bucket، Access key، Endpoint و Region استفاده کنید. الزامات بک‌اند در ادامه از سورس تأیید شده‌اند.
+2. یک Bucket سازگار با S3 برای استقرار خودتان بسازید.
+3. Access key/secret با مجوز آپلود در همان Bucket بسازید. در صورت امکان از حداقل دسترسی استفاده کنید.
+4. Endpoint و Region را از کنسول Lexoya بردارید. تنظیمات AWS را فرض نکنید. کلاینت S3 بک‌اند از `forcePathStyle: true` استفاده می‌کند، بنابراین ارائه‌دهنده باید آدرس‌دهی path-style را پشتیبانی کند.
+5. این متغیرها را در Suga تنظیم کنید:
+   ```text
+   S3_BUCKET_NAME=<your-bucket>
+   S3_ACCESS_KEY=<your-access-key>
+   S3_SECRET_KEY=<your-secret-key>
+   S3_ENDPOINT=https://<your-lexoya-s3-endpoint>
+   S3_REGION=<region-from-lexoya-console>
+   ```
+6. `S3_ENDPOINT` را بدون اسلش انتهایی بگذارید. مسیر آپلود، URL عمومی را به شکل `${S3_ENDPOINT}/${S3_BUCKET_NAME}/${key}` می‌سازد.
+7. CORS باکت را طوری تنظیم کنید که مرورگر از origin فرانت‌اند Cloudflare بتواند `PUT` با `Content-Type` بفرستد.
+8. مطمئن شوید شیءهای آپلودشده در همان URL عمومی قابل خواندن هستند، یا Bucket را با یک endpoint عمومی/CDN مناسب جلوه دهید. Bucket خصوصی باعث می‌شود لینک فایل در پیام باز نشود.
+9. با آپلود یک فایل کوچک در نسخهٔ Deploy‌شده تست کنید: پاسخ presign، نتیجهٔ `PUT` مستقیم و بازشدن `publicUrl` را بررسی کنید.
+
+> [!NOTE]
+> مسیر presign آپلود به middleware احراز هویت متصل نیست. این یک محدودیت موجود است. اعتبارنامهٔ پرارزش را در Bucket عمومیِ قابل‌نوشتن قرار ندهید و پیش از عرضهٔ عمومی، endpoint را سخت‌تر کنید.
+
+### 6.6 Hugging Face — یکپارچه‌سازی TURN
+
+**چه می‌کند:** بک‌اند می‌تواند با `HF_TOKEN` به endpointهای FastRTC تعریف‌شده در سورس احراز هویت کند. آن endpointها اعتبارنامهٔ موقت ICE برمی‌گردانند که اتصال WebRTC را در NAT/Firewallهای سخت‌گیرانه بهتر می‌کند.
+
+**چرا لازم است:** اعتبارنامهٔ TURN اختیاری است ولی قابلیت اطمینان تماس را بیشتر می‌کند. TURN با STUN فرق دارد: STUN به کشف آدرس عمومی کمک می‌کند، اما رلهٔ TURN در صورت شکست اتصال مستقیم می‌تواند رسانه را عبور دهد.
+
+1. در [huggingface.co](https://huggingface.co/) حساب بسازید.
+2. در [huggingface.co/settings/tokens](https://huggingface.co/settings/tokens) یک Access Token بسازید. مگر این‌که endpoint مجوز دیگری بخواهد، توکن خواندن کافی است.
+3. `HF_TOKEN` را در Suga تنظیم کنید. فقط سمت سرور استفاده می‌شود و به مرورگر برنمی‌گردد.
+4. کد بک‌اند اکنون endpointهای `turn.fastrtc.org` و `fastrtc-turn-service.hf.space` را با `Authorization: Bearer <HF_TOKEN>` صدا می‌زند. Hugging Face لایهٔ حساب/توکن این یکپارچه‌سازی است و لزوماً هاست مستقیم رلهٔ TURN نیست. آرایهٔ `iceServers` برگشتی، تنظیم واقعی رله را مشخص می‌کند.
+5. اگر `HF_TOKEN` نباشد یا درخواست بالادستی شکست بخورد، `/api/turn-credentials` فقط STUN گوگل برمی‌گرداند:
+   ```text
+   stun:stun.l.google.com:19302
+   ```
+   تماس‌ها در بسیاری از شبکه‌ها کار می‌کنند ولی ممکن است در NAT محدود شکست بخورند.
+6. با توکن معتبر بررسی کنید `/api/turn-credentials` ورودی‌های TURN برگرداند. در زمان بررسی، یکی از میزبان‌های بالادستی گواهی TLS منقضی داشت؛ دسترس‌پذیری و گواهی بالادستی خارج از این مخزن است و رفتار fallback به STUN حفظ می‌شود.
+
+### 6.7 ترتیب استقرار Production
+
+1. **MongoDB Atlas:** Cluster، کاربر دیتابیس، قانون شبکه و `MONGODB_URI` را بسازید.
+2. **Ably:** برنامه و `ABLY_API_KEY` را بسازید.
+3. **Lexoya S3:** Bucket، اعتبارنامه، endpoint/region، CORS و رفتار URL عمومی را تنظیم کنید.
+4. **Hugging Face:** در صورت نیاز `HF_TOKEN` برای TURN بسازید.
+5. **Suga backend:** `backend/` را Deploy و متغیرهای محیطی را تنظیم کنید.
+6. **URL عمومی Suga:** origin HTTPS بک‌اند را بردارید.
+7. **Cloudflare runtime:** `BACKEND_ORIGIN` را در `wrangler.jsonc` یا Variables and Secrets روی آدرس Suga بگذارید.
+8. **Cloudflare build:** `VITE_API_URL` را روی origin نهایی فرانت‌اند Cloudflare (همان Worker Proxy) تنظیم و Worker را Build/Deploy کنید.
+9. **CORS:** `CORS_ORIGIN` در Suga را روی همان origin کلادفلر تنظیم کنید.
+10. **HTTPS، دامنه و کوکی:** دامنهٔ اختصاصی را وصل کنید، HTTPS را فعال و رفتار کوکی امن را بررسی کنید.
+11. **بررسی:** ثبت‌نام/ورود، ارسال پیام، آپلود فایل، رویداد بلادرنگ، تماس و در صورت نیاز Push/LiveKit/بازی را تست کنید.
+
+اگر origin نهایی Cloudflare پیش از اولین Deploy مشخص نیست، یک بار Deploy کنید، آدرس `workers.dev` را بردارید یا دامنهٔ اختصاصی را وصل کنید، `VITE_API_URL` را به‌روزرسانی و دوباره Deploy کنید. اگر بعداً origin فرانت‌اند تغییر کند، هم `VITE_API_URL` و هم `CORS_ORIGIN` را به‌روزرسانی کنید.
+
+### 6.8 چک‌لیست متغیرهای محیطی Production
+
+**بک‌اند در Suga**
+
+| متغیر | الزامی؟ | محل/توضیح |
+|---|---|---|
+| `MONGODB_URI` | الزامی | رشتهٔ اتصال MongoDB Atlas خودتان |
+| `JWT_SECRET` | الزامی | راز امضای خصوصی و یکتا |
+| `ABLY_API_KEY` | الزامی | کلید برنامهٔ Ably؛ فقط سمت سرور |
+| `PORT` | اختیاری | پورت تزریقی Suga؛ پیش‌فرض `3000` |
+| `CORS_ORIGIN` | عملاً الزامی | origin دقیق فرانت‌اند Cloudflare؛ در صورت نیاز جداشده با کاما |
+| `CORS_ORIGINS` / `FRONTEND_URL` | اختیاری | تنظیمات origin جایگزین |
+| `S3_BUCKET_NAME` | برای آپلود الزامی | Bucket در Lexoya |
+| `S3_ACCESS_KEY` | برای آپلود الزامی | Access key در Lexoya |
+| `S3_SECRET_KEY` | برای آپلود الزامی | Secret در Lexoya |
+| `S3_ENDPOINT` | برای آپلود الزامی | Endpoint در Lexoya بدون اسلش انتهایی |
+| `S3_REGION` | برای آپلود الزامی | Region از کنسول Lexoya؛ پیش‌فرض AWS را فرض نکنید |
+| `VAPID_PUBLIC_KEY` | اختیاری | برای Web Push همراه کلید خصوصی |
+| `VAPID_PRIVATE_KEY` | اختیاری | کلید خصوصی VAPID؛ هرگز افشا نشود |
+| `VAPID_SUBJECT` | اختیاری | نشانی `mailto:` یا HTTPS |
+| `LIVEKIT_API_KEY` | اختیاری | صدای بازی LiveKit |
+| `LIVEKIT_API_SECRET` | اختیاری | Secret مربوط به LiveKit |
+| `LIVEKIT_URL` | اختیاری | URL وب‌سوکت LiveKit |
+| `HF_TOKEN` | اختیاری | دسترسی به اعتبارنامهٔ TURN در FastRTC |
+
+**فرانت‌اند در Cloudflare**
+
+| متغیر | محدوده | الزامی؟ | توضیح |
+|---|---|---|---|
+| `VITE_API_URL` | Build-time | در Production الزامی | origin نهایی Cloudflare؛ درخواست‌ها از Worker Proxy عبور می‌کنند |
+| `VITE_VAPID_PUBLIC_KEY` | Build-time | اختیاری | فقط کلید عمومی VAPID |
+| `BACKEND_ORIGIN` | Worker runtime | الزامی | origin عمومی Suga برای `worker/index.js` |
+
+**قواعد امنیتی**
+
+- هرگز اعتبارنامهٔ خصوصی را در متغیر `VITE_*` قرار ندهید؛ Vite آن را در JavaScript مرورگر کامپایل می‌کند.
+- فایل `.env` دارای مقدار واقعی را Commit نکنید. `.env.example` فقط قالب است.
+- Secretهای Production را در تنظیمات محیطی Suga/Cloudflare نگه دارید.
+- JWT secret، کلید Ably، اعتبارنامهٔ MongoDB، کلیدهای Lexoya، کلیدهای VAPID و توکن Hugging Face خودتان را بسازید.
+- استقرار، دیتابیس، Bucket و دامنهٔ توسعه‌دهندهٔ اصلی را در نسخهٔ خودتان به کار نبرید.
+
+### 6.9 بررسی نسخهٔ Production
+
+- URL کلادفلر را با HTTPS باز کنید و بارگذاری فرانت‌اند را بررسی کنید.
+- کاربر جدید بسازید و وارد شوید؛ کوکی و بازیابی نشست با `/auth/me` را بررسی کنید.
+- پیام اتاق و DM بفرستید و رسیدن رویدادهای بلادرنگ را ببینید.
+- فایل آپلود کنید؛ موفقیت `PUT` در S3 و بازشدن `publicUrl` را بررسی کنید.
+- تماس WebRTC ۱:۱ و در صورت نیاز تماس گروهی را تست کنید و اتصال TURN/STUN را بررسی کنید.
+- در صورت نیاز Web Push، کمپ سه‌بعدی و صدای LiveKit را تست کنید.
+- اگر خطای CORS یا کوکی دیدید، `CORS_ORIGIN` را با origin دقیق Cloudflare مقایسه و فعال بودن HTTPS را تأیید کنید.
+- endpoint سلامت عمومی وجود ندارد. لاگ‌های Suga را برای `MongoDB connected` و `Server listening on port ...` بررسی کنید؛ `/api/livekit/health` فقط وضعیت LiveKit را نشان می‌دهد.
+
+## 7. اجرای محلی
+
+**Production Deployment** یعنی نسخهٔ عمومی با Cloudflare، Suga، Atlas، Lexoya و Ably. **توسعهٔ محلی** یعنی اجرای دو پروژهٔ npm روی کامپیوتر خودتان برای تست. برای توسعهٔ محلی به دامنهٔ Production نیاز ندارید، ولی برای رفتار بلادرنگ به MongoDB و حساب Ably نیاز دارید.
+
+### 7.1 پیش‌نیازها
+
+- Node.js نسخهٔ **22** توصیه می‌شود. Vite 8 حداقل 20.19+/22.12+ می‌خواهد و `@ably/pubsub-server` مقدار `node >=22` را اعلام می‌کند.
+- npm و Git.
+- MongoDB محلی یا Atlas.
+- کلید API سرویس Ably برای قابلیت‌های بلادرنگ.
+- اختیاری: اعتبارنامهٔ Lexoya/S3 برای آپلود، کلیدهای VAPID برای Push، LiveKit برای صدای بازی و `HF_TOKEN` برای TURN.
+
+### 7.2 Clone و نصب
+
+```bash
+git clone <repository-url>
+cd <repository-directory>
+```
+
+بک‌اند:
+
+```bash
+cd backend
+npm ci
+```
+
+فرانت‌اند در ترمینال دوم:
+
+```bash
+cd <repository-directory>/frontend
+npm ci
+```
+
+### 7.3 ساخت فایل‌های محیطی محلی
+
+اگر قالب موجود است، `backend/.env` را از `backend/.env.example` بسازید. قواعد `.gitignore` پکیج‌ها اکنون فایل‌های `.env*` را نادیده می‌گیرند؛ Clone عمومی ممکن است قالب را نداشته باشد. در این صورت فایل را با استفاده از [فصل ۱۲](#12-پیکربندی-متغیرهای-محیطی) دستی بسازید.
+
+حداقل تنظیمات محلی بک‌اند:
+
+```text
+MONGODB_URI=mongodb://127.0.0.1:27017/bms-chat
+JWT_SECRET=<your-own-local-secret>
+ABLY_API_KEY=<your-own-ably-key>
+```
+
+اگر می‌خواهید آپلود فایل را تست کنید، مقادیر `S3_*` را اضافه کنید. یکپارچه‌سازی‌های اختیاری از `VAPID_*`، `LIVEKIT_*` و `HF_TOKEN` استفاده می‌کنند.
+
+`frontend/.env` را فقط در صورت نیاز به تغییر پیش‌فرض‌ها بسازید:
+
+```text
+VITE_API_URL=http://localhost:3000
+VITE_VAPID_PUBLIC_KEY=
+```
+
+مقادیر `VITE_` عمومی‌اند و در بستهٔ مرورگر کامپایل می‌شوند. هرگز کلید خصوصی را در آن‌ها نگذارید.
+
+### 7.4 تنظیم MongoDB
+
+اگر MongoDB روی سیستم شما اجرا می‌شود از `mongodb://127.0.0.1:27017/bms-chat` استفاده کنید، یا URI اختصاصی Atlas خودتان را بگذارید. بک‌اند در صورت شکست اتصال خارج می‌شود؛ پیش از اجرا `MONGODB_URI` را بررسی کنید.
+
+### 7.5 اجرای بک‌اند و فرانت‌اند
+
+ترمینال بک‌اند:
+
+```bash
+cd backend
+npm run dev
+```
+
+این دستور `nodemon -q src/server.js` را اجرا می‌کند و پیش از گوش‌دادن روی `0.0.0.0:3000` به MongoDB وصل می‌شود. برای اجرای بدون watch از `npm start` استفاده کنید.
+
+ترمینال فرانت‌اند:
+
+```bash
+cd frontend
+npm run dev
+```
+
+Vite روی `http://localhost:5001` گوش می‌دهد و مسیرهای `/api`، `/auth` و `/upload` را به `VITE_API_URL` (پیش‌فرض `http://localhost:3000`) پراکسی می‌کند. بسیاری از helperهای API نیز از `VITE_API_URL` مطلق استفاده می‌کنند؛ در توسعهٔ بدون Worker کلادفلر، آن را روی آدرس بک‌اند نگه دارید.
+
+### 7.6 اجرای هم‌زمان
+
+در `frontend/` این اسکریپت وجود دارد:
+
+```bash
+npm start
+```
+
+این دستور با `concurrently` بک‌اند و Vite را اجرا می‌کند. برای دیباگ، دو ترمینال بهتر است. `npm start` ریشه به اسکریپت‌های تعریف‌نشده اشاره می‌کند و دستور پشتیبانی‌شده نیست.
+
+### 7.7 تست محلی
+
+- `http://localhost:5001` را باز کنید.
+- ثبت‌نام/ورود، ساخت یا ورود به اتاق، ارسال پیام و بازکردن DM را تست کنید.
+- رسیدن رویدادهای بلادرنگ Ably را بررسی کنید.
+- اگر `S3_*` تنظیم شده، فایل آپلود کنید.
+- تماس ۱:۱ را تست کنید؛ مجوز رسانهٔ مرورگر و secure context لازم است.
+- در `frontend/` دستورهای `npm run lint` و `npm run build` را اجرا کنید. مجموعه تست خودکار وجود ندارد.
+- کوکی‌ها همیشه `Secure` و `SameSite=None` هستند؛ رفتار کوکی روی HTTP محلی ممکن است متفاوت باشد و کلاینت از Bearer token هم پشتیبانی می‌کند.
+
+## 8. ساختار پروژه
 
 ```text
 .
@@ -337,23 +701,24 @@ sequenceDiagram
 ```
 
 > [!IMPORTANT]
-> هر دو فایل `.gitignore` پکیج‌ها در وضعیت فعلی فایل‌های محیطی را نادیده می‌گیرند (`backend/.env*` و `frontend/.env.*`). اگر مخزن منتشرشده را Clone کردید و فایل‌های `.env.example` را ندیدید، فایل‌های محیطی محلی را از جدول‌های [بخش ۱۰](#10-پیکربندی-متغیرهای-محیطی) بسازید؛ اطلاعات واقعی را commit نکنید. دارایی‌های مستندات فقط منبع طراحی برای GitHub هستند و توسط برنامه بارگذاری نمی‌شوند.
+> هر دو فایل `.gitignore` پکیج‌ها در وضعیت فعلی فایل‌های محیطی را نادیده می‌گیرند (`backend/.env*` و `frontend/.env.*`). اگر مخزن منتشرشده را Clone کردید و فایل‌های `.env.example` را ندیدید، فایل‌های محیطی محلی را از جدول‌های [بخش ۱۲](#12-پیکربندی-متغیرهای-محیطی) بسازید؛ اطلاعات واقعی را commit نکنید. دارایی‌های مستندات فقط منبع طراحی برای GitHub هستند و توسط برنامه بارگذاری نمی‌شوند.
 
-## 7. نیازمندی‌های سیستم
+## 9. نیازمندی‌های سیستم
 
-- Node.js نسخهٔ **20.19+ یا 22.12+** (الزام Vite 8) و npm.
+- Node.js نسخهٔ **22** توصیه می‌شود. Vite 8 به **20.19+ یا 22.12+** نیاز دارد و وابستگی بک‌اند `@ably/pubsub-server` مقدار **Node >=22** را اعلام می‌کند.
 - یک نمونهٔ MongoDB محلی یا میزبانی‌شده.
 - دسترسی شبکه به Ably برای قابلیت‌های بلادرنگ.
 - مرورگر جدید سازگار با WebRTC. برای کوکی امن، دسترسی دوربین/میکروفون و APIهای Push در استقرار HTTPS لازم است.
 
-## 8. پیش‌نیازها
+## 10. پیش‌نیازها
 
-برای چت محلی پایه، MongoDB، یک `JWT_SECRET` خصوصی و کلید API سرویس Ably را پیکربندی کنید. آپلود فایل به Object Storage نیاز دارد. اعتبارنامه‌های LiveKit و VAPID و TURN مبتنی بر Hugging Face، یکپارچه‌سازی‌های اختیاری هستند. بخش [پیکربندی متغیرهای محیطی](#10-پیکربندی-متغیرهای-محیطی) را ببینید.
+برای چت محلی پایه، MongoDB، یک `JWT_SECRET` خصوصی و کلید API سرویس Ably را پیکربندی کنید. آپلود فایل به Object Storage نیاز دارد. اعتبارنامه‌های LiveKit و VAPID و TURN مبتنی بر Hugging Face، یکپارچه‌سازی‌های اختیاری هستند. بخش [پیکربندی متغیرهای محیطی](#12-پیکربندی-متغیرهای-محیطی) را ببینید.
 
 ### لینک‌های تأییدشدهٔ رسمی
 
 - MongoDB Atlas: [ثبت‌نام Atlas](https://www.mongodb.com/cloud/atlas/register)، [مستندات Connection String](https://www.mongodb.com/docs/manual/reference/connection-string/).
-- Ably: [مستندات رسمی احراز هویت توکنی](https://ably.com/docs/auth/token). نشانی داشبورد/ثبت‌نام: [Registration / Dashboard URL — To be added].
+- Ably: [ساخت حساب/برنامه](https://ably.com/)، [مستندات رسمی احراز هویت توکنی](https://ably.com/docs/auth/token).
+- Lexoya S3: [کنسول S3](https://console.lexoya.com/s3). Endpoint، Region و تنظیمات Bucket را در کنسول خودتان بررسی کنید.
 - LiveKit: [داشبورد LiveKit Cloud](https://cloud.livekit.io/)، [مستندات توکن و مجوزها](https://docs.livekit.io/frontends/reference/tokens-grants/).
 - Hugging Face: [تنظیمات Access Token](https://huggingface.co/settings/tokens).
 - endpointهای FastRTC برای اعتبارنامهٔ TURN در `backend/src/routes/turnCredentials.js` تعریف شده‌اند و با `HF_TOKEN` به‌صورت سمت سرور فراخوانی می‌شوند؛ لینک ثبت‌نام عمومی نیستند.
@@ -361,9 +726,9 @@ sequenceDiagram
 - رفتار متغیرهای Vite: [متغیرهای محیطی و modeها](https://vite.dev/guide/env-and-mode).
 - مراجع استقرار: [ثبت‌نام Vercel](https://vercel.com/signup) و [مستندات آن](https://vercel.com/docs)، [داشبورد Cloudflare Workers](https://dash.cloudflare.com/?to=/:account/workers-and-pages/templates) و [مستندات آن](https://developers.cloudflare.com/workers/).
 
-## 9. راهنمای نصب
+## 11. راهنمای نصب
 
-هر پروژه را از پوشهٔ خودش اجرا کنید. در Windows PowerShell، macOS و Linux دستورهای `cd` و npm یکسان هستند (برای بک‌اند و فرانت‌اند دو ترمینال باز کنید):
+برای جریان کامل محلی، [فصل ۷](#7-اجرای-محلی) را ببینید. این بخش مرجع فشردهٔ نصب است. هر پروژه را از پوشهٔ خودش اجرا کنید. در Windows PowerShell، macOS و Linux دستورهای `cd` و npm یکسان هستند (برای بک‌اند و فرانت‌اند دو ترمینال باز کنید):
 
 ```bash
 git clone <repository-url>
@@ -381,7 +746,7 @@ npm ci
 
 در صورت نیاز به تغییر پیش‌فرض‌ها، `frontend/.env` را از `frontend/.env.example` بسازید. فایل‌های محیطی تنظیمات محلی هستند؛ فایل `.env` دارای مقادیر واقعی را commit نکنید.
 
-## 10. پیکربندی متغیرهای محیطی
+## 12. پیکربندی متغیرهای محیطی
 
 قالب‌ها را کپی کنید و فایل‌های محلی موجود را بازنویسی نکنید:
 
@@ -402,12 +767,12 @@ frontend/.env.example -> frontend/.env
 | `CORS_ORIGIN` | اختیاری | originهای اضافی مجاز مرورگر، جداشده با کاما؛ بر `CORS_ORIGINS` و `FRONTEND_URL` اولویت دارد. |
 | `CORS_ORIGINS` | اختیاری | فهرست جایگزین originهای اضافی، جداشده با کاما. |
 | `FRONTEND_URL` | اختیاری | آخرین متغیر جایگزین برای تنظیم origin. originهای پیش‌فرض همچنان مجازند. |
-| `ABLY_API_KEY` | برای عملکرد بلادرنگ برنامه الزامی | کلید API سمت سرور Ably برای صدور توکن، انتشار و بررسی حضور. یک برنامه/کلید Ably بسازید؛ توضیح لینک ثبت‌نام در بالا. هرگز به مرورگر ندهید. |
+| `ABLY_API_KEY` | برای عملکرد بلادرنگ برنامه الزامی | کلید API سمت سرور Ably برای صدور توکن، انتشار و بررسی حضور. در [Ably](https://ably.com/) برنامه/کلید بسازید. هرگز به مرورگر ندهید. |
 | `S3_BUCKET_NAME` | برای آپلود فایل الزامی | نام Bucket/Container در سرویس سازگار با S3. |
 | `S3_ACCESS_KEY` | برای آپلود فایل الزامی | کلید دسترسی Object Storage؛ از ارائه‌دهنده دریافت کنید. |
 | `S3_SECRET_KEY` | برای آپلود فایل الزامی | راز ذخیره‌سازی؛ از ارائه‌دهنده دریافت و خصوصی نگه دارید. |
-| `S3_ENDPOINT` | برای آپلود فایل الزامی | Endpoint سازگار با S3، مانند URL ارائه‌دهنده. CORS و دسترسی URL عمومی را جداگانه تنظیم کنید. نشانی داشبورد ارائه‌دهنده: [Registration / Dashboard URL — To be added]. |
-| `S3_REGION` | برای آپلود فایل الزامی | Region مورد قبول سرویس S3 انتخاب‌شده. |
+| `S3_ENDPOINT` | برای آپلود فایل الزامی | Endpoint از [کنسول Lexoya S3](https://console.lexoya.com/s3)، بدون اسلش انتهایی. بک‌اند از path-style استفاده می‌کند و URL عمومی را از این Endpoint می‌سازد. |
+| `S3_REGION` | برای آپلود فایل الزامی | Region از کنسول Lexoya S3 (یا ارائه‌دهندهٔ سازگار انتخاب‌شده). |
 | `VAPID_PUBLIC_KEY` | اختیاری؛ همراه کلید خصوصی Web Push را فعال می‌کند | با ابزار خط فرمان `web-push` تولید کنید. همین کلید عمومی را در `VITE_VAPID_PUBLIC_KEY` فرانت‌اند هم قرار دهید. |
 | `VAPID_PRIVATE_KEY` | اختیاری؛ جفت کلید عمومی | کلید امضای خصوصی VAPID که همراه کلید عمومی تولید می‌شود. فقط در بک‌اند. |
 | `VAPID_SUBJECT` | اختیاری | URI تماس VAPID (`mailto:` یا HTTPS)؛ پیش‌فرض `mailto:admin@example.com` است. در Production از نشانی تماس واقعی استفاده کنید. |
@@ -420,7 +785,7 @@ frontend/.env.example -> frontend/.env
 
 | متغیر | الزام | هدف و روش تنظیم |
 |---|---|---|
-| `VITE_API_URL` | در توسعه محلی اختیاری (پیش‌فرض `http://localhost:3000`)؛ برای بک‌اند جداگانه تنظیم شود | نشانی پایهٔ مطلق Express برای کلاینت‌های API فرانت‌اند. پیش از Build تنظیم کنید. |
+| `VITE_API_URL` | در توسعه محلی اختیاری (پیش‌فرض `http://localhost:3000`)؛ در Production الزامی | نشانی پایهٔ API فرانت‌اند. برای فراخوانی مستقیم Suga از آدرس بک‌اند و برای Worker Proxy از origin عمومی Cloudflare استفاده کنید. پیش از Build تنظیم کنید. |
 | `VITE_VAPID_PUBLIC_KEY` | اختیاری؛ برای اشتراک مرورگر در Push لازم است | بخش عمومی همان جفت کلید VAPID بک‌اند. عمومی‌بودن آن عمدی است؛ بخش خصوصی را هرگز در متغیر Vite قرار ندهید. |
 
 تنظیم محلی `VITE_SOCKET_URL` توسط کد فعلی فرانت‌اند استفاده نمی‌شود و عمداً در قالب نیست. Vite متغیرهای دارای پیشوند را در کد کلاینت قابل دسترسی می‌کند؛ [مستندات محیطی Vite](https://vite.dev/guide/env-and-mode) را ببینید.
@@ -428,15 +793,15 @@ frontend/.env.example -> frontend/.env
 ### ساخت اعتبارنامه‌های سرویس‌های خارجی
 
 1. **MongoDB:** در [MongoDB Atlas](https://www.mongodb.com/cloud/atlas/register) حساب/Deployment بسازید، کاربر دیتابیس و دسترسی شبکهٔ بک‌اند را تنظیم کنید و رشتهٔ اتصال Node.js را از روند اتصال Deployment در `MONGODB_URI` بگذارید. برای توسعهٔ کاملاً محلی، MongoDB را محلی اجرا کنید. دسترسی و محدودیت‌های Free Tier متغیر است؛ [قیمت‌گذاری فعلی](https://www.mongodb.com/pricing) را بررسی کنید.
-2. **Ably:** یک برنامهٔ Ably بسازید، API key را از داشبورد کپی و در `ABLY_API_KEY` قرار دهید. برنامه از طریق API خود اعتبارنامهٔ کوتاه‌عمر می‌گیرد. نشانی داشبورد Ably: [Registration / Dashboard URL — To be added]. کلید API را به کد مرورگر/Vite ندهید. دربارهٔ سهمیهٔ رایگان ادعایی نمی‌شود؛ جزئیات طرح جاری ارائه‌دهنده را بررسی کنید.
-3. **ذخیره‌سازی سازگار با S3:** ارائه‌دهنده‌ای با API سازگار S3 انتخاب کنید، Bucket و اعتبارنامهٔ حداقل‌دسترسی بسازید و Endpoint، Region، Bucket و کلیدها را به پنج متغیر `S3_*` نگاشت کنید. CORS باکت را برای `PUT` مرورگر از origin فرانت‌اند تنظیم کنید و دسترسی URL عمومی را مطابق طراحی ذخیره‌سازی فراهم کنید. مخزن لینک ثبت‌نام/داشبورد ارائه‌دهنده را مشخص نمی‌کند؛ از [Registration / Dashboard URL — To be added] استفاده کنید.
+2. **Ably:** در [Ably](https://ably.com/) حساب/برنامه بسازید، API key را از داشبورد کپی و در `ABLY_API_KEY` قرار دهید. برنامه از طریق API خود اعتبارنامهٔ کوتاه‌عمر می‌گیرد. کلید API را به کد مرورگر/Vite ندهید. دربارهٔ سهمیهٔ رایگان ادعایی نمی‌شود؛ جزئیات طرح جاری ارائه‌دهنده را بررسی کنید.
+3. **Lexoya S3 (یا ارائه‌دهندهٔ دیگر سازگار با S3):** [کنسول Lexoya S3](https://console.lexoya.com/s3) را باز کنید، Bucket و اعتبارنامهٔ حداقل‌دسترسی بسازید و Endpoint، Region، Bucket و کلیدها را به پنج متغیر `S3_*` نگاشت کنید. CORS باکت را برای `PUT` مرورگر از origin فرانت‌اند تنظیم کنید و دسترسی URL عمومی را فراهم کنید. ارائه‌دهندگان دیگر در صورت پشتیبانی از path-style ممکن است کار کنند.
 4. **LiveKit (صدای بازی اختیاری):** در [LiveKit Cloud](https://cloud.livekit.io/) پروژه بسازید، API key و secret را در `LIVEKIT_API_KEY` و `LIVEKIT_API_SECRET` بگذارید و WebSocket URL را در `LIVEKIT_URL` تنظیم کنید. نبودن کلیدها صدور توکن را غیرفعال می‌کند؛ بازی بدون صدای LiveKit هم قابل اجراست. [قیمت‌گذاری جاری](https://livekit.com/pricing) را ببینید؛ سهمیه‌ای فرض نشده است.
 5. **Web Push (اختیاری):** با `npx web-push generate-vapid-keys --json` یک جفت VAPID به‌صورت محلی تولید کنید؛ مقادیر عمومی/خصوصی را در متغیرهای بک‌اند بگذارید و فقط کلید عمومی را در `VITE_VAPID_PUBLIC_KEY` قرار دهید. برای `VAPID_SUBJECT` از نشانی تماس واقعی `mailto:` یا HTTPS استفاده کنید. این روند به حساب جداگانه‌ای متعلق به BMS نیاز ندارد. Web Push به اجازهٔ مرورگر، Service Worker فعال و origin امن در استقرار نیاز دارد (مرورگرها localhost را در توسعه محیط امن محسوب می‌کنند).
 6. **اعتبارنامهٔ TURN (بهبود اختیاری):** `HF_TOKEN` یک Hugging Face access token است که در [تنظیمات Token](https://huggingface.co/settings/tokens) ساخته می‌شود. بک‌اند از endpointهای FastRTC تعریف‌شده در سورس برای اعتبارنامهٔ موقت استفاده می‌کند. بدون آن فقط Google STUN برمی‌گردد. این مخزن دسترس‌پذیری/سهمیهٔ endpointهای خارجی را تضمین نمی‌کند.
 
-یکپارچه‌سازی ارسال ایمیل یا پیکربندی ایمیل وجود ندارد. Endpoint مربوط به S3 در تنظیمات استقرار برای تعیین نشانی ثبت‌نام ارائه‌دهنده کافی نیست؛ سرویس S3-compatible خود را انتخاب و پیکربندی کنید.
+یکپارچه‌سازی ارسال ایمیل یا پیکربندی ایمیل وجود ندارد. برای مسیر Production، Bucket و اعتبارنامهٔ [Lexoya S3](https://console.lexoya.com/s3) خودتان را مطابق [فصل ۶](#6-استقرار-نسخهٔ-تولیدی-خودتان) استفاده کنید.
 
-## 11. راه‌اندازی فرانت‌اند
+## 13. راه‌اندازی فرانت‌اند
 
 ```bash
 cd frontend
@@ -444,9 +809,9 @@ npm ci
 npm run dev
 ```
 
-Vite روی `http://localhost:5001` اجرا می‌شود و مسیرهای `/auth`، `/upload` و `/api` را به `VITE_API_URL` (پیش‌فرض `http://localhost:3000`) پراکسی می‌کند. بسیاری از helperهای API از URL مطلق `VITE_API_URL` استفاده می‌کنند؛ بنابراین هنگام میزبانی جداگانهٔ فرانت‌اند و بک‌اند آن را درست تنظیم کنید. دستور `npm run lint`، ESLint را اجرا می‌کند؛ اسکریپت تست فرانت‌اند وجود ندارد.
+Vite روی `http://localhost:5001` اجرا می‌شود و مسیرهای `/auth`، `/upload` و `/api` را به `VITE_API_URL` (پیش‌فرض `http://localhost:3000`) پراکسی می‌کند. بسیاری از helperهای API از URL مطلق `VITE_API_URL` استفاده می‌کنند؛ بنابراین هنگام میزبانی جداگانهٔ فرانت‌اند و بک‌اند آن را درست تنظیم کنید. برای مسیر Production پیشنهادی Cloudflare + Suga، [فصل ۶](#6-استقرار-نسخهٔ-تولیدی-خودتان) را دنبال کنید و `VITE_API_URL` را روی origin کلادفلر بگذارید تا درخواست‌ها از Worker Proxy عبور کنند. دستور `npm run lint`، ESLint را اجرا می‌کند؛ اسکریپت تست فرانت‌اند وجود ندارد.
 
-## 12. راه‌اندازی بک‌اند
+## 14. راه‌اندازی بک‌اند
 
 ```bash
 cd backend
@@ -456,7 +821,7 @@ npm run dev
 
 بک‌اند پیش از گوش‌دادن به MongoDB وصل می‌شود، تلاش می‌کند مهاجرت قدیمی اعضای اتاق را اجرا کند (خطای آن مانع شروع نیست) و روی `0.0.0.0:<PORT>` گوش می‌دهد (پیش‌فرض `3000`). دستور `npm start` همان سرور را بدون nodemon اجرا می‌کند. اسکریپت تست بک‌اند placeholder است و با خطا خارج می‌شود.
 
-## 13. راه‌اندازی دیتابیس
+## 15. راه‌اندازی دیتابیس
 
 MongoDB الزامی است. از MongoDB محلی یا Atlas استفاده و `MONGODB_URI` را تنظیم کنید. مدل‌های Mongoose از collectionهای `User`، `Room`، `Message`، `Notification`، `PushSubscription`، `GroupCall` و `CampPlacement` استفاده/ایجاد می‌کنند. هنگام شروع، مهاجرت اعضای قدیمی اتاق اجرا می‌شود.
 
@@ -476,19 +841,7 @@ erDiagram
 
 `ROOM_MEMBER`، `GROUP_CALL_PARTICIPANT`، `ROOM_NAME` و `ROOM_KEY` در نمودار به داده‌های توکار، ارجاع‌ها یا کلیدهای رشته‌ای اشاره دارند و مدل مستقل Mongoose نیستند. پیام‌ها و تماس‌ها اتاق را با رشته مشخص می‌کنند، نه ارجاع به سند `Room`. این موارد قید رابطه‌ای آبشاری نیستند.
 
-## 14. اجرای محلی
-
-1. MongoDB محلی را اجرا کنید یا URI مربوط به Atlas را آماده کنید.
-2. `backend/.env.example` را به `backend/.env` کپی کنید؛ `MONGODB_URI`، یک `JWT_SECRET` یکتا و `ABLY_API_KEY` را برای عملکرد بلادرنگ تنظیم کنید. برای آزمایش آپلود، ذخیره‌سازی را نیز پیکربندی کنید.
-3. در ترمینال بک‌اند، `cd backend && npm ci && npm run dev` را اجرا کنید.
-4. در ترمینال دوم، `cd frontend && npm ci && npm run dev` را اجرا کنید.
-5. `http://localhost:5001` را باز کنید.
-
-فرانت‌اند در چند عملیات، مستقیماً URL مطلق بک‌اند را صدا می‌زند. اگر مسیر از Proxy عبور نمی‌کند، `VITE_API_URL=http://localhost:3000` را تنظیم کنید و origin فرانت‌اند را در CORS بک‌اند داشته باشید (فهرست پیش‌فرض `localhost:5001` را مجاز می‌کند). کوکی‌ها همیشه با `Secure` و `SameSite=None` تنظیم می‌شوند؛ رفتار مرورگر روی HTTP محلی ممکن است متفاوت باشد. توکن Bearer برگشتی نیز در API استفاده می‌شود.
-
-در `frontend/` اسکریپت ترکیبی `npm start` وجود دارد، اما برای مشاهدهٔ بهتر لاگ‌ها دو ترمینال توصیه می‌شود. اسکریپت `start` ریشه فرمان‌هایی را فراخوانی می‌کند که در package ریشه تعریف نشده‌اند و دستور پشتیبانی‌شده‌ای نیست.
-
-## 15. ساخت نسخهٔ Production
+## 16. ساخت نسخهٔ Production
 
 ```bash
 cd frontend
@@ -496,7 +849,7 @@ npm ci
 npm run build
 ```
 
-این دستور `frontend/dist` را می‌سازد. برای استفاده از Express به‌عنوان سرور یکپارچهٔ وب/API، ابتدا فرانت‌اند را بسازید و سپس بک‌اند را اجرا کنید:
+این دستور `frontend/dist` را می‌سازد. مسیر پیشنهادی استقرار با میزبان‌های جداگانه در [فصل ۶](#6-استقرار-نسخهٔ-تولیدی-خودتان) توضیح داده شده است. به‌عنوان جایگزین، برای استفاده از Express به‌عنوان سرور یکپارچهٔ وب/API، ابتدا فرانت‌اند را بسازید و سپس بک‌اند را اجرا کنید:
 
 ```bash
 cd backend
@@ -506,9 +859,11 @@ npm start
 
 سرور preview ویت روی پورت `5000` است (`npm run preview`) و ابزار پیش‌نمایش است، نه سرور Production. `npm run lint` را از `frontend/` اجرا کنید. مجموعه تست خودکار پیکربندی نشده است.
 
-## 16. راهنمای استقرار
+## 17. عملیات و نکات میزبانی
 
-- Runtime سازگار با Node.js و Vite 8، دسترسی به MongoDB و محل امن برای تنظیمات/Secretها فراهم کنید.
+این فصل یادداشت‌های عملیاتی را حفظ می‌کند که مکمل راهنمای کامل [فصل ۶](#6-استقرار-نسخهٔ-تولیدی-خودتان) هستند. برای استقرار اولیه از فصل ۶ استفاده کنید؛ این یادداشت‌ها برای موارد لبه‌ای Build/میزبانی هستند.
+
+- Runtime مبتنی بر Node.js 22 و سازگار با Vite 8، دسترسی به MongoDB و محل امن برای تنظیمات/Secretها فراهم کنید.
 - فرانت‌اند را با `VITE_API_URL` و `VITE_VAPID_PUBLIC_KEY` مختص استقرار Build کنید. مقادیر Vite در زمان Build در دسترس کلاینت قرار می‌گیرند.
 - بک‌اند Express را با `MONGODB_URI`، `JWT_SECRET`، `ABLY_API_KEY` و اعتبارنامه‌های قابلیت‌های فعال مستقر کنید. `CORS_ORIGIN` را برای origin واقعی مرورگر تنظیم و HTTPS را فعال کنید.
 - اگر Express، SPA را سرو می‌کند، `frontend/dist` را در مسیر نسبی مورد انتظار قرار دهید تا مسیر سرو SPA بک‌اند resolve شود.
@@ -518,7 +873,7 @@ npm start
 
 دموی تأییدشده روی [bms-chat.borhan13.workers.dev](https://bms-chat.borhan13.workers.dev) سرو می‌شود. فایل Dockerfile، Compose یا Pipeline مربوط به CI وجود ندارد. `npm start` ریشه معتبر نیست، چون به اسکریپت‌های تعریف‌نشده ارجاع دارد.
 
-## 17. مستندات API
+## 18. مستندات API
 
 تمام مسیرها در `backend/src/server.js` mount شده‌اند. مسیرهای محافظت‌شده معمولاً کوکی `token` یا `Authorization: Bearer <JWT>` را می‌پذیرند، مگر آن‌که خلافش ذکر شده باشد. این جدول فهرست endpointها است، نه مشخصات کامل OpenAPI.
 
@@ -538,7 +893,7 @@ npm start
 
 تاریخچهٔ پیام از عملیات ورود به اتاق و بازکردن DM برمی‌گردد؛ endpoint جداگانهٔ GET برای تاریخچه در این بک‌اند وجود ندارد. مسیر امضای آپلود middleware احراز هویت ندارد. برای جزئیات payload و پاسخ، سورس بک‌اند را بررسی کنید.
 
-## 18. معماری ارتباط بلادرنگ
+## 19. معماری ارتباط بلادرنگ
 
 <p align="center">
   <img src="docs/assets/icon-dm.svg" width="58" alt="آیکون گفت‌وگوی خصوصی">
@@ -565,7 +920,7 @@ sequenceDiagram
 
 دریافت اتاق/پیام از REST است، نه درخواست تاریخچه روی WebSocket. Push مرورگر مسیر اختیاری جداگانه‌ای است که از Subscriptionهای ذخیره‌شده و Web Push استفاده می‌کند.
 
-## 19. احراز هویت و امنیت
+## 20. احراز هویت و امنیت
 
 <p align="center">
   <img src="docs/assets/icon-auth.svg" width="58" alt="آیکون احراز هویت JWT">
@@ -592,7 +947,7 @@ sequenceDiagram
 
 از HTTPS، اعتبارنامهٔ ذخیره‌سازی با حداقل مجوز و JWT secret یکتا استفاده کنید و هر اعتبارنامه‌ای را که احتمال افشایش وجود دارد تعویض کنید. Express محدودیت نرخ سراسری/API و محدودیت‌های اختصاصی مسیر دارد. شمارنده‌ها در حافظهٔ همان Process هستند و بین Replicaها به اشتراک گذاشته نمی‌شوند. CORS originهای پیش‌فرض و تنظیم‌شده را مجاز می‌کند؛ CORS را جایگزین احراز هویت یا مجوزدهی تلقی نکنید.
 
-## 20. معماری WebRTC
+## 21. معماری WebRTC
 
 ```mermaid
 sequenceDiagram
@@ -613,7 +968,7 @@ sequenceDiagram
 
 بک‌اند دعوت‌ها را هماهنگ می‌کند و سیگنالینگ را از طریق Ably Relay می‌کند؛ صدا/تصویر از Express عبور نمی‌کند و همتا‌به‌همتاست. پیاده‌سازی ۱:۱ شامل ترک‌های صدا/تصویر، mute/deafen و اشتراک صفحه است. تماس گروهی از WebRTC peer mesh استفاده می‌کند و وضعیت تماس/شرکت‌کنندگان را با REST نگه می‌دارد؛ تماس گروهی LiveKit SFU نیست. فرانت‌اند پیکربندی ICE را از `/api/turn-credentials` می‌گیرد؛ اگر TURN در دسترس نباشد فقط STUN برمی‌گردد و ممکن است برخی ترکیب‌های NAT/Firewall مانع اتصال شوند. تماس به اجازهٔ مرورگر نیاز دارد و خارج از localhost معمولاً HTTPS لازم است.
 
-## 21. معماری ماژول بازی
+## 22. معماری ماژول بازی
 
 <p align="center">
   <a href="docs/assets/bms-campfire-fa.svg"><img src="docs/assets/bms-campfire-fa.svg" alt="تصویرسازی کمپ دنج جنگل در دنیای سه‌بعدی BMS Chat"></a>
@@ -639,26 +994,27 @@ flowchart LR
 
 مانیفست دارایی‌های بازی و اسکریپت‌های بهینه‌سازی در `frontend/src/game/` و `frontend/scripts/` قرار دارند. تصویر سه‌بعدی بالا اثر هنری مستندات است، نه اسکرین‌شات بازی.
 
-## 22. پشتیبانی PWA
+## 23. پشتیبانی PWA
 
 `vite-plugin-pwa`، manifest و Service Worker مبتنی بر Workbox را با ثبت به‌روزرسانی خودکار تولید می‌کند. manifest زبان فارسی و جهت RTL، حالت standalone، آیکون‌ها و رنگ برنامه را مشخص می‌کند. تنظیمات، `public/push-sw.js` را برای پردازش Push به Service Worker تولیدشده وارد می‌کند، فایل‌های بزرگ بازی/Draco را از precache کنار می‌گذارد و سقف ۱۰ MiB برای هر فایل precache دارد. در پیکربندی فعلی Vite، گزینه‌های PWA در حالت توسعه نیز فعال‌اند. Push علاوه بر این به تنظیم VAPID، اجازهٔ مرورگر و context امن پشتیبانی‌شده نیاز دارد.
 
-## 23. سرویس‌ها و یکپارچه‌سازی‌های خارجی
+## 24. سرویس‌ها و یکپارچه‌سازی‌های خارجی
 
 | سرویس | نقش | الزامی؟ | اعتبارنامه/منبع |
 |---|---|---|---|
 | MongoDB (محلی یا Atlas) | دادهٔ پایدار برنامه | بله | `MONGODB_URI`؛ رشتهٔ Atlas یا URI محلی |
 | Ably | Pub/Sub و Presence بلادرنگ | برای قابلیت بلادرنگ لازم است | `ABLY_API_KEY` فقط سمت سرور |
-| ذخیره‌سازی سازگار با S3 | آپلود فایل | فقط برای آپلود | پنج تنظیم `S3_*` |
+| Lexoya S3 (یا ارائه‌دهندهٔ سازگار دیگر) | آپلود فایل | فقط برای آپلود | پنج تنظیم `S3_*`؛ [کنسول Lexoya](https://console.lexoya.com/s3) |
 | LiveKit | صدای مکانی اختیاری بازی | خیر | سه تنظیم `LIVEKIT_*` |
 | Hugging Face و endpointهای FastRTC تعریف‌شده | دریافت اختیاری اعتبارنامهٔ موقت TURN | خیر؛ STUN جایگزین دارد | `HF_TOKEN` |
 | Web Push/VAPID | تحویل Push مرورگر | اختیاری | جفت VAPID تولیدشدهٔ محلی؛ کلید عمومی در Vite نیز قرار می‌گیرد |
-| Cloudflare Workers | مقصد میزبانی/پراکسی تأییدشده | خیر | `wrangler.jsonc`؛ مدیریت داشبورد/Secret خارجی است |
+| Cloudflare Workers | میزبانی پیشنهادی فرانت‌اند + پراکسی API | مسیر Production پیشنهادی | [Cloudflare](https://www.cloudflare.com/)؛ `wrangler.jsonc` |
+| Suga | میزبانی پیشنهادی بک‌اند | مسیر Production پیشنهادی | [داشبورد Suga](https://dashboard.suga.app/)؛ متغیرهای محیطی بک‌اند |
 | Vercel | تنظیم rewrite اختیاری فرانت‌اند موجود در مخزن | خیر | `frontend/vercel.json` موجود؛ مقصد بک‌اند آن hard-coded است |
 
-لینک‌های میزبانی تأییدشده: [ثبت‌نام Vercel](https://vercel.com/signup)، [داشبورد Cloudflare Workers](https://dash.cloudflare.com/?to=/:account/workers-and-pages/templates). یکپارچه‌سازی ایمیل وجود ندارد. `@upstash/blob` وابستگی اعلام‌شده اما استفاده‌نشده است، نه سرویس خارجی فعال. پروژه یکپارچه‌سازی کاربردی Redis ندارد. محدودیت/قیمت سرویس‌ها ممکن است تغییر کند؛ به‌جای اتکا به سهمیهٔ تأییدنشده، لینک‌های ارائه‌دهنده را بررسی کنید.
+لینک‌های میزبانی: [داشبورد Suga](https://dashboard.suga.app/)، [داشبورد Cloudflare Workers](https://dash.cloudflare.com/?to=/:account/workers-and-pages/templates)، [کنسول Lexoya S3](https://console.lexoya.com/s3)، [ثبت‌نام Vercel](https://vercel.com/signup). یکپارچه‌سازی ایمیل وجود ندارد. `@upstash/blob` وابستگی اعلام‌شده اما استفاده‌نشده است، نه سرویس خارجی فعال. پروژه یکپارچه‌سازی کاربردی Redis ندارد. محدودیت/قیمت سرویس‌ها ممکن است تغییر کند؛ به‌جای اتکا به سهمیهٔ تأییدنشده، لینک‌های ارائه‌دهنده را بررسی کنید.
 
-## 24. عیب‌یابی
+## 25. عیب‌یابی
 
 - **بک‌اند پیش از گوش‌دادن خارج می‌شود:** `MONGODB_URI`، دسترسی دیتابیس و دسترسی شبکهٔ Atlas را بررسی کنید؛ شروع سرور به اتصال موفق وابسته است.
 - **بلادرنگ/چت متصل نیست:** `ABLY_API_KEY` بک‌اند و دسترسی فرانت‌اند به `VITE_API_URL` و `/api/ably/auth` را بررسی کنید.
@@ -671,7 +1027,7 @@ flowchart LR
 - **خطای Engine در Vite/Node:** از Node.js 20.19+ یا 22.12+ مطابق نیاز Vite 8 استفاده کنید.
 - **`npm start` ریشه شکست می‌خورد:** اسکریپت‌ها را از `frontend/` و `backend/` اجرا کنید؛ اسکریپت ریشه به فرمان‌های تعریف‌نشده اشاره می‌کند.
 
-## 25. مشارکت
+## 26. مشارکت
 
 1. مخزن را Fork و یک شاخهٔ متمرکز ایجاد کنید.
 2. وابستگی‌های فرانت‌اند و بک‌اند را در پوشه‌های جداگانه نصب کنید.
@@ -681,7 +1037,7 @@ flowchart LR
 
 برای اثر هنری مستندات، SVGهای `docs/assets/` را ویرایش کنید. پالت مشترک در `docs/assets/design-tokens.css` ثبت شده است؛ این فایل فقط مرجع طراحی است و GitHub آن را بارگذاری نمی‌کند. به READMEها `<style>` یا JavaScript اضافه نکنید، چون GitHub آن‌ها را حذف یا نادیده می‌گیرد.
 
-## 26. مجوز
+## 27. مجوز
 
 در زمان این بررسی فایل `LICENSE` در ریشه وجود نداشت. manifest بک‌اند `ISC` را اعلام می‌کند، اما این به‌تنهایی مجوز کل مخزن را مشخص نمی‌کند. پیش از درنظرگرفتن مخزن به‌عنوان پروژهٔ دارای مجوز برای بازتوزیع، مجوز موردنظر پروژه را تأیید و فایل رسمی مجوز ریشه را اضافه کنید.
 

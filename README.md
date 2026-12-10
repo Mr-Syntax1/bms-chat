@@ -15,8 +15,9 @@
 
 <p align="center">
   <a href="https://bms-chat.borhan13.workers.dev"><img alt="Verified live demo on Cloudflare Workers" src="https://img.shields.io/badge/LIVE_DEMO-CLOUDFLARE_WORKERS-0A0C18?style=for-the-badge&logo=cloudflare&logoColor=F5F7FF"></a>
-  <a href="#9-installation-guide"><img alt="Quick start" src="https://img.shields.io/badge/QUICK_START-6366F1?style=for-the-badge"></a>
-  <a href="#17-api-documentation"><img alt="API reference" src="https://img.shields.io/badge/API_REFERENCE-8B5CF6?style=for-the-badge"></a>
+  <a href="#6-deploy-your-own-production-instance"><img alt="Deploy your own production instance" src="https://img.shields.io/badge/DEPLOY_YOUR_OWN-6366F1?style=for-the-badge"></a>
+  <a href="#7-running-locally"><img alt="Run locally" src="https://img.shields.io/badge/RUN_LOCALLY-8B5CF6?style=for-the-badge"></a>
+  <a href="#18-api-documentation"><img alt="API reference" src="https://img.shields.io/badge/API_REFERENCE-8B5CF6?style=for-the-badge"></a>
   <a href="./READMEFA.md"><img alt="Read in Persian" src="https://img.shields.io/badge/READ_IN_PERSIAN-D946EF?style=for-the-badge"></a>
 </p>
 
@@ -41,7 +42,7 @@
 </p>
 
 <details open>
-<summary><strong>Table of Contents / 26 chapters</strong></summary>
+<summary><strong>Table of Contents / 27 chapters</strong></summary>
 
 <table>
 <tr>
@@ -52,31 +53,32 @@
 <a href="#3-screenshots--preview">03. Screenshots / Preview</a><br>
 <a href="#4-architecture-overview">04. Architecture Overview</a><br>
 <a href="#5-technology-stack">05. Technology Stack</a><br>
-<a href="#6-project-structure">06. Project Structure</a><br>
-<a href="#7-system-requirements">07. System Requirements</a><br>
-<a href="#8-prerequisites">08. Prerequisites</a><br>
-<a href="#9-installation-guide">09. Installation Guide</a><br>
-<a href="#10-environment-variables-configuration">10. Environment Variables Configuration</a><br>
-<a href="#11-frontend-setup">11. Frontend Setup</a><br>
-<a href="#12-backend-setup">12. Backend Setup</a><br>
-<a href="#13-database-setup">13. Database Setup</a>
+<a href="#6-deploy-your-own-production-instance">06. Deploy Your Own Production Instance</a><br>
+<a href="#7-running-locally">07. Running Locally</a><br>
+<a href="#8-project-structure">08. Project Structure</a><br>
+<a href="#9-system-requirements">09. System Requirements</a><br>
+<a href="#10-prerequisites">10. Prerequisites</a><br>
+<a href="#11-installation-guide">11. Installation Guide</a><br>
+<a href="#12-environment-variables-configuration">12. Environment Variables Configuration</a><br>
+<a href="#13-frontend-setup">13. Frontend Setup</a>
 
 </td>
 <td width="50%" valign="top">
 
-<a href="#14-running-locally">14. Running Locally</a><br>
-<a href="#15-production-build">15. Production Build</a><br>
-<a href="#16-deployment-guide">16. Deployment Guide</a><br>
-<a href="#17-api-documentation">17. API Documentation</a><br>
-<a href="#18-real-time-communication-architecture">18. Real-time Communication Architecture</a><br>
-<a href="#19-authentication--security">19. Authentication &amp; Security</a><br>
-<a href="#20-webrtc-architecture">20. WebRTC Architecture</a><br>
-<a href="#21-game-module-architecture">21. Game Module Architecture</a><br>
-<a href="#22-pwa-support">22. PWA Support</a><br>
-<a href="#23-external-services--integrations">23. External Services &amp; Integrations</a><br>
-<a href="#24-troubleshooting">24. Troubleshooting</a><br>
-<a href="#25-contributing">25. Contributing</a><br>
-<a href="#26-license">26. License</a>
+<a href="#14-backend-setup">14. Backend Setup</a><br>
+<a href="#15-database-setup">15. Database Setup</a><br>
+<a href="#16-production-build">16. Production Build</a><br>
+<a href="#17-production-operations--hosting-notes">17. Production Operations &amp; Hosting Notes</a><br>
+<a href="#18-api-documentation">18. API Documentation</a><br>
+<a href="#19-real-time-communication-architecture">19. Real-time Communication Architecture</a><br>
+<a href="#20-authentication--security">20. Authentication &amp; Security</a><br>
+<a href="#21-webrtc-architecture">21. WebRTC Architecture</a><br>
+<a href="#22-game-module-architecture">22. Game Module Architecture</a><br>
+<a href="#23-pwa-support">23. PWA Support</a><br>
+<a href="#24-external-services--integrations">24. External Services &amp; Integrations</a><br>
+<a href="#25-troubleshooting">25. Troubleshooting</a><br>
+<a href="#26-contributing">26. Contributing</a><br>
+<a href="#27-license">27. License</a>
 
 </td>
 </tr>
@@ -89,7 +91,7 @@
 The repository contains independent `frontend/` and `backend/` npm projects. The browser uses HTTP REST calls for durable operations and Ably channels for realtime delivery and signaling. Express persists users, rooms, messages and related records in MongoDB. Browsers negotiate calls directly with one another; LiveKit is a separate optional voice transport for the 3D game.
 
 > [!NOTE]
-> The active implementation does **not** use Socket.IO. The old Socket.IO architecture and commands in earlier documentation were stale. There is also no committed root license file; see [License](#26-license).
+> The active implementation does **not** use Socket.IO. The old Socket.IO architecture and commands in earlier documentation were stale. There is also no committed root license file; see [License](#27-license).
 
 The product is designed as a Persian-first RTL experience, but its technical surface is language-neutral: the frontend, API, realtime layer and game module are ordinary modern JavaScript services.
 
@@ -298,7 +300,369 @@ sequenceDiagram
 
 `@upstash/blob` is listed as a backend dependency but is not used in the inspected runtime. There is no active Socket.IO dependency/client/server. The frontend also uses `react-hook-form`, `yup`, `sileo`, and `emoji-picker-react` for verified UI behavior.
 
-## 6. Project Structure
+## 6. Deploy Your Own Production Instance
+
+Want to make BMS Chat your own? You can deploy a completely independent instance using your own hosting, database, storage, realtime, and TURN-credential accounts. This chapter is the production runbook: it explains what each service does, where to obtain its credentials, which environment variables receive them, and how to launch the frontend and backend.
+
+> [!IMPORTANT]
+> Use **your own** accounts, credentials, domains, buckets, database, and Ably application. Do not reuse the original developer's deployment, API keys, database, storage bucket, or domains. The provider walkthrough below follows the repository's actual Cloudflare Worker + Suga + Lexoya architecture.
+
+### Recommended production infrastructure
+
+| Component | Recommended provider | Purpose |
+|---|---|---|
+| Frontend hosting | [Cloudflare](https://www.cloudflare.com/) | Serves the built React PWA and runs the Worker API proxy |
+| Backend hosting | [Suga](https://dashboard.suga.app/) | Runs the Node.js / Express REST API backend |
+| Real-time infrastructure | [Ably](https://ably.com/) | Realtime channels, presence, notifications, and signaling |
+| Database | [MongoDB Atlas](https://cloud.mongodb.com/) | Persistent users, rooms, messages, calls, and placements |
+| Object storage | [Lexoya S3](https://console.lexoya.com/s3) | S3-compatible bucket for file and voice-message uploads |
+| TURN credentials | [Hugging Face](https://huggingface.co/) | Access token used by the backend's FastRTC TURN credential integration |
+
+Other providers may work, but this walkthrough is aligned with the repository's actual deployment configuration. The backend has no Socket.IO dependency; Ably, not Socket.IO, provides realtime delivery.
+
+### Production architecture
+
+```mermaid
+flowchart TB
+  Browser[Browser]
+  CF[Cloudflare Worker<br/>static frontend + API proxy]
+  Suga[Suga<br/>Express REST API]
+  Mongo[(MongoDB Atlas)]
+  Ably[Ably Pub/Sub]
+  Lexoya[(Lexoya S3)]
+  HF[Hugging Face account<br/>HF_TOKEN]
+  FastRTC[FastRTC credential endpoints]
+  TURN[TURN / STUN servers returned as ICE config]
+  Peer[Peer browsers]
+  LK[LiveKit optional game voice]
+
+  Browser -->|HTTPS app| CF
+  CF -->|serves frontend assets| Browser
+  CF -->|proxies /api, /auth, /upload| Suga
+  Suga -->|Mongoose| Mongo
+  Suga <-->|token + publish| Ably
+  Browser <-->|channels + presence| Ably
+  Suga -.->|signs browser PUT| Lexoya
+  Browser -->|direct presigned PUT| Lexoya
+  HF -.->|token configured in Suga| Suga
+  Suga -->|Bearer HF_TOKEN| FastRTC
+  FastRTC -->|temporary ICE credentials| Suga
+  Suga -->|/api/turn-credentials| Browser
+  Browser <-->|WebRTC media + data| Peer
+  Browser <-->|relay when credentials available| TURN
+  Suga -->|optional voice token| LK
+  Browser <-->|optional spatial voice| LK
+```
+
+The browser talks to the Cloudflare origin. The Worker serves `frontend/dist` and proxies `/api/*`, `/auth/*`, and `/upload/*` to Suga. Media remains peer-to-peer via WebRTC; LiveKit is a separate optional game-voice path.
+
+### 6.1 Cloudflare — Frontend Hosting
+
+**What it does:** Cloudflare hosts the built React application and runs the Worker that proxies API, auth, and upload requests to Suga.
+
+**Why it is needed:** The repository contains `wrangler.jsonc`, `worker/index.js`, and a `frontend/dist` asset directory. This is a **Cloudflare Workers with Static Assets** deployment, not a Cloudflare Pages project. The Worker's `run_worker_first` rule sends `/api/*`, `/auth/*`, and `/upload/*` to the backend proxy.
+
+1. Create a Cloudflare account at [cloudflare.com](https://www.cloudflare.com/).
+2. In **Workers & Pages**, create or connect a Worker to your own GitHub fork. Cloudflare's Git integration uses **Workers Builds**.
+3. Use these build settings:
+
+| Setting | Value |
+|---|---|
+| Root directory | repository root (the directory containing `wrangler.jsonc`) |
+| Build command | `cd frontend && npm ci && npm run build` |
+| Output / assets directory | `frontend/dist`, declared by `assets.directory` in `wrangler.jsonc` |
+| Deploy command | `npx wrangler deploy` |
+| Production branch | your chosen branch, usually `main` |
+
+4. The Worker name in the Cloudflare dashboard must match `name` in `wrangler.jsonc`. For a personal fork, change `name` to your own Worker name.
+5. Configure build-time frontend variables under **Settings > Build > Build variables and secrets**:
+   - `VITE_API_URL` — the final public Cloudflare origin, for example `https://chat.example.com` or your generated `https://<worker-name>.<account>.workers.dev` (no trailing slash). This routes browser API calls through the same-origin Worker proxy.
+   - `VITE_VAPID_PUBLIC_KEY` — optional; only if enabling Web Push.
+6. Configure the Worker runtime variable `BACKEND_ORIGIN` to the public Suga backend URL. Set it in `wrangler.jsonc` under `vars`, or in the Worker's **Settings > Variables and Secrets**. This is a Worker runtime value, not a Vite variable.
+
+> [!IMPORTANT]
+> In the recommended Worker deployment, `VITE_API_URL` is the **Cloudflare origin**, not the Suga URL. The browser talks to Cloudflare, and the Worker uses `BACKEND_ORIGIN` to reach Suga. Set `VITE_API_URL` to Suga only if you deliberately bypass the Worker proxy and configure direct cross-origin access.
+
+7. Deploy the Worker. If the `workers.dev` origin is not known before the first deploy, deploy once, copy the final origin, set `VITE_API_URL` to it, and redeploy.
+8. Add a custom domain in the Worker's **Domains & Routes** settings if desired. Cloudflare provisions HTTPS for its Worker/custom-domain endpoints.
+9. Use a Node version compatible with Vite 8 in the Workers build environment: **20.19+ or 22.12+**. Node 22 is recommended for consistency with the backend runtime. If your Cloudflare build image exposes a Node-version setting, select accordingly.
+
+> [!NOTE]
+> Do not enable the old `frontend/vercel.json` rewrites for Cloudflare. That file is a separate Vercel deployment option. Cloudflare uses `worker/index.js` and `wrangler.jsonc` instead.
+
+### 6.2 Suga — Backend Hosting
+
+**What it does:** Suga runs the Express backend, connects to MongoDB, issues Ably tokens, signs S3 uploads, coordinates calls, optionally issues LiveKit tokens, and serves the REST API.
+
+**Why it is needed:** The Cloudflare Worker only serves the frontend and proxies API paths. All durable app logic runs in `backend/`.
+
+1. Create an account at [dashboard.suga.app](https://dashboard.suga.app/).
+2. Create a Node.js backend application/service and connect your own GitHub fork, or use Suga's supported deployment method. The Suga dashboard UI could not be inspected from this environment; its labels may differ, so map the verified values below to the matching fields.
+3. Use these repository-verified settings:
+
+| Setting | Value |
+|---|---|
+| Root / working directory | `backend` |
+| Install command | `npm ci` |
+| Build command | leave empty — the backend has no build script |
+| Start command | `npm start` (runs `node src/server.js`) |
+| Node version | Node 22 required/recommended; `@ably/pubsub-server` declares `node >=22` |
+| Listening address | `0.0.0.0` (already set in `backend/src/server.js`) |
+
+> [!IMPORTANT]
+> Verify that the Suga runtime you select supports Node 22. If the available runtime selection differs, use a compatible Node 22 runtime or deployment path; an older Node major may fail because of the Ably SDK engine requirement.
+
+4. Let Suga inject its port into `PORT` if it does. The backend falls back to `3000` when `PORT` is absent. Do not start the backend from the repository root; the root `npm start` script is not valid.
+5. Add the backend environment variables in Suga's environment/secrets settings. At minimum: `MONGODB_URI`, `JWT_SECRET`, `ABLY_API_KEY`, and the five `S3_*` values if uploads are enabled.
+6. Set `CORS_ORIGIN` to the exact Cloudflare frontend origin(s), for example `https://chat.example.com`. Use a comma-separated list if you expose both a custom domain and a `workers.dev` origin. `CORS_ORIGINS` and `FRONTEND_URL` are fallback variables. Do not rely on the built-in default origins; they belong to the original deployment.
+7. Deploy and obtain the public Suga backend URL. Use that exact HTTPS origin as the Cloudflare Worker's `BACKEND_ORIGIN`.
+8. Verify startup logs show a successful MongoDB connection and the server listening on the platform port. The backend does not expose a general-purpose health endpoint; `/api/livekit/health` only reports LiveKit configuration.
+
+### 6.3 Ably — Real-time Infrastructure
+
+**What it does:** Ably delivers realtime room/DM events, presence, typing state, notifications, call signaling, and game synchronization. The frontend never receives the Ably API key.
+
+**Why it is needed:** The active implementation uses Ably instead of Socket.IO. Without Ably, realtime chat/calls/game synchronization will not work.
+
+1. Create an account at [ably.com](https://ably.com/).
+2. Create a new Ably application in your own account.
+3. Create or copy an API key from the application's keys page.
+4. Configure the backend environment variable `ABLY_API_KEY` in Suga. Keep it server-side only.
+5. The frontend authenticates by calling `POST /api/ably/auth`. That route requires the app JWT and returns a short-lived Ably token request with `clientId` set to the user ID. The browser SDK uses this to connect; no Ably API key is placed in client code.
+6. Confirm the browser is using your Ably application by checking the Ably dashboard's connection/message activity while testing.
+
+> [!WARNING]
+> `ABLY_API_KEY` is private and must never appear in a `VITE_` variable or frontend build. The current backend token route grants wildcard Ably channel capabilities (`"*": ["*"]`); treat it as an existing implementation limitation and harden it before exposing an instance to untrusted users.
+
+### 6.4 MongoDB Atlas — Database
+
+**What it does:** MongoDB stores users, rooms, messages, notifications, push subscriptions, group calls, and campsite placements.
+
+**Why it is needed:** The backend connects to MongoDB before it begins listening. A failed connection exits the process.
+
+1. Create an account at [cloud.mongodb.com](https://cloud.mongodb.com/).
+2. Create your own cluster and database. Use a database name such as `bms-chat`.
+3. Create a database user with a strong password.
+4. Configure network access so Suga can reach Atlas. If Suga provides fixed egress IPs, allow only those. The exact Suga static-egress feature requires manual verification in the Suga dashboard; avoid permanently leaving the database open to every address unless that is an accepted tradeoff.
+5. Copy the Node.js connection string from Atlas, substitute your database user/password, and include the database name, for example:
+   ```text
+   mongodb+srv://<user>:<password>@<cluster>/bms-chat?retryWrites=true&w=majority
+   ```
+6. Set `MONGODB_URI` in Suga to your own connection string. Do not use the original BMS Chat database.
+7. Restart/redeploy the backend and confirm the connection succeeds. Mongoose creates/uses the required collections; startup also runs a best-effort legacy room-membership migration.
+
+### 6.5 Lexoya S3 — Object Storage
+
+**What it does:** Lexoya provides S3-compatible object storage for chat file uploads and recorded voice messages. The backend signs a short-lived PUT URL; the browser uploads bytes directly.
+
+**Why it is needed:** The upload flow depends on a working bucket and credentials. Without it, text chat still works but file uploads fail.
+
+1. Create an account and open the S3 console at [console.lexoya.com/s3](https://console.lexoya.com/s3). The logged-in console labels could not be inspected from this environment; use the equivalent bucket, access-key, endpoint, and region fields. The backend requirements below are source-verified.
+2. Create an S3-compatible bucket for your own deployment.
+3. Create an access key/secret with permission to upload into that bucket. Use least-privilege credentials where the provider supports it.
+4. Obtain the S3 endpoint and region from the Lexoya console. Do not assume AWS defaults. The backend's S3 client uses `forcePathStyle: true`, so the provider must support path-style S3 addressing.
+5. Configure these variables in Suga:
+   ```text
+   S3_BUCKET_NAME=<your-bucket>
+   S3_ACCESS_KEY=<your-access-key>
+   S3_SECRET_KEY=<your-secret-key>
+   S3_ENDPOINT=https://<your-lexoya-s3-endpoint>
+   S3_REGION=<region-from-lexoya-console>
+   ```
+6. Set `S3_ENDPOINT` without a trailing slash. The upload route constructs the public file URL as `${S3_ENDPOINT}/${S3_BUCKET_NAME}/${key}`.
+7. Configure bucket CORS so the browser can send a `PUT` with `Content-Type` from your Cloudflare frontend origin.
+8. Ensure uploaded objects are publicly readable at that constructed URL, or front the bucket with an appropriate public/CDN endpoint. A private bucket will produce message URLs that cannot be opened.
+9. Verify by uploading a small file in the deployed app. Check the presign response, the direct `PUT` result, and that the returned `publicUrl` loads in a browser.
+
+> [!NOTE]
+> The upload presign route is not protected by authentication middleware. It is a known implementation limitation. Do not put high-value credentials in a publicly writable bucket, and harden the endpoint before opening an instance to the public.
+
+### 6.6 Hugging Face — TURN Credential Integration
+
+**What it does:** The backend can authenticate to source-defined FastRTC credential endpoints using `HF_TOKEN`. Those endpoints return temporary ICE server credentials that improve WebRTC connectivity across restrictive NAT/firewall setups.
+
+**Why it is needed:** TURN credentials are optional but improve call reliability. They are separate from STUN: STUN helps peers discover their public addresses, while a TURN relay can forward media when direct connectivity fails.
+
+1. Create an account at [huggingface.co](https://huggingface.co/).
+2. Generate an access token at [huggingface.co/settings/tokens](https://huggingface.co/settings/tokens). A read token is sufficient unless the endpoint requires a different scope.
+3. Set `HF_TOKEN` in Suga. It is used server-side only and is never returned to the browser.
+4. The backend code currently calls the FastRTC endpoints `turn.fastrtc.org` and `fastrtc-turn-service.hf.space` with `Authorization: Bearer <HF_TOKEN>`. Hugging Face is the account/token layer for this credential integration; it does not necessarily host the TURN media relay itself. The returned `iceServers` determine the actual relay configuration.
+5. If `HF_TOKEN` is absent or the upstream request fails, `/api/turn-credentials` returns Google STUN only:
+   ```text
+   stun:stun.l.google.com:19302
+   ```
+   Calls still work on many networks but may fail on restrictive NATs.
+6. Verify `/api/turn-credentials` returns TURN entries when your token is valid. At audit time, one upstream host presented an expired TLS certificate; upstream availability and certificate validity are outside this repository. The code's STUN fallback remains the safe behavior.
+
+### 6.7 Production deployment order
+
+1. **MongoDB Atlas:** create the cluster, database user, network rule, and `MONGODB_URI`.
+2. **Ably:** create the application and obtain `ABLY_API_KEY`.
+3. **Lexoya S3:** create the bucket, access credentials, endpoint/region, CORS, and public-read/URL behavior.
+4. **Hugging Face:** optionally create `HF_TOKEN` for TURN credentials.
+5. **Suga backend:** deploy `backend/`, set the backend environment variables, and deploy.
+6. **Suga public URL:** copy the HTTPS backend origin.
+7. **Cloudflare runtime:** set `BACKEND_ORIGIN` in `wrangler.jsonc` or the Worker's Variables and Secrets to the Suga URL.
+8. **Cloudflare build:** set `VITE_API_URL` to the final Cloudflare frontend origin (the same-origin Worker proxy) and build/deploy the Worker.
+9. **CORS:** set Suga's `CORS_ORIGIN` to the same Cloudflare origin.
+10. **HTTPS, domains, cookies:** attach a custom domain, use HTTPS, and verify secure cookie behavior.
+11. **Verification:** register/login, send a message, upload a file, test realtime updates, test a call, and optionally test push/LiveKit/game.
+
+If the final Cloudflare origin is not known before the first deployment, deploy once, copy the resulting `workers.dev` URL or attach the custom domain, update `VITE_API_URL`, and redeploy. If you change the frontend origin later, update both `VITE_API_URL` and `CORS_ORIGIN`.
+
+### 6.8 Production environment checklist
+
+**Suga backend**
+
+| Variable | Required? | Where it goes / notes |
+|---|---|---|
+| `MONGODB_URI` | Required | Your MongoDB Atlas connection string |
+| `JWT_SECRET` | Required | Private, unique signing secret |
+| `ABLY_API_KEY` | Required | Your Ably app key; server-side only |
+| `PORT` | Optional | Use the port injected by Suga; defaults to `3000` |
+| `CORS_ORIGIN` | Required in practice | Exact Cloudflare frontend origin(s), comma-separated if needed |
+| `CORS_ORIGINS` / `FRONTEND_URL` | Optional | Fallback origin settings only |
+| `S3_BUCKET_NAME` | Required for uploads | Lexoya bucket |
+| `S3_ACCESS_KEY` | Required for uploads | Lexoya access key |
+| `S3_SECRET_KEY` | Required for uploads | Lexoya secret key |
+| `S3_ENDPOINT` | Required for uploads | Lexoya endpoint without a trailing slash |
+| `S3_REGION` | Required for uploads | Region from Lexoya, not assumed AWS defaults |
+| `VAPID_PUBLIC_KEY` | Optional | Enables Web Push with private key |
+| `VAPID_PRIVATE_KEY` | Optional | Private VAPID key; never expose |
+| `VAPID_SUBJECT` | Optional | `mailto:` or HTTPS contact URI |
+| `LIVEKIT_API_KEY` | Optional | LiveKit game voice |
+| `LIVEKIT_API_SECRET` | Optional | LiveKit secret |
+| `LIVEKIT_URL` | Optional | LiveKit WebSocket URL |
+| `HF_TOKEN` | Optional | FastRTC TURN credential access |
+
+**Cloudflare frontend**
+
+| Variable | Scope | Required? | Notes |
+|---|---|---|---|
+| `VITE_API_URL` | Build-time | Required in production | Final Cloudflare frontend origin, routed through the Worker proxy |
+| `VITE_VAPID_PUBLIC_KEY` | Build-time | Optional | Public VAPID key only |
+| `BACKEND_ORIGIN` | Worker runtime | Required | Public Suga backend origin used by `worker/index.js` |
+
+**Security rules**
+
+- Never put private credentials in `VITE_*` variables; Vite compiles them into browser JavaScript.
+- Never commit populated `.env` files. Use `.env.example` only as a template.
+- Store production secrets in Suga/Cloudflare environment settings.
+- Generate your own JWT secret, Ably key, MongoDB credentials, Lexoya keys, VAPID keys, and Hugging Face token.
+- Keep the original developer's deployment, database, bucket, and domains out of your instance.
+
+### 6.9 Verify the production instance
+
+- Open the Cloudflare URL over HTTPS and check that the frontend loads.
+- Register a new user and log in; verify cookies/session restore through `/auth/me`.
+- Send a room message and a DM; verify realtime updates arrive.
+- Upload a file; verify the S3 `PUT` succeeds and the returned `publicUrl` opens.
+- Test a 1:1 WebRTC call and, if desired, a group call; check TURN/STUN connectivity.
+- Optionally verify Web Push, the 3D campsite, and LiveKit voice.
+- If a request returns CORS or cookie errors, compare `CORS_ORIGIN` with the exact Cloudflare origin and confirm HTTPS is active.
+- There is no general `/health` endpoint. Check Suga logs for `MongoDB connected` and `Server listening on port ...`; `/api/livekit/health` only reports LiveKit configuration.
+
+## 7. Running Locally
+
+**Production deployment** means a publicly accessible instance using Cloudflare, Suga, Atlas, Lexoya, and Ably. **Local development** means running the two npm projects on your own computer for testing. You do not need a production domain to develop locally, but you do need MongoDB and an Ably account for realtime behavior.
+
+### 7.1 Prerequisites
+
+- Node.js **22** is recommended. Vite 8 requires 20.19+/22.12+, and `@ably/pubsub-server` declares Node `>=22`.
+- npm and Git.
+- MongoDB, local or Atlas.
+- An Ably API key for realtime features.
+- Optional: Lexoya/S3 credentials for uploads, VAPID keys for Push, LiveKit for game voice, and `HF_TOKEN` for TURN.
+
+### 7.2 Clone and install
+
+```bash
+git clone <repository-url>
+cd <repository-directory>
+```
+
+Backend:
+
+```bash
+cd backend
+npm ci
+```
+
+Frontend, in a second terminal:
+
+```bash
+cd <repository-directory>/frontend
+npm ci
+```
+
+### 7.3 Create local environment files
+
+Create `backend/.env` from `backend/.env.example` if the template is present. The package `.gitignore` rules currently ignore `.env*`, so a published clone may not include the template; if missing, create the file manually using [Chapter 12](#12-environment-variables-configuration).
+
+Minimum local backend configuration:
+
+```text
+MONGODB_URI=mongodb://127.0.0.1:27017/bms-chat
+JWT_SECRET=<your-own-local-secret>
+ABLY_API_KEY=<your-own-ably-key>
+```
+
+Add the `S3_*` values if you want to test file uploads. Optional integrations use `VAPID_*`, `LIVEKIT_*`, and `HF_TOKEN`.
+
+Create `frontend/.env` only if you need to override defaults:
+
+```text
+VITE_API_URL=http://localhost:3000
+VITE_VAPID_PUBLIC_KEY=
+```
+
+`VITE_` values are public and compiled into the browser bundle. Never place private keys there.
+
+### 7.4 Configure MongoDB
+
+Use local `mongodb://127.0.0.1:27017/bms-chat` if MongoDB is running on your machine, or use your own Atlas URI. The backend exits if it cannot connect, so verify `MONGODB_URI` before starting it.
+
+### 7.5 Start backend and frontend
+
+Backend terminal:
+
+```bash
+cd backend
+npm run dev
+```
+
+This runs `nodemon -q src/server.js` and connects to MongoDB before listening on `0.0.0.0:3000` by default. For a non-watch start, use `npm start`.
+
+Frontend terminal:
+
+```bash
+cd frontend
+npm run dev
+```
+
+Vite listens on `http://localhost:5001` and proxies `/api`, `/auth`, and `/upload` to `VITE_API_URL` (default `http://localhost:3000`). Many frontend API helpers also use the absolute `VITE_API_URL`, so keep it on the backend URL when developing without the Cloudflare proxy.
+
+### 7.6 Run both together
+
+From `frontend/`, the package provides:
+
+```bash
+npm start
+```
+
+This uses `concurrently` to start the backend and Vite. Two terminals are still recommended when debugging. The root package's `npm start` references undefined root scripts and is not a supported command.
+
+### 7.7 Test locally
+
+- Open `http://localhost:5001`.
+- Register/login, create or join a room, send a message, and open a DM.
+- Confirm Ably realtime events arrive.
+- Upload a file if `S3_*` is configured.
+- Test a 1:1 call; browser media permissions and a secure context are required.
+- Run `npm run lint` and `npm run build` from `frontend/`. There is no automated test suite.
+- Cookies are always `Secure` and `SameSite=None`; local HTTP browser cookie behavior can vary, and the client also supports a Bearer token.
+
+## 8. Project Structure
 
 ```text
 .
@@ -335,23 +699,24 @@ sequenceDiagram
 ```
 
 > [!IMPORTANT]
-> Both package `.gitignore` files currently ignore environment files (`backend/.env*` and `frontend/.env.*`). If you clone a published repository and do not see the `.env.example` files, create local env files from the variable tables in [section 10](#10-environment-variables-configuration); do not commit real credentials. The documentation artwork is source material for GitHub only and is not loaded by the application.
+> Both package `.gitignore` files currently ignore environment files (`backend/.env*` and `frontend/.env.*`). If you clone a published repository and do not see the `.env.example` files, create local env files from the variable tables in [section 12](#12-environment-variables-configuration); do not commit real credentials. The documentation artwork is source material for GitHub only and is not loaded by the application.
 
-## 7. System Requirements
+## 9. System Requirements
 
-- Node.js **20.19+ or 22.12+** (Vite 8 requirement) and npm.
+- Node.js **22 recommended**. Vite 8 requires **20.19+ or 22.12+**, and the backend's `@ably/pubsub-server` dependency declares **Node >=22**.
 - A running MongoDB instance, local or hosted.
 - Network access to Ably for realtime features.
 - Modern WebRTC-capable browser. HTTPS is required for deployed secure cookies, camera/microphone access and push APIs.
 
-## 8. Prerequisites
+## 10. Prerequisites
 
-For core local chat, configure MongoDB, a private `JWT_SECRET`, and an Ably API key. Object storage is required for file uploads. LiveKit, VAPID and Hugging Face TURN credentials are optional feature integrations. See [Environment Variables Configuration](#10-environment-variables-configuration).
+For core local chat, configure MongoDB, a private `JWT_SECRET`, and an Ably API key. Object storage is required for file uploads. LiveKit, VAPID and Hugging Face TURN credentials are optional feature integrations. See [Environment Variables Configuration](#12-environment-variables-configuration).
 
 ### Verified external account/documentation links
 
 - MongoDB Atlas: [Atlas signup](https://www.mongodb.com/cloud/atlas/register), [connection string documentation](https://www.mongodb.com/docs/manual/reference/connection-string/).
-- Ably: [official token-authentication documentation](https://ably.com/docs/auth/token). Dashboard/signup address: [Registration / Dashboard URL — To be added].
+- Ably: [create an account or app](https://ably.com/), [official token-authentication documentation](https://ably.com/docs/auth/token).
+- Lexoya S3: [S3 console](https://console.lexoya.com/s3). Verify the endpoint, region, and bucket settings in your own console.
 - LiveKit: [LiveKit Cloud dashboard](https://cloud.livekit.io/), [token and grants documentation](https://docs.livekit.io/frontends/reference/tokens-grants/).
 - Hugging Face: [access-token settings](https://huggingface.co/settings/tokens).
 - FastRTC TURN credential endpoints are source-defined in `backend/src/routes/turnCredentials.js` and are called server-side with `HF_TOKEN`; they are not public registration links.
@@ -359,9 +724,9 @@ For core local chat, configure MongoDB, a private `JWT_SECRET`, and an Ably API 
 - Vite environment behavior: [environment variables and modes](https://vite.dev/guide/env-and-mode).
 - Deployment references: [Vercel signup](https://vercel.com/signup) and [documentation](https://vercel.com/docs), [Cloudflare Workers dashboard](https://dash.cloudflare.com/?to=/:account/workers-and-pages/templates) and [documentation](https://developers.cloudflare.com/workers/).
 
-## 9. Installation Guide
+## 11. Installation Guide
 
-Run each project from its own directory. On Windows PowerShell, macOS or Linux, use the same `cd` and npm commands (open separate terminals for the backend and frontend):
+For the complete local workflow, see [Chapter 7](#7-running-locally). This section is a compact installation reference. Run each project from its own directory. On Windows PowerShell, macOS or Linux, use the same `cd` and npm commands (open separate terminals for the backend and frontend):
 
 ```bash
 git clone <repository-url>
@@ -379,7 +744,7 @@ npm ci
 
 Create `frontend/.env` from `frontend/.env.example` if you need to override its documented defaults. Environment files are local configuration; do not commit populated `.env` files.
 
-## 10. Environment Variables Configuration
+## 12. Environment Variables Configuration
 
 Copy the templates without replacing existing local files:
 
@@ -400,12 +765,12 @@ The templates contain every runtime environment variable verified in backend/fro
 | `CORS_ORIGIN` | Optional | Comma-separated extra allowed browser origins; takes precedence over `CORS_ORIGINS` and `FRONTEND_URL`. |
 | `CORS_ORIGINS` | Optional | Fallback comma-separated extra origins. |
 | `FRONTEND_URL` | Optional | Last fallback origin setting. Built-in origins remain allowed. |
-| `ABLY_API_KEY` | Required for realtime app operation | Server-side Ably API key for token issuance, publishing and presence. Create an Ably app/key; see the registration note above. Never expose it to the browser. |
+| `ABLY_API_KEY` | Required for realtime app operation | Server-side Ably API key for token issuance, publishing and presence. Create an app/key at [Ably](https://ably.com/). Never expose it to the browser. |
 | `S3_BUCKET_NAME` | Required for file uploads | Bucket/container name in the configured S3-compatible provider. |
 | `S3_ACCESS_KEY` | Required for file uploads | Storage access key. Obtain from the selected provider. |
 | `S3_SECRET_KEY` | Required for file uploads | Storage secret. Obtain from the selected provider; keep private. |
-| `S3_ENDPOINT` | Required for file uploads | S3-compatible endpoint, e.g. provider's endpoint URL. Set bucket CORS and public URL access according to your storage design. Provider-specific dashboard URL: [Registration / Dashboard URL — To be added]. |
-| `S3_REGION` | Required for file uploads | Region accepted by the selected S3-compatible provider. |
+| `S3_ENDPOINT` | Required for file uploads | S3-compatible endpoint from your [Lexoya S3 console](https://console.lexoya.com/s3), without a trailing slash. The backend uses path-style addressing and builds public URLs from this endpoint. |
+| `S3_REGION` | Required for file uploads | Region from your Lexoya S3 console (or the chosen S3-compatible provider). |
 | `VAPID_PUBLIC_KEY` | Optional; together with private key enables Web Push | Generate using the linked `web-push` command-line tool. Also set the same public key in frontend `VITE_VAPID_PUBLIC_KEY`. |
 | `VAPID_PRIVATE_KEY` | Optional; paired with public key | Private VAPID signing key generated alongside public key. Backend only. |
 | `VAPID_SUBJECT` | Optional | VAPID contact URI (`mailto:` or HTTPS); defaults to `mailto:admin@example.com`. Use a real contact URI for production. |
@@ -418,7 +783,7 @@ The templates contain every runtime environment variable verified in backend/fro
 
 | Variable | Requiredness | Purpose and setup |
 |---|---|---|
-| `VITE_API_URL` | Optional locally (defaults to `http://localhost:3000`); set for separate backend deployments | Absolute Express base URL used by frontend API clients. Set before building the frontend. |
+| `VITE_API_URL` | Optional locally (defaults to `http://localhost:3000`); required for production | API base URL used by frontend clients. Use the backend URL when calling Suga directly, or the public Cloudflare origin when using the repository's Worker proxy. Set before building the frontend. |
 | `VITE_VAPID_PUBLIC_KEY` | Optional; required for browser push subscription | Public half of the same backend VAPID key pair. This is public by design; never put the private half in Vite env. |
 
 The local `VITE_SOCKET_URL` setting is not consumed by current frontend code and is intentionally not included. Vite exposes prefixed environment values to client code; see [Vite env documentation](https://vite.dev/guide/env-and-mode).
@@ -426,15 +791,15 @@ The local `VITE_SOCKET_URL` setting is not consumed by current frontend code and
 ### Creating the external-service credentials
 
 1. **MongoDB:** create an Atlas account/deployment at [MongoDB Atlas](https://www.mongodb.com/cloud/atlas/register), configure a database user and network access for your backend, then copy the connection string from the deployment's connect flow into `MONGODB_URI`. For fully local development, run MongoDB locally instead. Atlas free-tier availability/limits vary; review current [pricing](https://www.mongodb.com/pricing).
-2. **Ably:** create an Ably application, create/copy an API key from its dashboard, and set `ABLY_API_KEY`. The application requests short-lived credentials through its API. Ably dashboard URL: [Registration / Dashboard URL — To be added]. Do not send the API key to Vite/browser code. No free-tier quota is claimed here; check the provider's current plan details.
-3. **S3-compatible storage:** select a provider implementing the S3 API, create a bucket and least-privilege upload credentials, then map endpoint, region, bucket and credentials to the five `S3_*` variables. Configure bucket CORS to allow browser `PUT` from your frontend origin and ensure uploaded `publicUrl` values are retrievable as intended. The repository does not establish a provider onboarding/dashboard link; use [Registration / Dashboard URL — To be added].
+2. **Ably:** create an account/application at [Ably](https://ably.com/), create/copy an API key from its dashboard, and set `ABLY_API_KEY`. The application requests short-lived credentials through its API. Do not send the API key to Vite/browser code. No free-tier quota is claimed here; check the provider's current plan details.
+3. **Lexoya S3 (or another S3-compatible provider):** open the [Lexoya S3 console](https://console.lexoya.com/s3), create a bucket and least-privilege upload credentials, then map endpoint, region, bucket and credentials to the five `S3_*` variables. Configure bucket CORS to allow browser `PUT` from your frontend origin and ensure uploaded `publicUrl` values are retrievable. Other S3-compatible providers may work if they support path-style addressing.
 4. **LiveKit (optional game voice):** create a project at [LiveKit Cloud](https://cloud.livekit.io/), copy its API key and secret to `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET`, and set its WebSocket URL as `LIVEKIT_URL`. Missing keys disable token issuance; the game can otherwise run without LiveKit voice. Review current [pricing](https://livekit.com/pricing); no quota assumptions are made here.
 5. **Web Push (optional):** generate a VAPID pair locally with `npx web-push generate-vapid-keys --json`; put the public/private values in backend variables and copy only the public key into `VITE_VAPID_PUBLIC_KEY`. Use `VAPID_SUBJECT` for a real `mailto:`/HTTPS contact. This flow does not require a separate BMS-owned provider account. Web Push requires browser permission, a working service worker and a secure deployed origin (localhost is treated as a secure development context by browsers).
 6. **TURN credentials (optional enhancement):** `HF_TOKEN` is a Hugging Face access token configured at [Hugging Face token settings](https://huggingface.co/settings/tokens). The backend requests temporary credentials from the FastRTC endpoints embedded in its source. Without it, Google STUN-only configuration is returned. The external endpoint's availability/quotas are not guaranteed by this repository.
 
-No email delivery provider or email configuration is implemented. The S3 endpoint currently used by deployment configuration is not enough to establish the storage provider's onboarding URL; choose and configure your own S3-compatible service.
+No email delivery provider or email configuration is implemented. For the production walkthrough, use your own [Lexoya S3](https://console.lexoya.com/s3) bucket and credentials as described in [Chapter 6](#6-deploy-your-own-production-instance).
 
-## 11. Frontend Setup
+## 13. Frontend Setup
 
 ```bash
 cd frontend
@@ -442,9 +807,9 @@ npm ci
 npm run dev
 ```
 
-Vite listens on `http://localhost:5001` and proxies `/auth`, `/upload` and `/api` to `VITE_API_URL` (default `http://localhost:3000`). Many API helpers also use the absolute `VITE_API_URL`, so set it correctly when frontend and backend are hosted separately. `npm run lint` runs ESLint; there is no frontend test script.
+Vite listens on `http://localhost:5001` and proxies `/auth`, `/upload` and `/api` to `VITE_API_URL` (default `http://localhost:3000`). Many API helpers also use the absolute `VITE_API_URL`, so set it correctly when frontend and backend are hosted separately. For the recommended Cloudflare + Suga production path, follow [Chapter 6](#6-deploy-your-own-production-instance) and set `VITE_API_URL` to the Cloudflare origin so requests use the Worker proxy. `npm run lint` runs ESLint; there is no frontend test script.
 
-## 12. Backend Setup
+## 14. Backend Setup
 
 ```bash
 cd backend
@@ -454,7 +819,7 @@ npm run dev
 
 The backend connects to MongoDB before it starts listening, attempts a best-effort legacy room-member migration, and listens on `0.0.0.0:<PORT>` (default `3000`). `npm start` runs the same server without nodemon. The backend test script is a placeholder and exits with an error.
 
-## 13. Database Setup
+## 15. Database Setup
 
 MongoDB is mandatory. Use an available local MongoDB service or Atlas and configure `MONGODB_URI`. Mongoose models create/use collections for `User`, `Room`, `Message`, `Notification`, `PushSubscription`, `GroupCall` and `CampPlacement`. Startup runs a legacy room membership migration.
 
@@ -474,19 +839,7 @@ erDiagram
 
 `ROOM_MEMBER`, `GROUP_CALL_PARTICIPANT`, `ROOM_NAME` and `ROOM_KEY` in this diagram denote embedded references/string keys, not separate Mongoose models. Messages and calls identify rooms using strings rather than a `Room` document reference. These are not cascading relational constraints.
 
-## 14. Running Locally
-
-1. Start MongoDB locally or prepare an Atlas URI.
-2. Copy `backend/.env.example` to `backend/.env`; set `MONGODB_URI`, a unique `JWT_SECRET`, and `ABLY_API_KEY` for realtime operation. Configure storage if testing file upload.
-3. In a backend terminal run `cd backend && npm ci && npm run dev`.
-4. In a second terminal run `cd frontend && npm ci && npm run dev`.
-5. Visit `http://localhost:5001`.
-
-The frontend directly calls backend absolute URLs for several operations. If proxy routing is not used, ensure `VITE_API_URL=http://localhost:3000` and backend CORS includes the frontend origin (the default allowlist includes localhost:5001). Cookies are configured as `Secure` and `SameSite=None`; browser handling on plain HTTP localhost can vary. The returned Bearer token is also used by API calls.
-
-There is a combined `npm start` script under `frontend/`, but the recommended setup uses two terminals for clearer logs. The root package's `start` script references scripts that are not defined at the root and is not a supported run command.
-
-## 15. Production Build
+## 16. Production Build
 
 ```bash
 cd frontend
@@ -494,7 +847,7 @@ npm ci
 npm run build
 ```
 
-This writes `frontend/dist`. To use Express as the combined web/API server, build the frontend before starting the backend:
+This writes `frontend/dist`. The recommended separate-host deployment is in [Chapter 6](#6-deploy-your-own-production-instance). As an alternative, to use Express as the combined web/API server, build the frontend before starting the backend:
 
 ```bash
 cd backend
@@ -504,9 +857,11 @@ npm start
 
 Vite's preview server uses port `5000` (`npm run preview`); it is a preview tool, not a production server. Run `npm run lint` from `frontend/`. No automated test suite is configured.
 
-## 16. Deployment Guide
+## 17. Production Operations & Hosting Notes
 
-- Provide a Node.js runtime compatible with Vite 8 and backend dependencies, MongoDB connectivity, and a persistent configuration/secrets store.
+This chapter preserves operational notes that complement the end-to-end runbook in [Chapter 6](#6-deploy-your-own-production-instance). Use Chapter 6 for first-time personal deployment; use these notes for build/hosting edge cases.
+
+- Provide a Node.js 22 runtime compatible with Vite 8 and backend dependencies, MongoDB connectivity, and a persistent configuration/secrets store.
 - Build the frontend with deployment-specific `VITE_API_URL` and `VITE_VAPID_PUBLIC_KEY` values. Vite values are build-time public values.
 - Deploy the Express backend with `MONGODB_URI`, `JWT_SECRET`, `ABLY_API_KEY` and any enabled feature credentials. Configure `CORS_ORIGIN` for actual browser origins and serve over HTTPS.
 - If Express serves the SPA, deploy `frontend/dist` at the expected relative location so the backend's SPA serving path resolves.
@@ -516,7 +871,7 @@ Vite's preview server uses port `5000` (`npm run preview`); it is a preview tool
 
 The verified demo is served at [bms-chat.borhan13.workers.dev](https://bms-chat.borhan13.workers.dev). No Dockerfile, Compose file or CI pipeline was found. The built-in root `npm start` is not valid because it calls undefined root scripts.
 
-## 17. API Documentation
+## 18. API Documentation
 
 All routes are mounted in `backend/src/server.js`. Protected routes accept the `token` cookie or `Authorization: Bearer <JWT>` unless otherwise noted. This is a route index, not a complete schema/OpenAPI specification.
 
@@ -536,7 +891,7 @@ All routes are mounted in `backend/src/server.js`. Protected routes accept the `
 
 Message history is returned from room join and DM-open operations; no dedicated message-history GET endpoint exists in this backend. Upload presigning is not protected by the auth middleware in the route. Check backend source for payload fields and response details before writing an API client.
 
-## 18. Real-time Communication Architecture
+## 19. Real-time Communication Architecture
 
 <p align="center">
   <img src="docs/assets/icon-dm.svg" width="58" alt="Private conversation icon">
@@ -563,7 +918,7 @@ sequenceDiagram
 
 Room/message retrieval is REST-based, not a WebSocket history request. Browser push is a separate optional path using stored subscriptions and Web Push.
 
-## 19. Authentication & Security
+## 20. Authentication & Security
 
 <p align="center">
   <img src="docs/assets/icon-auth.svg" width="58" alt="JWT authentication icon">
@@ -590,7 +945,7 @@ Registration and login hash passwords with bcrypt. JWT payloads contain user ID 
 
 Use HTTPS, least-privilege storage credentials, a unique JWT secret, and rotate any credential that may have been exposed. Express applies global/API and route-specific rate limits. Limit counters are in process memory; they are not shared between replicas. CORS permits built-in origins plus configured values. Do not treat CORS as authentication or authorization.
 
-## 20. WebRTC Architecture
+## 21. WebRTC Architecture
 
 ```mermaid
 sequenceDiagram
@@ -611,7 +966,7 @@ sequenceDiagram
 
 The backend coordinates invitations and relays signaling via Ably; audio/video is peer-to-peer, not routed through Express. The 1:1 implementation includes audio/video tracks, mute/deafen and screen sharing. Group calls use WebRTC peer mesh, with REST-maintained call/participant state and Ably signaling; they are not LiveKit SFU calls. The frontend requests ICE configuration from `/api/turn-credentials`; without available TURN credentials, only STUN fallback is returned and some NAT/firewall combinations may fail. Calls require browser permission and usually HTTPS outside localhost.
 
-## 21. Game Module Architecture
+## 22. Game Module Architecture
 
 <p align="center">
   <a href="docs/assets/bms-campfire-en.svg"><img src="docs/assets/bms-campfire-en.svg" alt="Cozy Forest Campfire 3D campsite illustration"></a>
@@ -637,26 +992,27 @@ flowchart LR
 
 The game asset manifest and optimization scripts are under `frontend/src/game/` and `frontend/scripts/`. The 3D illustration above is documentation artwork, not a game capture.
 
-## 22. PWA Support
+## 23. PWA Support
 
 `vite-plugin-pwa` generates a manifest and Workbox service worker with automatic update registration. The manifest sets Persian language and RTL direction, standalone display, icons and app colors. The config imports `public/push-sw.js` into the generated service worker for push handling, excludes large game/Draco assets from precaching and limits precache assets to 10 MiB each. PWA development options are enabled in the current Vite config. Push notifications additionally require VAPID configuration, browser permission and a supported secure context.
 
-## 23. External Services & Integrations
+## 24. External Services & Integrations
 
 | Service | Role | Required? | Credential/source |
 |---|---|---|---|
 | MongoDB (local or Atlas) | Persistent app data | Yes | `MONGODB_URI`; Atlas connection string or local URI |
 | Ably | Realtime pub/sub and presence | Required for realtime features | `ABLY_API_KEY` server-side |
-| S3-compatible storage | File uploads | Only for uploads | Five `S3_*` settings |
+| Lexoya S3 (or another S3-compatible provider) | File uploads | Only for uploads | Five `S3_*` settings; [Lexoya console](https://console.lexoya.com/s3) |
 | LiveKit | Optional game spatial voice | No for chat/game core | Three `LIVEKIT_*` settings |
 | Hugging Face + configured FastRTC endpoints | Optional temporary TURN credential retrieval | No; STUN fallback exists | `HF_TOKEN` |
 | Web Push/VAPID | Browser push delivery | Optional | VAPID key pair generated locally; public key also in Vite |
-| Cloudflare Workers | Verified live hosting/proxy target | No | Deployment target at `wrangler.jsonc`; dashboard/secret management is external |
+| Cloudflare Workers | Recommended frontend hosting + API proxy | Recommended production path | [Cloudflare](https://www.cloudflare.com/); `wrangler.jsonc` |
+| Suga | Recommended backend hosting | Recommended production path | [Suga dashboard](https://dashboard.suga.app/); backend environment variables |
 | Vercel | Optional frontend rewrites config present | No | Existing `frontend/vercel.json`; its backend target is hard-coded |
 
-Verified hosting links: [Vercel signup](https://vercel.com/signup), [Cloudflare Workers dashboard](https://dash.cloudflare.com/?to=/:account/workers-and-pages/templates). No email integration is implemented. `@upstash/blob` is an unused declared dependency, not an active external integration. The project has no application-specific Redis integration. Service-plan limits/pricing can change; follow provider links above rather than relying on unverified quota claims.
+Hosting links: [Suga dashboard](https://dashboard.suga.app/), [Cloudflare Workers dashboard](https://dash.cloudflare.com/?to=/:account/workers-and-pages/templates), [Lexoya S3 console](https://console.lexoya.com/s3), [Vercel signup](https://vercel.com/signup). No email integration is implemented. `@upstash/blob` is an unused declared dependency, not an active external integration. The project has no application-specific Redis integration. Service-plan limits/pricing can change; follow provider links above rather than relying on unverified quota claims.
 
-## 24. Troubleshooting
+## 25. Troubleshooting
 
 - **Backend exits before listening:** verify `MONGODB_URI`, database reachability and Atlas network access; startup requires a successful connection.
 - **Realtime/chat appears disconnected:** verify `ABLY_API_KEY` on backend and that frontend can reach `VITE_API_URL` and `/api/ably/auth`.
@@ -669,7 +1025,7 @@ Verified hosting links: [Vercel signup](https://vercel.com/signup), [Cloudflare 
 - **Vite/Node engine errors:** use Node.js 20.19+ or 22.12+ as required by Vite 8.
 - **Root `npm start` fails:** run scripts from `frontend/` and `backend/`; root start references undefined scripts.
 
-## 25. Contributing
+## 26. Contributing
 
 1. Fork the repository and create a focused branch.
 2. Install frontend/backend dependencies in their respective directories.
@@ -679,7 +1035,7 @@ Verified hosting links: [Vercel signup](https://vercel.com/signup), [Cloudflare 
 
 For documentation artwork, edit the SVGs under `docs/assets/`. The shared palette is recorded in `docs/assets/design-tokens.css`; it is a design source reference and is not loaded by GitHub. Do not add `<style>` or JavaScript to README files because GitHub strips or ignores them.
 
-## 26. License
+## 27. License
 
 No root `LICENSE` file was present during this audit. The backend package manifest declares `ISC`, but that does not establish a repository-wide license. Confirm the project's intended license and add an authoritative root license file before treating the repository as licensed for redistribution.
 
