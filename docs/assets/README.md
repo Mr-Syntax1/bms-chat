@@ -40,4 +40,4 @@ The artwork is derived from the app's existing visual identity:
 - The READMEs use standalone `<img>` elements and GitHub-compatible HTML.
 - No `<style>`, JavaScript, external CSS framework or animation dependency is used.
 - Mermaid diagrams are plain fenced `mermaid` blocks.
-- The screenshot showcase uses the three genuine captures in `gamerealphotos/`; keep both localized SVGs aligned if those images change.
+- The screenshot showcase embeds optimized JPEG copies of the three genuine captures in `gamerealphotos/`, so GitHub renders them without external lookups. Re-embed both localized SVGs if those source captures change.
