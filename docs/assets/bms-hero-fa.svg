@@ -1,0 +1,205 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 680" width="1600" height="680" role="img" aria-labelledby="heroFaTitle heroFaDesc">
+  <title id="heroFaTitle">BMS Chat — گفت‌وگو، تماس و بازی در یک فضای زنده</title>
+  <desc id="heroFaDesc">بنر تیرهٔ BMS Chat با ترکیب رنگ‌های نیلی و سرخابی و نمادهایی از ارتباط بلادرنگ.</desc>
+  <defs>
+    <linearGradient id="faBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1b0d2d"/>
+      <stop offset="0.4" stop-color="#100c20"/>
+      <stop offset="0.76" stop-color="#090b18"/>
+      <stop offset="1" stop-color="#05060d"/>
+    </linearGradient>
+    <radialGradient id="faIndigo" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#6366f1" stop-opacity="0.28"/>
+      <stop offset="0.55" stop-color="#6366f1" stop-opacity="0.1"/>
+      <stop offset="1" stop-color="#6366f1" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="faMagenta" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#d946ef" stop-opacity="0.32"/>
+      <stop offset="0.55" stop-color="#d946ef" stop-opacity="0.1"/>
+      <stop offset="1" stop-color="#d946ef" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="faCyan" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#06b6d4" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#06b6d4" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="faBorder" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e879f9" stop-opacity="0.7"/>
+      <stop offset="0.5" stop-color="#6366f1" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#818cf8" stop-opacity="0.8"/>
+    </linearGradient>
+    <linearGradient id="faHeadline" x1="1" y1="0" x2="0" y2="0">
+      <stop offset="0" stop-color="#f8f9ff"/>
+      <stop offset="0.42" stop-color="#c7d2fe"/>
+      <stop offset="0.72" stop-color="#e879f9"/>
+      <stop offset="1" stop-color="#f5d0fe"/>
+    </linearGradient>
+    <linearGradient id="faPill" x1="1" y1="0" x2="0" y2="0">
+      <stop offset="0" stop-color="#d946ef" stop-opacity="0.1"/>
+      <stop offset="1" stop-color="#6366f1" stop-opacity="0.26"/>
+    </linearGradient>
+    <linearGradient id="faOrbit" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#67e8f9" stop-opacity="0.72"/>
+      <stop offset="0.48" stop-color="#818cf8" stop-opacity="0.42"/>
+      <stop offset="1" stop-color="#e879f9" stop-opacity="0.72"/>
+    </linearGradient>
+    <linearGradient id="faMarkBack" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6366f1"/>
+      <stop offset="0.55" stop-color="#7c3aed"/>
+      <stop offset="1" stop-color="#06b6d4"/>
+    </linearGradient>
+    <linearGradient id="faMarkFront" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8b5cf6"/>
+      <stop offset="0.55" stop-color="#c026d3"/>
+      <stop offset="1" stop-color="#e879f9"/>
+    </linearGradient>
+    <radialGradient id="faCore" cx="50%" cy="48%" r="50%">
+      <stop offset="0" stop-color="#a78bfa" stop-opacity="0.34"/>
+      <stop offset="0.64" stop-color="#6366f1" stop-opacity="0.07"/>
+      <stop offset="1" stop-color="#6366f1" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="faDots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="1.1" cy="1.1" r="1.1" fill="#f5f7ff" opacity="0.16"/>
+    </pattern>
+    <pattern id="faGrid" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M48 0H0V48" fill="none" stroke="#818cf8" stroke-opacity="0.07" stroke-width="1"/>
+    </pattern>
+    <filter id="faGlow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <clipPath id="faClip"><rect width="1600" height="680" rx="28"/></clipPath>
+    <clipPath id="faOrbClip"><circle cx="360" cy="340" r="268"/></clipPath>
+  </defs>
+
+  <g clip-path="url(#faClip)">
+    <rect width="1600" height="680" fill="url(#faBg)"/>
+    <rect width="1600" height="680" fill="url(#faGrid)" opacity="0.34"/>
+    <rect width="1600" height="680" fill="url(#faDots)" opacity="0.34"/>
+    <ellipse cx="1320" cy="90" rx="540" ry="350" fill="url(#faIndigo)"/>
+    <ellipse cx="260" cy="495" rx="560" ry="360" fill="url(#faMagenta)"/>
+    <ellipse cx="760" cy="780" rx="580" ry="300" fill="url(#faCyan)"/>
+    <path d="M750 0C660 150 660 520 750 680" stroke="#818cf8" stroke-opacity="0.12" stroke-width="1"/>
+    <path d="M710 0C620 160 620 520 710 680" stroke="#e879f9" stroke-opacity="0.1" stroke-width="1"/>
+
+    <g opacity="0.88">
+      <circle cx="1515" cy="62" r="2" fill="#67e8f9"/>
+      <circle cx="1410" cy="40" r="1.5" fill="#c4b5fd"/>
+      <circle cx="1270" cy="72" r="1.6" fill="#e879f9"/>
+      <circle cx="1525" cy="590" r="1.8" fill="#818cf8"/>
+      <circle cx="1080" cy="620" r="1.4" fill="#67e8f9"/>
+      <circle cx="90" cy="77" r="1.8" fill="#e879f9"/>
+      <circle cx="60" cy="580" r="1.6" fill="#c4b5fd"/>
+      <path d="M1445 126v10M1440 131h10" stroke="#c4b5fd" stroke-opacity="0.48" stroke-width="1.2" stroke-linecap="round"/>
+      <path d="M162 604v12M156 610h12" stroke="#67e8f9" stroke-opacity="0.45" stroke-width="1.3" stroke-linecap="round"/>
+    </g>
+
+    <g>
+      <g transform="translate(1398 84) scale(0.34)">
+        <rect x="4" y="4" width="248" height="248" rx="60" fill="#0a0c18"/>
+        <rect x="4" y="4" width="248" height="248" rx="60" fill="none" stroke="url(#faBorder)" stroke-width="3"/>
+        <ellipse cx="128" cy="128" rx="103" ry="88" fill="none" stroke="#818cf8" stroke-opacity="0.22" stroke-width="3" stroke-dasharray="5 9"/>
+        <path d="M69 44h80c23.2 0 42 17.7 42 39.5V107c0 21.8-18.8 39.5-42 39.5h-54l-24 20v-20h-2c-23.2 0-42-17.7-42-39.5V83.5C27 61.7 45.8 44 69 44Z" fill="url(#faMarkBack)"/>
+        <path d="M85 67h65M85 83h44" stroke="#eef2ff" stroke-opacity="0.8" stroke-width="5" stroke-linecap="round"/>
+        <path d="M116 108h79c23.2 0 42 17.7 42 39.5V171c0 21.8-18.8 39.5-42 39.5h-23v21l-23-21h-33c-23.2 0-42-17.7-42-39.5v-23.5c0-21.8 18.8-39.5 42-39.5Z" fill="url(#faMarkFront)"/>
+        <circle cx="139" cy="158" r="6.5" fill="#fff7ff"/>
+        <circle cx="161" cy="158" r="6.5" fill="#fff7ff" opacity="0.9"/>
+        <circle cx="183" cy="158" r="6.5" fill="#fff7ff" opacity="0.72"/>
+      </g>
+      <rect x="1092" y="106" width="278" height="40" rx="20" fill="url(#faPill)" stroke="#818cf8" stroke-opacity="0.34"/>
+      <circle cx="1345" cy="126" r="4" fill="#65f5a0"/>
+      <text x="1330" y="131" fill="#c7d2fe" font-family="Vazirmatn, Tahoma, Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="1.2" text-anchor="start" direction="rtl">دنیای اجتماعی زنده · فارسی</text>
+    </g>
+
+    <text x="1492" y="286" fill="url(#faHeadline)" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="118" font-weight="800" letter-spacing="-5" text-anchor="end" direction="ltr">BMS Chat</text>
+    <text x="1488" y="342" fill="#f5f7ff" font-family="Vazirmatn, Tahoma, Arial, sans-serif" font-size="31" font-weight="600" text-anchor="start" direction="rtl">گفت‌وگو، تماس و بازی، در یک فضای زنده.</text>
+    <text x="1488" y="388" fill="#a8acc2" font-family="Vazirmatn, Tahoma, Arial, sans-serif" font-size="19" text-anchor="start" direction="rtl">اتاق‌ها و پیام‌های خصوصی بلادرنگ، تماس همتاجهتا، ارسال مستقیم فایل</text>
+    <text x="1488" y="418" fill="#a8acc2" font-family="Vazirmatn, Tahoma, Arial, sans-serif" font-size="19" text-anchor="start" direction="rtl">و یک کمپ سه‌بعدی دنج — با تجربه‌ای کاملاً فارسی و راست‌به‌چپ.</text>
+
+    <g font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600">
+      <rect x="1364" y="468" width="126" height="36" rx="18" fill="#101326" stroke="#30365b"/>
+      <circle cx="1384" cy="486" r="3.4" fill="#d946ef"/>
+      <text x="1396" y="491" fill="#f5d0fe">Ably realtime</text>
+      <rect x="1246" y="468" width="106" height="36" rx="18" fill="#101326" stroke="#30365b"/>
+      <circle cx="1266" cy="486" r="3.4" fill="#67e8f9"/>
+      <text x="1278" y="491" fill="#cffafe">WebRTC</text>
+      <rect x="1104" y="468" width="130" height="36" rx="18" fill="#101326" stroke="#30365b"/>
+      <circle cx="1124" cy="486" r="3.4" fill="#818cf8"/>
+      <text x="1136" y="491" fill="#c7d2fe">Express API</text>
+      <rect x="1012" y="468" width="80" height="36" rx="18" fill="#101326" stroke="#30365b"/>
+      <circle cx="1032" cy="486" r="3.4" fill="#ffc66d"/>
+      <text x="1044" y="491" fill="#ffefc7">PWA</text>
+    </g>
+
+    <g opacity="0.75" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" letter-spacing="1.5" fill="#70758f" text-anchor="end">
+      <text x="1488" y="616">REACT 19 · MONGODB · THREE.JS · LIVEKIT</text>
+    </g>
+
+    <g>
+      <circle cx="360" cy="340" r="274" fill="url(#faCore)"/>
+      <circle cx="360" cy="340" r="264" fill="none" stroke="url(#faOrbit)" stroke-opacity="0.2" stroke-width="1"/>
+      <circle cx="360" cy="340" r="210" fill="none" stroke="url(#faOrbit)" stroke-opacity="0.34" stroke-width="1.2" stroke-dasharray="2 9"/>
+      <circle cx="360" cy="340" r="150" fill="none" stroke="#818cf8" stroke-opacity="0.18" stroke-width="1"/>
+      <ellipse cx="360" cy="340" rx="252" ry="112" fill="none" stroke="#d946ef" stroke-opacity="0.18" stroke-width="1.2" transform="rotate(21 360 340)"/>
+      <ellipse cx="360" cy="340" rx="224" ry="94" fill="none" stroke="#67e8f9" stroke-opacity="0.16" stroke-width="1" transform="rotate(-34 360 340)"/>
+
+      <path d="M560 194C490 240 440 285 392 326" fill="none" stroke="#818cf8" stroke-opacity="0.32" stroke-width="1.3" stroke-dasharray="5 8"/>
+      <path d="M172 227C239 265 294 301 326 324" fill="none" stroke="#e879f9" stroke-opacity="0.3" stroke-width="1.3" stroke-dasharray="5 8"/>
+      <path d="M554 497C490 450 440 405 392 357" fill="none" stroke="#67e8f9" stroke-opacity="0.27" stroke-width="1.3" stroke-dasharray="5 8"/>
+      <path d="M182 506C243 466 292 438 324 409" fill="none" stroke="#ffc66d" stroke-opacity="0.26" stroke-width="1.3" stroke-dasharray="5 8"/>
+
+      <g filter="url(#faGlow)">
+        <circle cx="360" cy="340" r="88" fill="#0d1021" stroke="url(#faOrbit)" stroke-width="1.8"/>
+        <circle cx="360" cy="340" r="76" fill="url(#faCore)"/>
+      </g>
+      <g transform="translate(304 284) scale(0.44)">
+        <path d="M69 44h80c23.2 0 42 17.7 42 39.5V107c0 21.8-18.8 39.5-42 39.5h-54l-24 20v-20h-2c-23.2 0-42-17.7-42-39.5V83.5C27 61.7 45.8 44 69 44Z" fill="url(#faMarkBack)"/>
+        <path d="M85 67h65M85 83h44" stroke="#eef2ff" stroke-opacity="0.75" stroke-width="5" stroke-linecap="round"/>
+        <path d="M116 108h79c23.2 0 42 17.7 42 39.5V171c0 21.8-18.8 39.5-42 39.5h-23v21l-23-21h-33c-23.2 0-42-17.7-42-39.5v-23.5c0-21.8 18.8-39.5 42-39.5Z" fill="url(#faMarkFront)"/>
+        <circle cx="139" cy="158" r="6.5" fill="#fff7ff"/>
+        <circle cx="161" cy="158" r="6.5" fill="#fff7ff" opacity="0.9"/>
+        <circle cx="183" cy="158" r="6.5" fill="#fff7ff" opacity="0.72"/>
+      </g>
+      <circle cx="432" cy="301" r="5" fill="#65f5a0" stroke="#090b18" stroke-width="2"/>
+      <circle cx="287" cy="376" r="3.4" fill="#e879f9"/>
+      <circle cx="340" cy="428" r="2.4" fill="#67e8f9"/>
+
+      <g font-family="Vazirmatn, Tahoma, Arial, sans-serif">
+        <rect x="60" y="148" width="206" height="54" rx="16" fill="#0d1020" fill-opacity="0.88" stroke="#30365b"/>
+        <circle cx="88" cy="175" r="11" fill="#6366f1" fill-opacity="0.2" stroke="#818cf8" stroke-opacity="0.5"/>
+        <path d="M82 171h12v8h-4l-3 3v-3h-5z" fill="none" stroke="#c7d2fe" stroke-width="1.5" stroke-linejoin="round"/>
+        <text x="250" y="172" fill="#f5f7ff" font-size="13" font-weight="600" text-anchor="start" direction="rtl">اتاق‌ها و DM</text>
+        <text x="250" y="190" fill="#70758f" font-size="10.5" text-anchor="start" direction="rtl">گفت‌وگوی ماندگار</text>
+
+        <rect x="430" y="198" width="168" height="54" rx="16" fill="#0d1020" fill-opacity="0.88" stroke="#30365b"/>
+        <circle cx="458" cy="225" r="11" fill="#d946ef" fill-opacity="0.18" stroke="#e879f9" stroke-opacity="0.45"/>
+        <path d="M453 221l8 4-8 4z" fill="#f5d0fe"/>
+        <text x="582" y="222" fill="#f5f7ff" font-size="13" font-weight="600" text-anchor="start" direction="rtl">صدا و تصویر</text>
+        <text x="582" y="240" fill="#70758f" font-size="10.5" text-anchor="start" direction="rtl">تماس همتاجهتا</text>
+
+        <rect x="60" y="464" width="168" height="54" rx="16" fill="#0d1020" fill-opacity="0.88" stroke="#30365b"/>
+        <circle cx="88" cy="491" r="11" fill="#06b6d4" fill-opacity="0.16" stroke="#67e8f9" stroke-opacity="0.4"/>
+        <path d="M83 486h7l3 3v8h-10zM90 486v3h3" fill="none" stroke="#cffafe" stroke-width="1.4" stroke-linejoin="round"/>
+        <text x="212" y="488" fill="#f5f7ff" font-size="13" font-weight="600" text-anchor="start" direction="rtl">ارسال فایل</text>
+        <text x="212" y="506" fill="#70758f" font-size="10.5" text-anchor="start" direction="rtl">آپلود مستقیم S3</text>
+
+        <rect x="430" y="512" width="184" height="54" rx="16" fill="#0d1020" fill-opacity="0.88" stroke="#30365b"/>
+        <circle cx="458" cy="539" r="11" fill="#ff9a4d" fill-opacity="0.16" stroke="#ffc66d" stroke-opacity="0.45"/>
+        <path d="M452 542c2-4 4-6 6-6s4 2 6 6c-2 2-4 3-6 3s-4-1-6-3z" fill="none" stroke="#ffc66d" stroke-width="1.3"/>
+        <path d="M458 532c1.5 2 2 3.5 0 5-2-1.5-1.5-3 0-5z" fill="#ff9a4d"/>
+        <text x="598" y="536" fill="#f5f7ff" font-size="13" font-weight="600" text-anchor="start" direction="rtl">کمپ سه‌بعدی</text>
+        <text x="598" y="554" fill="#70758f" font-size="10.5" text-anchor="start" direction="rtl">دنیای چندنفرهٔ دنج</text>
+      </g>
+
+      <g opacity="0.7">
+        <path d="M132 621c38-25 54-25 84 0s52 24 84-1 50-24 80 1 54 24 86-1" fill="none" stroke="#6366f1" stroke-opacity="0.32" stroke-width="1.2" transform="translate(-72 0)"/>
+        <path d="M132 637c38-25 54-25 84 0s52 24 84-1 50-24 80 1 54 24 86-1" fill="none" stroke="#d946ef" stroke-opacity="0.18" stroke-width="1.2" transform="translate(-72 0)"/>
+        <circle cx="292" cy="614" r="1.8" fill="#67e8f9"/>
+        <circle cx="406" cy="614" r="1.8" fill="#e879f9"/>
+      </g>
+    </g>
+  </g>
+  <rect x="0.75" y="0.75" width="1598.5" height="678.5" rx="28" fill="none" stroke="url(#faBorder)" stroke-width="1.5"/>
+</svg>

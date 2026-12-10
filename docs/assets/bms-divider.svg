@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 52" width="1600" height="52" role="img" aria-label="BMS Chat section divider">
+  <defs>
+    <linearGradient id="dividerLine" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#6366f1" stop-opacity="0"/>
+      <stop offset="0.3" stop-color="#818cf8" stop-opacity="0.55"/>
+      <stop offset="0.5" stop-color="#d946ef" stop-opacity="0.9"/>
+      <stop offset="0.7" stop-color="#67e8f9" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#6366f1" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="dividerGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#d946ef" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#d946ef" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <path d="M120 26h510" stroke="url(#dividerLine)" stroke-width="1.2"/>
+  <path d="M970 26h510" stroke="url(#dividerLine)" stroke-width="1.2"/>
+  <circle cx="800" cy="26" r="34" fill="url(#dividerGlow)"/>
+  <path d="M800 14l3.8 8.2 8.2 3.8-8.2 3.8L800 38l-3.8-8.2-8.2-3.8 8.2-3.8L800 14Z" fill="#f5d0fe"/>
+  <circle cx="800" cy="26" r="2.4" fill="#090a14" opacity="0.7"/>
+  <circle cx="654" cy="26" r="2.2" fill="#818cf8" opacity="0.8"/>
+  <circle cx="946" cy="26" r="2.2" fill="#67e8f9" opacity="0.8"/>
+</svg>

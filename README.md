@@ -1,61 +1,191 @@
-# BMS Chat
+<!-- BMS Chat documentation -->
+<p align="center">
+  <a href="./README.md">English</a> · <a href="./READMEFA.md">فارسی</a>
+</p>
 
-BMS Chat is a Persian-first, RTL full-stack chat application with a React web client, Express API, MongoDB persistence, Ably-powered realtime events, peer-to-peer WebRTC calls, and an optional 3D campsite with LiveKit spatial voice.
+<p align="center">
+  <img src="docs/assets/bms-hero-en.svg" alt="BMS Chat — realtime conversations, calls and a 3D campfire">
+</p>
 
-[English](./README.md) · [فارسی](./READMEFA.md)
+<h1 align="center">BMS Chat</h1>
 
-## Table of Contents
+<p align="center">
+  <strong>Persian-first realtime conversations with rooms, DMs, WebRTC calls, direct file sharing, and a cozy 3D campsite.</strong>
+</p>
 
-1. [Project Overview](#1-project-overview)
-2. [Key Features](#2-key-features)
-3. [Screenshots / Preview](#3-screenshots--preview)
-4. [Architecture Overview](#4-architecture-overview)
-5. [Technology Stack](#5-technology-stack)
-6. [Project Structure](#6-project-structure)
-7. [System Requirements](#7-system-requirements)
-8. [Prerequisites](#8-prerequisites)
-9. [Installation Guide](#9-installation-guide)
-10. [Environment Variables Configuration](#10-environment-variables-configuration)
-11. [Frontend Setup](#11-frontend-setup)
-12. [Backend Setup](#12-backend-setup)
-13. [Database Setup](#13-database-setup)
-14. [Running Locally](#14-running-locally)
-15. [Production Build](#15-production-build)
-16. [Deployment Guide](#16-deployment-guide)
-17. [API Documentation](#17-api-documentation)
-18. [Real-time Communication Architecture](#18-real-time-communication-architecture)
-19. [Authentication & Security](#19-authentication--security)
-20. [WebRTC Architecture](#20-webrtc-architecture)
-21. [Game Module Architecture](#21-game-module-architecture)
-22. [PWA Support](#22-pwa-support)
-23. [External Services & Integrations](#23-external-services--integrations)
-24. [Troubleshooting](#24-troubleshooting)
-25. [Contributing](#25-contributing)
-26. [License](#26-license)
+<p align="center">
+  <a href="https://bms-chat.borhan13.workers.dev"><img alt="Verified live demo on Cloudflare Workers" src="https://img.shields.io/badge/LIVE_DEMO-CLOUDFLARE_WORKERS-0A0C18?style=for-the-badge&logo=cloudflare&logoColor=F5F7FF"></a>
+  <a href="#9-installation-guide"><img alt="Quick start" src="https://img.shields.io/badge/QUICK_START-6366F1?style=for-the-badge"></a>
+  <a href="#17-api-documentation"><img alt="API reference" src="https://img.shields.io/badge/API_REFERENCE-8B5CF6?style=for-the-badge"></a>
+  <a href="./READMEFA.md"><img alt="Read in Persian" src="https://img.shields.io/badge/READ_IN_PERSIAN-D946EF?style=for-the-badge"></a>
+</p>
+
+<p align="center">
+  <img alt="React 19" src="https://img.shields.io/badge/REACT_19-20232A?style=flat-square&logo=react&logoColor=61DAFB">
+  <img alt="Node.js" src="https://img.shields.io/badge/NODE.JS-339933?style=flat-square&logo=nodedotjs&logoColor=white">
+  <img alt="Express" src="https://img.shields.io/badge/EXPRESS_4-000000?style=flat-square&logo=express&logoColor=white">
+  <img alt="MongoDB" src="https://img.shields.io/badge/MONGODB-47A248?style=flat-square&logo=mongodb&logoColor=white">
+  <img alt="Ably" src="https://img.shields.io/badge/ABLY-FF5416?style=flat-square&logoColor=white">
+  <img alt="WebRTC" src="https://img.shields.io/badge/WEBRTC-333333?style=flat-square&logoColor=white">
+  <img alt="LiveKit" src="https://img.shields.io/badge/LIVEKIT-1FD5B9?style=flat-square&logoColor=white">
+  <img alt="Three.js" src="https://img.shields.io/badge/THREE.JS-000000?style=flat-square&logo=threedotjs&logoColor=white">
+  <img alt="PWA" src="https://img.shields.io/badge/PWA-5A0FC8?style=flat-square&logo=pwa&logoColor=white">
+</p>
+
+<p align="center">
+  <sub>English documentation · React 19 · Express 4 · MongoDB · Ably · WebRTC · optional LiveKit voice · installable PWA</sub>
+</p>
+
+<p align="center">
+  <img src="docs/assets/bms-divider.svg" alt="">
+</p>
+
+<details open>
+<summary><strong>Table of Contents / 26 chapters</strong></summary>
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+<a href="#1-project-overview">01. Project Overview</a><br>
+<a href="#2-key-features">02. Key Features</a><br>
+<a href="#3-screenshots--preview">03. Screenshots / Preview</a><br>
+<a href="#4-architecture-overview">04. Architecture Overview</a><br>
+<a href="#5-technology-stack">05. Technology Stack</a><br>
+<a href="#6-project-structure">06. Project Structure</a><br>
+<a href="#7-system-requirements">07. System Requirements</a><br>
+<a href="#8-prerequisites">08. Prerequisites</a><br>
+<a href="#9-installation-guide">09. Installation Guide</a><br>
+<a href="#10-environment-variables-configuration">10. Environment Variables Configuration</a><br>
+<a href="#11-frontend-setup">11. Frontend Setup</a><br>
+<a href="#12-backend-setup">12. Backend Setup</a><br>
+<a href="#13-database-setup">13. Database Setup</a>
+
+</td>
+<td width="50%" valign="top">
+
+<a href="#14-running-locally">14. Running Locally</a><br>
+<a href="#15-production-build">15. Production Build</a><br>
+<a href="#16-deployment-guide">16. Deployment Guide</a><br>
+<a href="#17-api-documentation">17. API Documentation</a><br>
+<a href="#18-real-time-communication-architecture">18. Real-time Communication Architecture</a><br>
+<a href="#19-authentication--security">19. Authentication &amp; Security</a><br>
+<a href="#20-webrtc-architecture">20. WebRTC Architecture</a><br>
+<a href="#21-game-module-architecture">21. Game Module Architecture</a><br>
+<a href="#22-pwa-support">22. PWA Support</a><br>
+<a href="#23-external-services--integrations">23. External Services &amp; Integrations</a><br>
+<a href="#24-troubleshooting">24. Troubleshooting</a><br>
+<a href="#25-contributing">25. Contributing</a><br>
+<a href="#26-license">26. License</a>
+
+</td>
+</tr>
+</table>
+
+</details>
 
 ## 1. Project Overview
 
 The repository contains independent `frontend/` and `backend/` npm projects. The browser uses HTTP REST calls for durable operations and Ably channels for realtime delivery and signaling. Express persists users, rooms, messages and related records in MongoDB. Browsers negotiate calls directly with one another; LiveKit is a separate optional voice transport for the 3D game.
 
-The active implementation does **not** use Socket.IO. The old Socket.IO architecture and commands in earlier documentation were stale. There is also no committed root license file; see [License](#26-license).
+> [!NOTE]
+> The active implementation does **not** use Socket.IO. The old Socket.IO architecture and commands in earlier documentation were stale. There is also no committed root license file; see [License](#26-license).
+
+The product is designed as a Persian-first RTL experience, but its technical surface is language-neutral: the frontend, API, realtime layer and game module are ordinary modern JavaScript services.
 
 ## 2. Key Features
 
-- JWT-based registration, login, profiles, settings and account operations.
-- Public/private rooms, invite links, membership management and deterministic direct-message rooms.
-- Persisted messages, edit/delete, reactions, read state, unread notifications and message history returned when joining a room.
-- Ably-powered messages, presence, typing, notifications, call signaling and game synchronization.
-- Direct-to-object-storage file upload using short-lived S3-compatible presigned URLs.
-- 1:1 and group audio/video calls using browser WebRTC; screen sharing is implemented for 1:1 calls.
-- Optional browser Web Push notifications.
-- A 3D multiplayer campsite with player synchronization, activities, quests, decoration persistence and optional LiveKit spatial voice.
-- Responsive Persian RTL interface and a Vite PWA manifest/service worker.
+<table>
+<tr>
+<td width="50%" valign="top">
+  <img src="docs/assets/icon-realtime.svg" width="54" alt="Realtime messaging icon">
+  <br>
+  <strong>Realtime rooms &amp; DMs</strong><br>
+  <sub>Public/private rooms, invite links, membership management and deterministic direct-message rooms.</sub>
+</td>
+<td width="50%" valign="top">
+  <img src="docs/assets/icon-presence.svg" width="54" alt="Presence and typing icon">
+  <br>
+  <strong>Presence, typing &amp; read state</strong><br>
+  <sub>Persisted messages on room join, live presence and typing, plus edits, deletions, reactions and unread notification records.</sub>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <img src="docs/assets/icon-calls.svg" width="54" alt="Voice, video and screen sharing icon">
+  <br>
+  <strong>Voice, video &amp; screen share</strong><br>
+  <sub>1:1 and group browser WebRTC calls; screen sharing is implemented for 1:1 calls.</sub>
+</td>
+<td width="50%" valign="top">
+  <img src="docs/assets/icon-files.svg" width="54" alt="Direct file sharing icon">
+  <br>
+  <strong>Direct file sharing</strong><br>
+  <sub>Short-lived presigned PUT URLs let the browser upload directly to S3-compatible object storage.</sub>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <img src="docs/assets/icon-push.svg" width="54" alt="Notifications icon">
+  <br>
+  <strong>Notifications that travel</strong><br>
+  <sub>Persisted unread notifications in the app plus optional browser Web Push with VAPID.</sub>
+</td>
+<td width="50%" valign="top">
+  <img src="docs/assets/icon-game.svg" width="54" alt="Campfire 3D game icon">
+  <br>
+  <strong>Cozy Forest Campfire</strong><br>
+  <sub>A lazy-loaded Three.js campsite with player sync, quests, fishing, cooking, decoration persistence and optional LiveKit spatial voice.</sub>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <img src="docs/assets/icon-pwa.svg" width="54" alt="Installable PWA icon">
+  <br>
+  <strong>Installable PWA</strong><br>
+  <sub>Manifest, Workbox service worker, auto-update registration and an offline page.</sub>
+</td>
+<td width="50%" valign="top">
+  <img src="docs/assets/icon-auth.svg" width="54" alt="JWT authentication icon">
+  <br>
+  <strong>JWT sessions &amp; accounts</strong><br>
+  <sub>Registration, login, profiles, settings, password changes and account operations backed by bcrypt and JWT.</sub>
+</td>
+</tr>
+</table>
+
+<p align="center">
+  <sub>Every card above maps to verified frontend or backend implementation. There is no active Socket.IO dependency, client, or server.</sub>
+</p>
 
 ## 3. Screenshots / Preview
 
-Screenshots are not maintained in the repository documentation. Add genuine application screenshots here when they are available; no mock screenshots are included.
+> [!NOTE]
+> No authentic application screenshots are committed to this repository. The frame below is an explicit placeholder, not a fabricated product capture. The wide banner is genuine artwork already shipped by the app.
+
+<p align="center">
+  <img src="frontend/public/NeonPurpleBMSCosmicWelcomeBanner.webp" alt="Official BMS Chat welcome artwork from the application's public assets">
+</p>
+
+<p align="center">
+  <sub>Official welcome artwork from <code>frontend/public</code> — a brand asset, not a product screenshot.</sub>
+</p>
+
+<p align="center">
+  <img src="docs/assets/preview-placeholder-en.svg" alt="Reserved space for real BMS Chat screenshots">
+</p>
+
+<p align="center">
+  <sub>Suggested captures: room chat, direct messages, an active call, and the 3D campsite. Replace the placeholder after taking real screenshots.</sub>
+</p>
 
 ## 4. Architecture Overview
+
+<p align="center">
+  <a href="docs/assets/bms-architecture.svg"><img src="docs/assets/bms-architecture.svg" alt="BMS Chat verified system architecture map"></a>
+</p>
+
+The production backend can serve `frontend/dist` as a single-page application. Separate deployment configurations also exist for Vercel rewrites and a Cloudflare Worker proxy. No Docker or Compose configuration is present.
 
 ```mermaid
 flowchart LR
@@ -84,8 +214,6 @@ flowchart LR
   API -->|Web Push| Push
 ```
 
-The production backend can serve `frontend/dist` as a single-page application. Separate deployment configurations also exist for Vercel rewrites and a Cloudflare Worker proxy. No Docker or Compose configuration is present.
-
 ### Frontend/backend communication
 
 ```mermaid
@@ -109,21 +237,66 @@ sequenceDiagram
 
 ## 5. Technology Stack
 
-| Area | Technologies verified in manifests/source |
-|---|---|
-| Runtime and API | Node.js (ES modules), Express 4, REST, `express-rate-limit` |
-| Data | MongoDB, Mongoose 9 |
-| Authentication | `jsonwebtoken`, `bcryptjs`, `cookie-parser` |
-| Realtime | Ably Pub/Sub server and device SDKs |
-| Peer media | Browser WebRTC (`RTCPeerConnection`) |
-| Game voice | LiveKit server SDK and React/client SDKs |
-| File storage | AWS SDK v3 against an S3-compatible endpoint; presigned PUT |
-| Push | `web-push`, VAPID, browser Service Worker Push API |
-| Frontend | React 19, React Router 7, Vite 8, Tailwind CSS 4, Zustand |
-| 3D | Three.js, React Three Fiber, Drei, postprocessing |
-| Build/PWA | `vite-plugin-pwa`, Workbox, ESLint, nodemon |
+<table>
+<tr>
+<td width="22%" valign="top"><strong>Interface</strong></td>
+<td valign="top">
+  <img alt="React 19" src="https://img.shields.io/badge/React_19-20232A?style=flat-square&logo=react&logoColor=61DAFB">
+  <img alt="React Router 7" src="https://img.shields.io/badge/React_Router_7-CA4245?style=flat-square&logo=reactrouter&logoColor=white">
+  <img alt="Vite 8" src="https://img.shields.io/badge/Vite_8-646CFF?style=flat-square&logo=vite&logoColor=white">
+  <img alt="Tailwind CSS 4" src="https://img.shields.io/badge/Tailwind_4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white">
+  <img alt="Zustand" src="https://img.shields.io/badge/Zustand-2D2D2D?style=flat-square">
+</td>
+</tr>
+<tr>
+<td valign="top"><strong>API &amp; data</strong></td>
+<td valign="top">
+  <img alt="Node.js" src="https://img.shields.io/badge/Node.js_ESM-339933?style=flat-square&logo=nodedotjs&logoColor=white">
+  <img alt="Express 4" src="https://img.shields.io/badge/Express_4-000000?style=flat-square&logo=express&logoColor=white">
+  <img alt="Mongoose 9" src="https://img.shields.io/badge/Mongoose_9-880000?style=flat-square">
+  <img alt="MongoDB" src="https://img.shields.io/badge/MongoDB-47A248?style=flat-square&logo=mongodb&logoColor=white">
+  <img alt="JWT" src="https://img.shields.io/badge/JWT-000000?style=flat-square&logo=jsonwebtokens&logoColor=white">
+  <img alt="bcrypt" src="https://img.shields.io/badge/bcryptjs-5A4FCF?style=flat-square">
+</td>
+</tr>
+<tr>
+<td valign="top"><strong>Realtime &amp; media</strong></td>
+<td valign="top">
+  <img alt="Ably" src="https://img.shields.io/badge/Ably_Pub/Sub-FF5416?style=flat-square">
+  <img alt="WebRTC" src="https://img.shields.io/badge/WebRTC-333333?style=flat-square">
+  <img alt="LiveKit" src="https://img.shields.io/badge/LiveKit-1FD5B9?style=flat-square">
+  <img alt="Web Push" src="https://img.shields.io/badge/Web_Push-4A148C?style=flat-square">
+  <img alt="VAPID" src="https://img.shields.io/badge/VAPID-6D28D9?style=flat-square">
+</td>
+</tr>
+<tr>
+<td valign="top"><strong>Storage</strong></td>
+<td valign="top">
+  <img alt="AWS SDK v3" src="https://img.shields.io/badge/AWS_SDK_v3-FF9900?style=flat-square&logo=amazonaws&logoColor=white">
+  <img alt="S3-compatible presigned uploads" src="https://img.shields.io/badge/S3_Presigned_PUT-569A31?style=flat-square&logo=amazons3&logoColor=white">
+</td>
+</tr>
+<tr>
+<td valign="top"><strong>3D / game</strong></td>
+<td valign="top">
+  <img alt="Three.js" src="https://img.shields.io/badge/Three.js-000000?style=flat-square&logo=threedotjs&logoColor=white">
+  <img alt="React Three Fiber" src="https://img.shields.io/badge/React_Three_Fiber-000000?style=flat-square&logo=react&logoColor=61DAFB">
+  <img alt="Drei" src="https://img.shields.io/badge/Drei-000000?style=flat-square">
+  <img alt="React Three Postprocessing" src="https://img.shields.io/badge/Postprocessing-24243E?style=flat-square">
+</td>
+</tr>
+<tr>
+<td valign="top"><strong>Build &amp; PWA</strong></td>
+<td valign="top">
+  <img alt="vite-plugin-pwa" src="https://img.shields.io/badge/vite--plugin--pwa-5A0FC8?style=flat-square&logo=pwa&logoColor=white">
+  <img alt="Workbox" src="https://img.shields.io/badge/Workbox-FF6D00?style=flat-square">
+  <img alt="ESLint" src="https://img.shields.io/badge/ESLint-4B32C3?style=flat-square&logo=eslint&logoColor=white">
+  <img alt="nodemon" src="https://img.shields.io/badge/nodemon-76D04B?style=flat-square&logo=nodemon&logoColor=white">
+</td>
+</tr>
+</table>
 
-`@upstash/blob` is listed as a backend dependency but is not used in the inspected runtime. There is no active Socket.IO dependency/client/server.
+`@upstash/blob` is listed as a backend dependency but is not used in the inspected runtime. There is no active Socket.IO dependency/client/server. The frontend also uses `react-hook-form`, `yup`, `sileo`, and `emoji-picker-react` for verified UI behavior.
 
 ## 6. Project Structure
 
@@ -131,8 +304,10 @@ sequenceDiagram
 .
 ├── README.md
 ├── READMEFA.md
+├── docs/
+│   └── assets/                 # custom SVG documentation artwork
 ├── frontend/
-│   ├── .env.example
+│   ├── .env.example            # may be excluded locally by the package ignore rules
 │   ├── package.json
 │   ├── vite.config.js
 │   ├── public/                 # PWA assets, service worker and 3D/audio assets
@@ -145,7 +320,7 @@ sequenceDiagram
 │       ├── stores/             # notification state
 │       └── game/               # 3D campsite and game networking
 ├── backend/
-│   ├── .env.example
+│   ├── .env.example            # may be excluded locally by the package ignore rules
 │   ├── package.json
 │   └── src/
 │       ├── server.js           # middleware, routes, startup and SPA serving
@@ -158,6 +333,9 @@ sequenceDiagram
 ├── worker/                     # Cloudflare Worker API proxy
 └── wrangler.jsonc
 ```
+
+> [!IMPORTANT]
+> Both package `.gitignore` files currently ignore environment files (`backend/.env*` and `frontend/.env.*`). If you clone a published repository and do not see the `.env.example` files, create local env files from the variable tables in [section 10](#10-environment-variables-configuration); do not commit real credentials. The documentation artwork is source material for GitHub only and is not loaded by the application.
 
 ## 7. System Requirements
 
@@ -176,7 +354,7 @@ For core local chat, configure MongoDB, a private `JWT_SECRET`, and an Ably API 
 - Ably: [official token-authentication documentation](https://ably.com/docs/auth/token). Dashboard/signup address: [Registration / Dashboard URL — To be added].
 - LiveKit: [LiveKit Cloud dashboard](https://cloud.livekit.io/), [token and grants documentation](https://docs.livekit.io/frontends/reference/tokens-grants/).
 - Hugging Face: [access-token settings](https://huggingface.co/settings/tokens).
-- FastRTC TURN credential endpoints used by backend: [turn.fastrtc.org](https://turn.fastrtc.org/credentials?ttl=600), [Hugging Face Space](https://fastrtc-turn-service.hf.space/credentials?ttl=600).
+- FastRTC TURN credential endpoints are source-defined in `backend/src/routes/turnCredentials.js` and are called server-side with `HF_TOKEN`; they are not public registration links.
 - Web Push: [web-push documentation and VAPID key generation](https://github.com/web-push-libs/web-push#command-line).
 - Vite environment behavior: [environment variables and modes](https://vite.dev/guide/env-and-mode).
 - Deployment references: [Vercel signup](https://vercel.com/signup) and [documentation](https://vercel.com/docs), [Cloudflare Workers dashboard](https://dash.cloudflare.com/?to=/:account/workers-and-pages/templates) and [documentation](https://developers.cloudflare.com/workers/).
@@ -336,7 +514,7 @@ Vite's preview server uses port `5000` (`npm run preview`); it is a preview tool
 - Configure the storage bucket's access policy, CORS and public URL behavior. Keep credentials in server-side secret storage.
 - In multi-instance deployments, note that some call state, game character claims, caches and rate-limit state are process-local. Ably/MongoDB do not make those in-memory maps shared between instances.
 
-No Dockerfile, Compose file or CI pipeline was found. The built-in root `npm start` is not valid because it calls undefined root scripts.
+The verified demo is served at [bms-chat.borhan13.workers.dev](https://bms-chat.borhan13.workers.dev). No Dockerfile, Compose file or CI pipeline was found. The built-in root `npm start` is not valid because it calls undefined root scripts.
 
 ## 17. API Documentation
 
@@ -359,6 +537,10 @@ All routes are mounted in `backend/src/server.js`. Protected routes accept the `
 Message history is returned from room join and DM-open operations; no dedicated message-history GET endpoint exists in this backend. Upload presigning is not protected by the auth middleware in the route. Check backend source for payload fields and response details before writing an API client.
 
 ## 18. Real-time Communication Architecture
+
+<p align="center">
+  <img src="docs/assets/icon-dm.svg" width="58" alt="Private conversation icon">
+</p>
 
 Ably is the realtime event bus, not Socket.IO. After authentication, the client obtains Ably credentials from `POST /api/ably/auth`. The frontend subscribes to room/DM channels, per-user notification channels and presence. Sending a message calls REST; the backend stores it in MongoDB, publishes a `new-message` event and creates notification records for room members. The sender's optimistic UI reconciles with the REST response. Edits, deletes and reactions are also persisted where implemented and published through Ably.
 
@@ -383,6 +565,10 @@ Room/message retrieval is REST-based, not a WebSocket history request. Browser p
 
 ## 19. Authentication & Security
 
+<p align="center">
+  <img src="docs/assets/icon-auth.svg" width="58" alt="JWT authentication icon">
+</p>
+
 ```mermaid
 sequenceDiagram
   participant Browser
@@ -399,9 +585,10 @@ sequenceDiagram
 
 Registration and login hash passwords with bcrypt. JWT payloads contain user ID and username and expire after seven days. Auth cookies are `httpOnly`, `Secure`, `SameSite=None`, path `/`, and seven days; API clients may also send the returned token as a Bearer credential. Frontend restores the session through `GET /auth/me`.
 
-Security-sensitive implementation notes for operators: backend auth middleware behavior is not uniform across all route files; some routes verify JWT cryptographically without the auth router's database/revocation check. The Ably token route currently grants wildcard channel capabilities. Some message/call endpoints have authorization checks that are narrower or less consistent than room membership; the upload presign endpoint is unauthenticated. These are implementation limitations, not security guarantees. Review and harden before exposing a production instance to untrusted users. Use HTTPS, least-privilege storage credentials, a unique JWT secret, and rotate any credential that may have been exposed.
+> [!WARNING]
+> Security-sensitive implementation notes for operators: backend auth middleware behavior is not uniform across all route files; some routes verify JWT cryptographically without the auth router's database/revocation check. The Ably token route currently grants wildcard channel capabilities. Some message/call endpoints have authorization checks that are narrower or less consistent than room membership; the upload presign endpoint is unauthenticated. These are implementation limitations, not security guarantees. Review and harden before exposing a production instance to untrusted users.
 
-Express applies global/API and route-specific rate limits. Limit counters are in process memory; they are not shared between replicas. CORS permits built-in origins plus configured values. Do not treat CORS as authentication or authorization.
+Use HTTPS, least-privilege storage credentials, a unique JWT secret, and rotate any credential that may have been exposed. Express applies global/API and route-specific rate limits. Limit counters are in process memory; they are not shared between replicas. CORS permits built-in origins plus configured values. Do not treat CORS as authentication or authorization.
 
 ## 20. WebRTC Architecture
 
@@ -426,6 +613,10 @@ The backend coordinates invitations and relays signaling via Ably; audio/video i
 
 ## 21. Game Module Architecture
 
+<p align="center">
+  <a href="docs/assets/bms-campfire-en.svg"><img src="docs/assets/bms-campfire-en.svg" alt="Cozy Forest Campfire 3D campsite illustration"></a>
+</p>
+
 The game is a lazy-loaded Three.js/React Three Fiber campsite, integrated in the chat UI. It contains scene/world/asset systems, local player controls, quests and activities (including fishing/cooking), decoration UI and persistence, plus game-specific hooks and stores.
 
 Game position and actions use Ably presence/events; direct WebRTC data channels provide peer mesh synchronization where available. Backend REST routes claim/release a character, report campsite counts and persist room placements. Some character claim/call coordination is held in process memory. Decoration state is synchronized over Ably and persisted through `/api/placements`. Spatial voice is separate: the frontend requests a token at `/api/livekit/token`, then joins the LiveKit room and sends spatial metadata used for distance-based audio volume. LiveKit voice is optional; the 3D experience is designed to remain available without it.
@@ -444,6 +635,8 @@ flowchart LR
   Overlay <-->|spatial voice| LiveKit[LiveKit]
 ```
 
+The game asset manifest and optimization scripts are under `frontend/src/game/` and `frontend/scripts/`. The 3D illustration above is documentation artwork, not a game capture.
+
 ## 22. PWA Support
 
 `vite-plugin-pwa` generates a manifest and Workbox service worker with automatic update registration. The manifest sets Persian language and RTL direction, standalone display, icons and app colors. The config imports `public/push-sw.js` into the generated service worker for push handling, excludes large game/Draco assets from precaching and limits precache assets to 10 MiB each. PWA development options are enabled in the current Vite config. Push notifications additionally require VAPID configuration, browser permission and a supported secure context.
@@ -458,10 +651,10 @@ flowchart LR
 | LiveKit | Optional game spatial voice | No for chat/game core | Three `LIVEKIT_*` settings |
 | Hugging Face + configured FastRTC endpoints | Optional temporary TURN credential retrieval | No; STUN fallback exists | `HF_TOKEN` |
 | Web Push/VAPID | Browser push delivery | Optional | VAPID key pair generated locally; public key also in Vite |
-| Cloudflare Workers | Optional hosting/proxy configuration present in repository | No | `BACKEND_ORIGIN` in Wrangler config; use Cloudflare dashboard/secret management when deploying |
+| Cloudflare Workers | Verified live hosting/proxy target | No | Deployment target at `wrangler.jsonc`; dashboard/secret management is external |
 | Vercel | Optional frontend rewrites config present | No | Existing `frontend/vercel.json`; its backend target is hard-coded |
 
-No email integration is implemented. `@upstash/blob` is an unused declared dependency, not an active external integration. The project has no application-specific Redis integration. Service-plan limits/pricing can change; follow provider links above rather than relying on unverified quota claims.
+Verified hosting links: [Vercel signup](https://vercel.com/signup), [Cloudflare Workers dashboard](https://dash.cloudflare.com/?to=/:account/workers-and-pages/templates). No email integration is implemented. `@upstash/blob` is an unused declared dependency, not an active external integration. The project has no application-specific Redis integration. Service-plan limits/pricing can change; follow provider links above rather than relying on unverified quota claims.
 
 ## 24. Troubleshooting
 
@@ -484,6 +677,27 @@ No email integration is implemented. `@upstash/blob` is an unused declared depen
 4. Run `npm run lint` from `frontend/` and `npm run build` before submitting frontend changes. The backend currently has no automated test suite.
 5. Describe behavior changes, configuration changes and validation performed in the pull request.
 
+For documentation artwork, edit the SVGs under `docs/assets/`. The shared palette is recorded in `docs/assets/design-tokens.css`; it is a design source reference and is not loaded by GitHub. Do not add `<style>` or JavaScript to README files because GitHub strips or ignores them.
+
 ## 26. License
 
 No root `LICENSE` file was present during this audit. The backend package manifest declares `ISC`, but that does not establish a repository-wide license. Confirm the project's intended license and add an authoritative root license file before treating the repository as licensed for redistribution.
+
+<p align="center">
+  <img src="docs/assets/bms-divider.svg" alt="">
+</p>
+
+<p align="center">
+  <img src="docs/assets/bms-logo-mark.svg" width="54" alt="BMS Chat documentation mark">
+</p>
+
+<p align="center">
+  <strong>BMS Chat</strong> · Persian-first realtime worlds<br>
+  <sub>React 19 · Express 4 · MongoDB · Ably · WebRTC · LiveKit (optional) · PWA</sub>
+</p>
+
+<p align="center">
+  <a href="#1-project-overview">Back to top</a> ·
+  <a href="./READMEFA.md">Persian README</a> ·
+  <a href="https://bms-chat.borhan13.workers.dev">Live demo</a>
+</p>

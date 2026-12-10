@@ -1,0 +1,137 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 540" width="1600" height="540" role="img" aria-labelledby="campEnTitle campEnDesc">
+  <title id="campEnTitle">Cozy Forest Campfire — the 3D social world inside BMS Chat</title>
+  <desc id="campEnDesc">A stylized night campsite illustration with a campfire, pine forest, moon, tent and multiplayer presence markers.</desc>
+  <defs>
+    <linearGradient id="campSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#070b19"/><stop offset="0.55" stop-color="#0c1524"/><stop offset="1" stop-color="#171426"/>
+    </linearGradient>
+    <linearGradient id="campPanel" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0a0c17"/><stop offset="1" stop-color="#160f26"/>
+    </linearGradient>
+    <linearGradient id="campBorder" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffc66d" stop-opacity="0.65"/><stop offset="0.5" stop-color="#5d9b78" stop-opacity="0.25"/><stop offset="1" stop-color="#818cf8" stop-opacity="0.6"/>
+    </linearGradient>
+    <linearGradient id="campFlame" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#ff7a2f"/><stop offset="0.55" stop-color="#ff9a4d"/><stop offset="1" stop-color="#ffd28a"/>
+    </linearGradient>
+    <linearGradient id="campGround" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#111b1a"/><stop offset="1" stop-color="#090c12"/>
+    </linearGradient>
+    <radialGradient id="campGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ff9a4d" stop-opacity="0.35"/><stop offset="1" stop-color="#ff9a4d" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="campMoon" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#f5ebdd" stop-opacity="0.95"/><stop offset="0.7" stop-color="#d9d3ff" stop-opacity="0.28"/><stop offset="1" stop-color="#d9d3ff" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="campStars" width="110" height="90" patternUnits="userSpaceOnUse">
+      <circle cx="18" cy="22" r="1.2" fill="#f5f7ff" opacity="0.6"/>
+      <circle cx="72" cy="54" r="1" fill="#c4b5fd" opacity="0.5"/>
+      <circle cx="95" cy="16" r="1.4" fill="#67e8f9" opacity="0.45"/>
+      <circle cx="40" cy="74" r="0.8" fill="#f5d0fe" opacity="0.55"/>
+    </pattern>
+    <pattern id="campDots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="1.1" cy="1.1" r="1.1" fill="#f5f7ff" opacity="0.12"/>
+    </pattern>
+    <clipPath id="campClip"><rect width="1600" height="540" rx="26"/></clipPath>
+    <clipPath id="campSceneClip"><rect x="0" y="0" width="1010" height="540" rx="26"/></clipPath>
+  </defs>
+
+  <g clip-path="url(#campClip)">
+    <rect width="1600" height="540" fill="url(#campPanel)"/>
+    <g clip-path="url(#campSceneClip)">
+      <rect width="1010" height="540" fill="url(#campSky)"/>
+      <rect width="1010" height="540" fill="url(#campStars)" opacity="0.6"/>
+      <rect width="1010" height="540" fill="url(#campDots)" opacity="0.2"/>
+      <circle cx="842" cy="96" r="54" fill="url(#campMoon)"/>
+      <circle cx="842" cy="96" r="30" fill="#f5ebdd" opacity="0.92"/>
+      <circle cx="855" cy="88" r="29" fill="#0c1524"/>
+      <circle cx="842" cy="96" r="66" fill="none" stroke="#f5ebdd" stroke-opacity="0.08" stroke-width="1"/>
+      <circle cx="842" cy="96" r="88" fill="none" stroke="#f5ebdd" stroke-opacity="0.05" stroke-width="1"/>
+      <path d="M0 344L102 272l82 58 91-79 98 74 87-58 118 84 105-59 108 78 119-69V540H0Z" fill="#0b1421" opacity="0.9"/>
+      <path d="M0 390L112 323l94 58 102-80 110 68 84-46 113 73 105-52 102 57 118-49v196H0Z" fill="#0d191d" opacity="0.92"/>
+      <path d="M0 430c92-21 174-8 260-25s159-4 249-23 173 3 258 21 164-6 243 20v117H0Z" fill="url(#campGround)"/>
+      <g fill="#10221d">
+        <path d="M92 390l39-89 39 89z"/><path d="M80 415l51-119 51 119z" opacity="0.75"/>
+        <path d="M240 391l30-67 30 67z"/><path d="M228 417l42-96 42 96z" opacity="0.7"/>
+        <path d="M376 400l24-53 24 53z"/><path d="M367 422l33-76 33 76z" opacity="0.6"/>
+        <path d="M805 389l35-78 35 78z"/><path d="M793 418l47-107 47 107z" opacity="0.68"/>
+        <path d="M912 393l30-65 30 65z"/><path d="M900 420l42-94 42 94z" opacity="0.62"/>
+      </g>
+      <g fill="#1e3b32" opacity="0.8">
+        <path d="M172 382l21-47 21 47z"/><path d="M474 392l17-39 17 39z"/><path d="M722 398l20-45 20 45z"/><path d="M509 374l14-33 14 33z"/>
+      </g>
+
+      <ellipse cx="510" cy="476" rx="184" ry="54" fill="#05070b" opacity="0.6"/>
+      <circle cx="510" cy="444" r="160" fill="url(#campGlow)"/>
+      <path d="M438 458l66-24 67 24-67 30z" fill="#3b211a"/>
+      <path d="M458 458l46-18 45 18-45 22z" fill="#71422e"/>
+      <path d="M446 458l58 18M574 458l-58 18" stroke="#2b1814" stroke-width="7" stroke-linecap="round"/>
+      <path d="M510 349c26 25 39 46 39 67 0 23-17 39-39 39s-39-16-39-39c0-21 13-42 39-67Z" fill="url(#campFlame)"/>
+      <path d="M510 388c12 12 18 21 18 32 0 11-8 19-18 19s-18-8-18-19c0-11 6-20 18-32Z" fill="#fff0c2" opacity="0.94"/>
+      <path d="M475 421c-18-18-30-20-44-15 8 15 18 24 34 27M546 421c18-18 30-20 44-15-8 15-18 24-34 27" fill="none" stroke="#ff9a4d" stroke-opacity="0.38" stroke-width="2" stroke-linecap="round"/>
+
+      <g>
+        <path d="M282 418l92-74 93 74z" fill="#233b35"/>
+        <path d="M296 418l78-61 78 61z" fill="#355b49"/>
+        <path d="M374 358v60" stroke="#1a302b" stroke-width="3"/>
+        <path d="M334 418v20M414 418v20" stroke="#101820" stroke-width="2"/>
+        <path d="M302 385l72-35 72 35" fill="none" stroke="#ffc66d" stroke-opacity="0.22" stroke-width="1.2"/>
+      </g>
+
+      <g>
+        <circle cx="390" cy="468" r="14" fill="#6366f1" stroke="#c7d2fe" stroke-opacity="0.6" stroke-width="1.4"/>
+        <circle cx="390" cy="464" r="4.5" fill="#eef2ff"/>
+        <path d="M381 476c2-5 5-8 9-8s7 3 9 8" fill="#eef2ff" opacity="0.9"/>
+        <circle cx="402" cy="459" r="4" fill="#65f5a0" stroke="#0b1421" stroke-width="2"/>
+        <rect x="414" y="446" width="90" height="28" rx="14" fill="#0c0f1b" stroke="#30365b"/>
+        <text x="428" y="465" fill="#c7d2fe" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11">explorer</text>
+
+        <circle cx="625" cy="455" r="14" fill="#d946ef" stroke="#f5d0fe" stroke-opacity="0.55" stroke-width="1.4"/>
+        <circle cx="625" cy="451" r="4.5" fill="#fff7ff"/>
+        <path d="M616 463c2-5 5-8 9-8s7 3 9 8" fill="#fff7ff" opacity="0.9"/>
+        <circle cx="637" cy="446" r="4" fill="#65f5a0" stroke="#0b1421" stroke-width="2"/>
+        <rect x="646" y="431" width="72" height="28" rx="14" fill="#0c0f1b" stroke="#30365b"/>
+        <text x="660" y="450" fill="#f5d0fe" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11">campfire</text>
+      </g>
+
+      <g font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#a8acc2">
+        <circle cx="132" cy="473" r="2" fill="#67e8f9"/><text x="142" y="477">peer sync</text>
+        <circle cx="132" cy="493" r="2" fill="#ffc66d"/><text x="142" y="497">spatial voice</text>
+      </g>
+
+      <g opacity="0.55">
+        <path d="M42 116c16-14 35-14 51 0" fill="none" stroke="#67e8f9" stroke-width="1.1"/>
+        <path d="M62 138c22-18 46-18 68 0" fill="none" stroke="#e879f9" stroke-width="1.1"/>
+        <path d="M82 160c28-22 58-22 86 0" fill="none" stroke="#ffc66d" stroke-width="1.1"/>
+        <circle cx="96" cy="180" r="2" fill="#65f5a0"/>
+      </g>
+      <path d="M0 0h1010v540H0z" fill="none" stroke="#2a3045" stroke-opacity="0.5"/>
+      <path d="M1010 0v540" stroke="#2a3045" stroke-opacity="0.8"/>
+      <text x="52" y="474" fill="#70758f" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" letter-spacing="1.4">ILLUSTRATION / NOT A GAME CAPTURE</text>
+    </g>
+
+    <g font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif">
+      <text x="1060" y="88" fill="#ffc66d" font-size="11" font-weight="700" letter-spacing="2.4">3D SOCIAL WORLD / OPTIONAL LIVEKIT VOICE</text>
+      <text x="1058" y="150" fill="#f5f7ff" font-size="44" font-weight="800" letter-spacing="-1.5">A second home</text>
+      <text x="1058" y="198" fill="#f5f7ff" font-size="44" font-weight="800" letter-spacing="-1.5">inside chat.</text>
+      <text x="1058" y="242" fill="#a8acc2" font-size="15.5">A lazy-loaded Three.js campsite where presence becomes</text>
+      <text x="1058" y="266" fill="#a8acc2" font-size="15.5">a shared place to explore, fish, cook, decorate and talk.</text>
+
+      <g font-size="12" fill="#c4b5fd">
+        <circle cx="1070" cy="310" r="3" fill="#65f5a0"/><text x="1084" y="314">Peer position and action sync</text>
+        <circle cx="1070" cy="340" r="3" fill="#67e8f9"/><text x="1084" y="344">Quests, fishing &amp; camp cooking</text>
+        <circle cx="1070" cy="370" r="3" fill="#e879f9"/><text x="1084" y="374">Decor placement stored per room</text>
+        <circle cx="1070" cy="400" r="3" fill="#ffc66d"/><text x="1084" y="404">Distance-aware LiveKit voice</text>
+      </g>
+
+      <g font-size="11" font-weight="600">
+        <rect x="1058" y="438" width="104" height="30" rx="15" fill="#111526" stroke="#43305f"/><text x="1072" y="457" fill="#e0e7ff">Three.js</text>
+        <rect x="1174" y="438" width="126" height="30" rx="15" fill="#111526" stroke="#43305f"/><text x="1188" y="457" fill="#e0e7ff">Ably presence</text>
+        <rect x="1312" y="438" width="128" height="30" rx="15" fill="#111526" stroke="#43305f"/><text x="1326" y="457" fill="#e0e7ff">WebRTC mesh</text>
+        <rect x="1452" y="438" width="82" height="30" rx="15" fill="#111526" stroke="#43305f"/><text x="1466" y="457" fill="#e0e7ff">LiveKit</text>
+      </g>
+      <text x="1058" y="506" fill="#70758f" font-size="11">Voice is optional. The campsite remains usable without LiveKit.</text>
+    </g>
+  </g>
+  <rect x="0.75" y="0.75" width="1598.5" height="538.5" rx="26" fill="none" stroke="url(#campBorder)" stroke-width="1.5"/>
+</svg>

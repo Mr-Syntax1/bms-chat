@@ -1,0 +1,43 @@
+/*
+ * BMS Chat documentation design tokens
+ * Source palette: frontend/src/index.css
+ *
+ * This file is a design-source reference only. GitHub does not load arbitrary CSS
+ * from README files. SVG assets in this directory are the shippable artwork.
+ */
+
+:root {
+  --bms-void: #05060d;
+  --bms-ink: #090a14;
+  --bms-panel: #111322;
+  --bms-panel-raised: #171a2d;
+  --bms-border: #2b2f4a;
+
+  --bms-indigo: #6366f1;
+  --bms-indigo-soft: #818cf8;
+  --bms-violet: #8b5cf6;
+  --bms-magenta: #d946ef;
+  --bms-magenta-soft: #e879f9;
+  --bms-cyan: #06b6d4;
+  --bms-cyan-soft: #67e8f9;
+
+  --bms-text: #f5f7ff;
+  --bms-text-muted: #a8acc2;
+  --bms-text-dim: #70758f;
+
+  --bms-success: #22c55e;
+  --bms-warning: #f59e0b;
+  --bms-danger: #ef4444;
+
+  --bms-cozy-midnight: #171426;
+  --bms-cozy-orange: #ff9a4d;
+  --bms-cozy-gold: #ffc66d;
+  --bms-cozy-forest: #5d9b78;
+  --bms-cozy-voice: #65f5a0;
+
+  --bms-font-sans: 'Inter', 'Segoe UI', Helvetica, Arial, sans-serif;
+  --bms-font-fa: 'Vazirmatn', Tahoma, 'Segoe UI', sans-serif;
+  --bms-radius-sm: 12px;
+  --bms-radius-md: 20px;
+  --bms-radius-lg: 32px;
+}

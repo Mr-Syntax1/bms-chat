@@ -1,0 +1,214 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 680" width="1600" height="680" role="img" aria-labelledby="heroEnTitle heroEnDesc">
+  <title id="heroEnTitle">BMS Chat — realtime conversations, calls and a 3D campfire</title>
+  <desc id="heroEnDesc">A dark indigo and magenta hero banner for BMS Chat with a constellation of realtime communication elements.</desc>
+  <defs>
+    <linearGradient id="heroBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#05060d"/>
+      <stop offset="0.46" stop-color="#090b18"/>
+      <stop offset="0.78" stop-color="#120d24"/>
+      <stop offset="1" stop-color="#1b0d2d"/>
+    </linearGradient>
+    <radialGradient id="heroIndigo" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#6366f1" stop-opacity="0.34"/>
+      <stop offset="0.55" stop-color="#6366f1" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#6366f1" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="heroMagenta" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#d946ef" stop-opacity="0.3"/>
+      <stop offset="0.55" stop-color="#d946ef" stop-opacity="0.1"/>
+      <stop offset="1" stop-color="#d946ef" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="heroCyan" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#06b6d4" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#06b6d4" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="heroBorder" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#818cf8" stop-opacity="0.8"/>
+      <stop offset="0.5" stop-color="#6366f1" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#e879f9" stop-opacity="0.7"/>
+    </linearGradient>
+    <linearGradient id="heroHeadline" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#f8f9ff"/>
+      <stop offset="0.42" stop-color="#c7d2fe"/>
+      <stop offset="0.72" stop-color="#e879f9"/>
+      <stop offset="1" stop-color="#f5d0fe"/>
+    </linearGradient>
+    <linearGradient id="heroPill" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#6366f1" stop-opacity="0.26"/>
+      <stop offset="1" stop-color="#d946ef" stop-opacity="0.1"/>
+    </linearGradient>
+    <linearGradient id="heroOrbit" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#67e8f9" stop-opacity="0.72"/>
+      <stop offset="0.48" stop-color="#818cf8" stop-opacity="0.42"/>
+      <stop offset="1" stop-color="#e879f9" stop-opacity="0.72"/>
+    </linearGradient>
+    <linearGradient id="heroMarkBack" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6366f1"/>
+      <stop offset="0.55" stop-color="#7c3aed"/>
+      <stop offset="1" stop-color="#06b6d4"/>
+    </linearGradient>
+    <linearGradient id="heroMarkFront" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8b5cf6"/>
+      <stop offset="0.55" stop-color="#c026d3"/>
+      <stop offset="1" stop-color="#e879f9"/>
+    </linearGradient>
+    <radialGradient id="heroCore" cx="50%" cy="48%" r="50%">
+      <stop offset="0" stop-color="#a78bfa" stop-opacity="0.34"/>
+      <stop offset="0.64" stop-color="#6366f1" stop-opacity="0.07"/>
+      <stop offset="1" stop-color="#6366f1" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="heroDots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="1.1" cy="1.1" r="1.1" fill="#f5f7ff" opacity="0.16"/>
+    </pattern>
+    <pattern id="heroGrid" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M48 0H0V48" fill="none" stroke="#818cf8" stroke-opacity="0.07" stroke-width="1"/>
+    </pattern>
+    <filter id="heroBlur" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="28"/>
+    </filter>
+    <filter id="heroGlow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <clipPath id="heroClip"><rect width="1600" height="680" rx="28"/></clipPath>
+    <clipPath id="heroOrbClip"><circle cx="1240" cy="340" r="268"/></clipPath>
+  </defs>
+
+  <g clip-path="url(#heroClip)">
+    <rect width="1600" height="680" fill="url(#heroBg)"/>
+    <rect width="1600" height="680" fill="url(#heroGrid)" opacity="0.34"/>
+    <rect width="1600" height="680" fill="url(#heroDots)" opacity="0.34"/>
+    <ellipse cx="270" cy="92" rx="540" ry="350" fill="url(#heroIndigo)"/>
+    <ellipse cx="1322" cy="492" rx="560" ry="360" fill="url(#heroMagenta)"/>
+    <ellipse cx="860" cy="780" rx="580" ry="300" fill="url(#heroCyan)"/>
+    <path d="M850 0C760 150 760 520 850 680" stroke="#818cf8" stroke-opacity="0.12" stroke-width="1"/>
+    <path d="M890 0C800 160 800 520 890 680" stroke="#e879f9" stroke-opacity="0.1" stroke-width="1"/>
+
+    <g opacity="0.88">
+      <circle cx="85" cy="62" r="2" fill="#67e8f9"/>
+      <circle cx="190" cy="40" r="1.5" fill="#c4b5fd"/>
+      <circle cx="330" cy="72" r="1.6" fill="#e879f9"/>
+      <circle cx="75" cy="590" r="1.8" fill="#818cf8"/>
+      <circle cx="520" cy="620" r="1.4" fill="#67e8f9"/>
+      <circle cx="1510" cy="77" r="1.8" fill="#e879f9"/>
+      <circle cx="1540" cy="580" r="1.6" fill="#c4b5fd"/>
+      <path d="M155 126v10M150 131h10" stroke="#c4b5fd" stroke-opacity="0.48" stroke-width="1.2" stroke-linecap="round"/>
+      <path d="M1438 604v12M1432 610h12" stroke="#67e8f9" stroke-opacity="0.45" stroke-width="1.3" stroke-linecap="round"/>
+    </g>
+
+    <g>
+      <g transform="translate(110 84) scale(0.34)">
+        <rect x="4" y="4" width="248" height="248" rx="60" fill="#0a0c18"/>
+        <rect x="4" y="4" width="248" height="248" rx="60" fill="none" stroke="url(#heroBorder)" stroke-width="3"/>
+        <ellipse cx="128" cy="128" rx="103" ry="88" fill="none" stroke="#818cf8" stroke-opacity="0.22" stroke-width="3" stroke-dasharray="5 9"/>
+        <path d="M69 44h80c23.2 0 42 17.7 42 39.5V107c0 21.8-18.8 39.5-42 39.5h-54l-24 20v-20h-2c-23.2 0-42-17.7-42-39.5V83.5C27 61.7 45.8 44 69 44Z" fill="url(#heroMarkBack)"/>
+        <path d="M85 67h65M85 83h44" stroke="#eef2ff" stroke-opacity="0.8" stroke-width="5" stroke-linecap="round"/>
+        <path d="M116 108h79c23.2 0 42 17.7 42 39.5V171c0 21.8-18.8 39.5-42 39.5h-23v21l-23-21h-33c-23.2 0-42-17.7-42-39.5v-23.5c0-21.8 18.8-39.5 42-39.5Z" fill="url(#heroMarkFront)"/>
+        <circle cx="139" cy="158" r="6.5" fill="#fff7ff"/>
+        <circle cx="161" cy="158" r="6.5" fill="#fff7ff" opacity="0.9"/>
+        <circle cx="183" cy="158" r="6.5" fill="#fff7ff" opacity="0.72"/>
+      </g>
+      <rect x="218" y="106" width="278" height="40" rx="20" fill="url(#heroPill)" stroke="#818cf8" stroke-opacity="0.34"/>
+      <circle cx="241" cy="126" r="4" fill="#65f5a0"/>
+      <text x="256" y="131" fill="#c7d2fe" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="700" letter-spacing="1.5">SOCIAL WORLD · PERSIAN UI</text>
+    </g>
+
+    <text x="108" y="286" fill="url(#heroHeadline)" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="118" font-weight="800" letter-spacing="-5">BMS Chat</text>
+    <text x="112" y="342" fill="#f5f7ff" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="31" font-weight="600" letter-spacing="-0.7">Talk, call, and play in one living space.</text>
+    <text x="112" y="388" fill="#a8acc2" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19">Realtime rooms &amp; DMs, peer-to-peer calls, direct file sharing,</text>
+    <text x="112" y="418" fill="#a8acc2" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19">and a cozy 3D campfire — wrapped in a Persian RTL experience.</text>
+
+    <g font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600">
+      <rect x="112" y="468" width="130" height="36" rx="18" fill="#101326" stroke="#30365b"/>
+      <circle cx="132" cy="486" r="3.4" fill="#818cf8"/>
+      <text x="144" y="491" fill="#c7d2fe">Express API</text>
+      <rect x="254" y="468" width="126" height="36" rx="18" fill="#101326" stroke="#30365b"/>
+      <circle cx="274" cy="486" r="3.4" fill="#d946ef"/>
+      <text x="286" y="491" fill="#f5d0fe">Ably realtime</text>
+      <rect x="392" y="468" width="106" height="36" rx="18" fill="#101326" stroke="#30365b"/>
+      <circle cx="412" cy="486" r="3.4" fill="#67e8f9"/>
+      <text x="424" y="491" fill="#cffafe">WebRTC</text>
+      <rect x="510" y="468" width="80" height="36" rx="18" fill="#101326" stroke="#30365b"/>
+      <circle cx="530" cy="486" r="3.4" fill="#ffc66d"/>
+      <text x="542" y="491" fill="#ffefc7">PWA</text>
+    </g>
+
+    <g opacity="0.75" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" letter-spacing="1.5" fill="#70758f">
+      <text x="112" y="616">REACT 19</text>
+      <circle cx="186" cy="612" r="1.4" fill="#6366f1"/>
+      <text x="200" y="616">MONGODB</text>
+      <circle cx="276" cy="612" r="1.4" fill="#6366f1"/>
+      <text x="290" y="616">THREE.JS</text>
+      <circle cx="358" cy="612" r="1.4" fill="#6366f1"/>
+      <text x="372" y="616">LIVEKIT</text>
+    </g>
+
+    <g>
+      <circle cx="1240" cy="340" r="274" fill="url(#heroCore)"/>
+      <circle cx="1240" cy="340" r="264" fill="none" stroke="url(#heroOrbit)" stroke-opacity="0.2" stroke-width="1"/>
+      <circle cx="1240" cy="340" r="210" fill="none" stroke="url(#heroOrbit)" stroke-opacity="0.34" stroke-width="1.2" stroke-dasharray="2 9"/>
+      <circle cx="1240" cy="340" r="150" fill="none" stroke="#818cf8" stroke-opacity="0.18" stroke-width="1"/>
+      <ellipse cx="1240" cy="340" rx="252" ry="112" fill="none" stroke="#d946ef" stroke-opacity="0.18" stroke-width="1.2" transform="rotate(-21 1240 340)"/>
+      <ellipse cx="1240" cy="340" rx="224" ry="94" fill="none" stroke="#67e8f9" stroke-opacity="0.16" stroke-width="1" transform="rotate(34 1240 340)"/>
+
+      <path d="M1040 194C1110 240 1160 285 1208 326" fill="none" stroke="#818cf8" stroke-opacity="0.32" stroke-width="1.3" stroke-dasharray="5 8"/>
+      <path d="M1428 227C1361 265 1306 301 1274 324" fill="none" stroke="#e879f9" stroke-opacity="0.3" stroke-width="1.3" stroke-dasharray="5 8"/>
+      <path d="M1046 497C1110 450 1160 405 1208 357" fill="none" stroke="#67e8f9" stroke-opacity="0.27" stroke-width="1.3" stroke-dasharray="5 8"/>
+      <path d="M1418 506C1357 466 1308 438 1276 409" fill="none" stroke="#ffc66d" stroke-opacity="0.26" stroke-width="1.3" stroke-dasharray="5 8"/>
+
+      <g filter="url(#heroGlow)">
+        <circle cx="1240" cy="340" r="88" fill="#0d1021" stroke="url(#heroOrbit)" stroke-width="1.8"/>
+        <circle cx="1240" cy="340" r="76" fill="url(#heroCore)"/>
+      </g>
+      <g transform="translate(1184 284) scale(0.44)">
+        <path d="M69 44h80c23.2 0 42 17.7 42 39.5V107c0 21.8-18.8 39.5-42 39.5h-54l-24 20v-20h-2c-23.2 0-42-17.7-42-39.5V83.5C27 61.7 45.8 44 69 44Z" fill="url(#heroMarkBack)"/>
+        <path d="M85 67h65M85 83h44" stroke="#eef2ff" stroke-opacity="0.75" stroke-width="5" stroke-linecap="round"/>
+        <path d="M116 108h79c23.2 0 42 17.7 42 39.5V171c0 21.8-18.8 39.5-42 39.5h-23v21l-23-21h-33c-23.2 0-42-17.7-42-39.5v-23.5c0-21.8 18.8-39.5 42-39.5Z" fill="url(#heroMarkFront)"/>
+        <circle cx="139" cy="158" r="6.5" fill="#fff7ff"/>
+        <circle cx="161" cy="158" r="6.5" fill="#fff7ff" opacity="0.9"/>
+        <circle cx="183" cy="158" r="6.5" fill="#fff7ff" opacity="0.72"/>
+      </g>
+      <circle cx="1312" cy="301" r="5" fill="#65f5a0" stroke="#090b18" stroke-width="2"/>
+      <circle cx="1167" cy="376" r="3.4" fill="#e879f9"/>
+      <circle cx="1220" cy="428" r="2.4" fill="#67e8f9"/>
+
+      <g font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif">
+        <rect x="930" y="148" width="206" height="54" rx="16" fill="#0d1020" fill-opacity="0.88" stroke="#30365b"/>
+        <circle cx="958" cy="175" r="11" fill="#6366f1" fill-opacity="0.2" stroke="#818cf8" stroke-opacity="0.5"/>
+        <path d="M952 171h12v8h-4l-3 3v-3h-5z" fill="none" stroke="#c7d2fe" stroke-width="1.5" stroke-linejoin="round"/>
+        <text x="980" y="172" fill="#f5f7ff" font-size="13" font-weight="600">Rooms &amp; DMs</text>
+        <text x="980" y="190" fill="#70758f" font-size="10.5" letter-spacing="0.4">persistent conversation</text>
+
+        <rect x="1374" y="198" width="168" height="54" rx="16" fill="#0d1020" fill-opacity="0.88" stroke="#30365b"/>
+        <circle cx="1402" cy="225" r="11" fill="#d946ef" fill-opacity="0.18" stroke="#e879f9" stroke-opacity="0.45"/>
+        <path d="M1397 221l8 4-8 4z" fill="#f5d0fe"/>
+        <text x="1420" y="222" fill="#f5f7ff" font-size="13" font-weight="600">Voice &amp; video</text>
+        <text x="1420" y="240" fill="#70758f" font-size="10.5" letter-spacing="0.4">peer-to-peer WebRTC</text>
+
+        <rect x="936" y="464" width="168" height="54" rx="16" fill="#0d1020" fill-opacity="0.88" stroke="#30365b"/>
+        <circle cx="964" cy="491" r="11" fill="#06b6d4" fill-opacity="0.16" stroke="#67e8f9" stroke-opacity="0.4"/>
+        <path d="M959 486h7l3 3v8h-10zM966 486v3h3" fill="none" stroke="#cffafe" stroke-width="1.4" stroke-linejoin="round"/>
+        <text x="982" y="488" fill="#f5f7ff" font-size="13" font-weight="600">Direct files</text>
+        <text x="982" y="506" fill="#70758f" font-size="10.5" letter-spacing="0.4">S3-compatible upload</text>
+
+        <rect x="1360" y="512" width="184" height="54" rx="16" fill="#0d1020" fill-opacity="0.88" stroke="#30365b"/>
+        <circle cx="1388" cy="539" r="11" fill="#ff9a4d" fill-opacity="0.16" stroke="#ffc66d" stroke-opacity="0.45"/>
+        <path d="M1382 542c2-4 4-6 6-6s4 2 6 6c-2 2-4 3-6 3s-4-1-6-3z" fill="none" stroke="#ffc66d" stroke-width="1.3"/>
+        <path d="M1388 532c1.5 2 2 3.5 0 5-2-1.5-1.5-3 0-5z" fill="#ff9a4d"/>
+        <text x="1406" y="536" fill="#f5f7ff" font-size="13" font-weight="600">Campfire 3D</text>
+        <text x="1406" y="554" fill="#70758f" font-size="10.5" letter-spacing="0.4">cozy multiplayer world</text>
+      </g>
+
+      <g opacity="0.7">
+        <path d="M1008 621c38-25 54-25 84 0s52 24 84-1 50-24 80 1 54 24 86-1" fill="none" stroke="#6366f1" stroke-opacity="0.32" stroke-width="1.2"/>
+        <path d="M1008 637c38-25 54-25 84 0s52 24 84-1 50-24 80 1 54 24 86-1" fill="none" stroke="#d946ef" stroke-opacity="0.18" stroke-width="1.2"/>
+        <circle cx="1176" cy="614" r="1.8" fill="#67e8f9"/>
+        <circle cx="1290" cy="614" r="1.8" fill="#e879f9"/>
+      </g>
+    </g>
+  </g>
+  <rect x="0.75" y="0.75" width="1598.5" height="678.5" rx="28" fill="none" stroke="url(#heroBorder)" stroke-width="1.5"/>
+</svg>

@@ -1,61 +1,193 @@
-# BMS Chat
+<!-- مستندات BMS Chat -->
+<p align="center">
+  <a href="./README.md">English</a> · <a href="./READMEFA.md">فارسی</a>
+</p>
 
-BMS Chat یک برنامهٔ چت فول‌استک با اولویت فارسی و رابط راست‌به‌چپ (RTL) است. این پروژه از React در کلاینت وب، Express در API، MongoDB برای ذخیره‌سازی، Ably برای رویدادهای بلادرنگ، WebRTC همتابه‌همتا برای تماس‌ها و یک محیط سه‌بعدی کمپ با صدای مکانی LiveKit به‌صورت اختیاری استفاده می‌کند.
+<p align="center">
+  <img src="docs/assets/bms-hero-fa.svg" alt="BMS Chat — گفت‌وگو، تماس و بازی در یک فضای زنده">
+</p>
 
-[English](./README.md) · [فارسی](./READMEFA.md)
+<h1 align="center">BMS Chat</h1>
 
-## فهرست مطالب
+<p align="center">
+  <strong>پیام‌رسانی بلادرنگ با اولویت فارسی؛ اتاق‌ها، پیام‌های خصوصی، تماس WebRTC، ارسال مستقیم فایل و یک کمپ سه‌بعدی دنج.</strong>
+</p>
 
-1. [معرفی پروژه](#1-معرفی-پروژه)
-2. [قابلیت‌های اصلی](#2-قابلیتهای-اصلی)
-3. [تصاویر و پیش‌نمایش](#3-تصاویر-و-پیشنمایش)
-4. [نمای کلی معماری](#4-نمای-کلی-معماری)
-5. [پشتهٔ فناوری](#5-پشتهٔ-فناوری)
-6. [ساختار پروژه](#6-ساختار-پروژه)
-7. [نیازمندی‌های سیستم](#7-نیازمندیهای-سیستم)
-8. [پیش‌نیازها](#8-پیشنیازها)
-9. [راهنمای نصب](#9-راهنمای-نصب)
-10. [پیکربندی متغیرهای محیطی](#10-پیکربندی-متغیرهای-محیطی)
-11. [راه‌اندازی فرانت‌اند](#11-راهاندازی-فرانتاند)
-12. [راه‌اندازی بک‌اند](#12-راهاندازی-بکاند)
-13. [راه‌اندازی دیتابیس](#13-راهاندازی-دیتابیس)
-14. [اجرای محلی](#14-اجرای-محلی)
-15. [ساخت نسخهٔ Production](#15-ساخت-نسخهٔ-production)
-16. [راهنمای استقرار](#16-راهنمای-استقرار)
-17. [مستندات API](#17-مستندات-api)
-18. [معماری ارتباط بلادرنگ](#18-معماری-ارتباط-بلادرنگ)
-19. [احراز هویت و امنیت](#19-احراز-هویت-و-امنیت)
-20. [معماری WebRTC](#20-معماری-webrtc)
-21. [معماری ماژول بازی](#21-معماری-ماژول-بازی)
-22. [پشتیبانی PWA](#22-پشتیبانی-pwa)
-23. [سرویس‌ها و یکپارچه‌سازی‌های خارجی](#23-سرویسها-و-یکپارچهسازیهای-خارجی)
-24. [عیب‌یابی](#24-عیبیابی)
-25. [مشارکت](#25-مشارکت)
-26. [مجوز](#26-مجوز)
+<p align="center">
+  <a href="https://bms-chat.borhan13.workers.dev"><img alt="دموی زنده روی Cloudflare Workers" src="https://img.shields.io/badge/LIVE_DEMO-CLOUDFLARE_WORKERS-0A0C18?style=for-the-badge&logo=cloudflare&logoColor=F5F7FF"></a>
+  <a href="#9-راهنمای-نصب"><img alt="شروع سریع" src="https://img.shields.io/badge/QUICK_START-6366F1?style=for-the-badge"></a>
+  <a href="#17-مستندات-api"><img alt="مستندات API" src="https://img.shields.io/badge/API_REFERENCE-8B5CF6?style=for-the-badge"></a>
+  <a href="./README.md"><img alt="خواندن نسخهٔ انگلیسی" src="https://img.shields.io/badge/READ_IN_ENGLISH-D946EF?style=for-the-badge"></a>
+</p>
+
+<p align="center">
+  <img alt="React 19" src="https://img.shields.io/badge/REACT_19-20232A?style=flat-square&logo=react&logoColor=61DAFB">
+  <img alt="Node.js" src="https://img.shields.io/badge/NODE.JS-339933?style=flat-square&logo=nodedotjs&logoColor=white">
+  <img alt="Express" src="https://img.shields.io/badge/EXPRESS_4-000000?style=flat-square&logo=express&logoColor=white">
+  <img alt="MongoDB" src="https://img.shields.io/badge/MONGODB-47A248?style=flat-square&logo=mongodb&logoColor=white">
+  <img alt="Ably" src="https://img.shields.io/badge/ABLY-FF5416?style=flat-square&logoColor=white">
+  <img alt="WebRTC" src="https://img.shields.io/badge/WEBRTC-333333?style=flat-square&logoColor=white">
+  <img alt="LiveKit" src="https://img.shields.io/badge/LIVEKIT-1FD5B9?style=flat-square&logoColor=white">
+  <img alt="Three.js" src="https://img.shields.io/badge/THREE.JS-000000?style=flat-square&logo=threedotjs&logoColor=white">
+  <img alt="PWA" src="https://img.shields.io/badge/PWA-5A0FC8?style=flat-square&logo=pwa&logoColor=white">
+</p>
+
+<p align="center">
+  <sub>مستندات فارسی · React 19 · Express 4 · MongoDB · Ably · WebRTC · صدای اختیاری LiveKit · PWA قابل نصب</sub>
+</p>
+
+<p align="center">
+  <img src="docs/assets/bms-divider.svg" alt="">
+</p>
+
+<details open>
+<summary><strong>فهرست مطالب / ۲۶ فصل</strong></summary>
+
+<table>
+<tr>
+<td width="50%" valign="top" align="right">
+
+<a href="#1-معرفی-پروژه">۰۱. معرفی پروژه</a><br>
+<a href="#2-قابلیتهای-اصلی">۰۲. قابلیت‌های اصلی</a><br>
+<a href="#3-تصاویر-و-پیشنمایش">۰۳. تصاویر و پیش‌نمایش</a><br>
+<a href="#4-نمای-کلی-معماری">۰۴. نمای کلی معماری</a><br>
+<a href="#5-پشتهٔ-فناوری">۰۵. پشتهٔ فناوری</a><br>
+<a href="#6-ساختار-پروژه">۰۶. ساختار پروژه</a><br>
+<a href="#7-نیازمندیهای-سیستم">۰۷. نیازمندی‌های سیستم</a><br>
+<a href="#8-پیشنیازها">۰۸. پیش‌نیازها</a><br>
+<a href="#9-راهنمای-نصب">۰۹. راهنمای نصب</a><br>
+<a href="#10-پیکربندی-متغیرهای-محیطی">۱۰. پیکربندی متغیرهای محیطی</a><br>
+<a href="#11-راهاندازی-فرانتاند">۱۱. راه‌اندازی فرانت‌اند</a><br>
+<a href="#12-راهاندازی-بکاند">۱۲. راه‌اندازی بک‌اند</a><br>
+<a href="#13-راهاندازی-دیتابیس">۱۳. راه‌اندازی دیتابیس</a>
+
+</td>
+<td width="50%" valign="top" align="right">
+
+<a href="#14-اجرای-محلی">۱۴. اجرای محلی</a><br>
+<a href="#15-ساخت-نسخهٔ-production">۱۵. ساخت نسخهٔ Production</a><br>
+<a href="#16-راهنمای-استقرار">۱۶. راهنمای استقرار</a><br>
+<a href="#17-مستندات-api">۱۷. مستندات API</a><br>
+<a href="#18-معماری-ارتباط-بلادرنگ">۱۸. معماری ارتباط بلادرنگ</a><br>
+<a href="#19-احراز-هویت-و-امنیت">۱۹. احراز هویت و امنیت</a><br>
+<a href="#20-معماری-webrtc">۲۰. معماری WebRTC</a><br>
+<a href="#21-معماری-ماژول-بازی">۲۱. معماری ماژول بازی</a><br>
+<a href="#22-پشتیبانی-pwa">۲۲. پشتیبانی PWA</a><br>
+<a href="#23-سرویسها-و-یکپارچهسازیهای-خارجی">۲۳. سرویس‌ها و یکپارچه‌سازی‌های خارجی</a><br>
+<a href="#24-عیبیابی">۲۴. عیب‌یابی</a><br>
+<a href="#25-مشارکت">۲۵. مشارکت</a><br>
+<a href="#26-مجوز">۲۶. مجوز</a>
+
+</td>
+</tr>
+</table>
+
+</details>
 
 ## 1. معرفی پروژه
 
 مخزن شامل دو پروژهٔ مستقل npm در `frontend/` و `backend/` است. مرورگر برای عملیات پایدار از HTTP REST و برای تحویل بلادرنگ و سیگنالینگ از کانال‌های Ably استفاده می‌کند. Express کاربران، اتاق‌ها، پیام‌ها و داده‌های مرتبط را در MongoDB ذخیره می‌کند. مرورگرها تماس را مستقیماً با WebRTC مذاکره می‌کنند؛ LiveKit مسیر صوتی جداگانه و اختیاری برای بازی سه‌بعدی است.
 
-پیاده‌سازی فعال از **Socket.IO** استفاده نمی‌کند. توضیحات معماری Socket.IO و دستورهای قدیمی مستندات قبلی با کد فعلی همخوان نبودند. همچنین فایل مجوزی در ریشهٔ مخزن وجود ندارد؛ بخش [مجوز](#26-مجوز) را ببینید.
+> [!NOTE]
+> پیاده‌سازی فعال از **Socket.IO** استفاده نمی‌کند. توضیحات معماری Socket.IO و دستورهای قدیمی مستندات قبلی با کد فعلی هم‌خوان نبودند. همچنین فایل مجوزی در ریشهٔ مخزن وجود ندارد؛ بخش [مجوز](#26-مجوز) را ببینید.
+
+تجربهٔ محصول با اولویت فارسی و RTL طراحی شده است، اما لایهٔ فنی آن وابسته به زبان نیست: فرانت‌اند، API، لایهٔ بلادرنگ و ماژول بازی همگی سرویس‌های مدرن JavaScript هستند.
 
 ## 2. قابلیت‌های اصلی
 
-- ثبت‌نام، ورود، پروفایل، تنظیمات و عملیات حساب مبتنی بر JWT.
-- اتاق‌های عمومی/خصوصی، لینک دعوت، مدیریت اعضا و اتاق‌های پیام مستقیم با نام قطعی.
-- پیام‌های ذخیره‌شده، ویرایش/حذف، واکنش‌ها، وضعیت خواندن، اعلان‌های خوانده‌نشده و تاریخچه‌ای که هنگام ورود به اتاق بازمی‌گردد.
-- پیام‌رسانی بلادرنگ، حضور، وضعیت تایپ، اعلان‌ها، سیگنالینگ تماس و همگام‌سازی بازی با Ably.
-- آپلود مستقیم فایل به Object Storage با URL امضاشدهٔ کوتاه‌عمر و سازگار با S3.
-- تماس صوتی/تصویری ۱:۱ و گروهی با WebRTC مرورگر؛ اشتراک صفحه برای تماس ۱:۱ پیاده‌سازی شده است.
-- اعلان اختیاری Web Push در مرورگر.
-- کمپ چندنفرهٔ سه‌بعدی با همگام‌سازی بازیکن، فعالیت‌ها، مأموریت‌ها، ذخیره‌سازی چیدمان و صدای مکانی LiveKit به‌صورت اختیاری.
-- رابط واکنش‌گرا، فارسی و RTL و manifest/Service Worker مربوط به PWA در Vite.
+<table>
+<tr>
+<td width="50%" valign="top" align="right">
+  <img src="docs/assets/icon-realtime.svg" width="54" alt="آیکون پیام‌رسانی بلادرنگ">
+  <br>
+  <strong>اتاق‌ها و DM بلادرنگ</strong><br>
+  <sub>اتاق‌های عمومی و خصوصی، لینک دعوت، مدیریت اعضا و اتاق‌های پیام مستقیم با نام قطعی.</sub>
+</td>
+<td width="50%" valign="top" align="right">
+  <img src="docs/assets/icon-presence.svg" width="54" alt="آیکون حضور و تایپ">
+  <br>
+  <strong>حضور، تایپ و وضعیت خواندن</strong><br>
+  <sub>پیام‌های پایدار هنگام ورود به اتاق، Presence و تایپ زنده، ویرایش/حذف، واکنش‌ها و رکوردهای اعلان خوانده‌نشده.</sub>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top" align="right">
+  <img src="docs/assets/icon-calls.svg" width="54" alt="آیکون تماس صوتی، تصویری و اشتراک صفحه">
+  <br>
+  <strong>صدا، تصویر و اشتراک صفحه</strong><br>
+  <sub>تماس ۱:۱ و گروهی با WebRTC مرورگر؛ اشتراک صفحه برای تماس ۱:۱ پیاده‌سازی شده است.</sub>
+</td>
+<td width="50%" valign="top" align="right">
+  <img src="docs/assets/icon-files.svg" width="54" alt="آیکون ارسال مستقیم فایل">
+  <br>
+  <strong>ارسال مستقیم فایل</strong><br>
+  <sub>URLهای کوتاه‌عمر و امضاشدهٔ PUT اجازه می‌دهند مرورگر مستقیماً در Object Storage سازگار با S3 آپلود کند.</sub>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top" align="right">
+  <img src="docs/assets/icon-push.svg" width="54" alt="آیکون اعلان‌ها">
+  <br>
+  <strong>اعلان‌هایی که می‌رسند</strong><br>
+  <sub>اعلان‌های پایدار خوانده‌نشده در برنامه و Web Push اختیاری مرورگر با VAPID.</sub>
+</td>
+<td width="50%" valign="top" align="right">
+  <img src="docs/assets/icon-game.svg" width="54" alt="آیکون بازی سه‌بعدی کمپ">
+  <br>
+  <strong>کمپ دنج جنگل</strong><br>
+  <sub>کمپ Three.js با بارگذاری تنبل، همگام‌سازی بازیکنان، مأموریت‌ها، ماهیگیری، آشپزی، ذخیرهٔ چیدمان و صدای مکانی اختیاری LiveKit.</sub>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top" align="right">
+  <img src="docs/assets/icon-pwa.svg" width="54" alt="آیکون PWA قابل نصب">
+  <br>
+  <strong>PWA قابل نصب</strong><br>
+  <sub>manifest، Service Worker مبتنی بر Workbox، ثبت به‌روزرسانی خودکار و صفحهٔ آفلاین.</sub>
+</td>
+<td width="50%" valign="top" align="right">
+  <img src="docs/assets/icon-auth.svg" width="54" alt="آیکون احراز هویت JWT">
+  <br>
+  <strong>نشست‌های JWT و حساب کاربری</strong><br>
+  <sub>ثبت‌نام، ورود، پروفایل، تنظیمات، تغییر رمز و عملیات حساب با bcrypt و JWT.</sub>
+</td>
+</tr>
+</table>
+
+<p align="center">
+  <sub>هر کارت بالا به پیاده‌سازی تأییدشده در فرانت‌اند یا بک‌اند متصل است. وابستگی، کلاینت یا سرور فعال Socket.IO وجود ندارد.</sub>
+</p>
 
 ## 3. تصاویر و پیش‌نمایش
 
-در مستندات مخزن تصویری نگه‌داری نمی‌شود. در صورت دسترسی به تصویر واقعی برنامه، آن را در این بخش اضافه کنید؛ تصویر ساختگی ارائه نشده است.
+> [!NOTE]
+> هیچ اسکرین‌شات واقعی از برنامه در این مخزن ثبت نشده است. قاب زیر یک placeholder صریح است و تصویر ساختگی محصول نیست. بنر پهن، اثر هنری واقعی و از پیش موجود خود برنامه است.
+
+<p align="center">
+  <img src="frontend/public/NeonPurpleBMSCosmicWelcomeBanner.webp" alt="اثر هنری رسمی خوش‌آمدگویی BMS Chat از دارایی‌های عمومی برنامه">
+</p>
+
+<p align="center">
+  <sub>اثر هنری رسمی از <code>frontend/public</code> — یک دارایی برند است، نه اسکرین‌شات محصول.</sub>
+</p>
+
+<p align="center">
+  <img src="docs/assets/preview-placeholder-fa.svg" alt="فضای رزروشده برای اسکرین‌شات‌های واقعی BMS Chat">
+</p>
+
+<p align="center">
+  <sub>پیشنهاد ثبت: چت اتاق، پیام خصوصی، تماس فعال و کمپ سه‌بعدی. پس از گرفتن تصاویر واقعی، placeholder را جایگزین کنید.</sub>
+</p>
 
 ## 4. نمای کلی معماری
+
+<p align="center">
+  <a href="docs/assets/bms-architecture.svg"><img src="docs/assets/bms-architecture.svg" alt="نقشهٔ معماری تأییدشدهٔ BMS Chat"></a>
+</p>
+
+برچسب‌های نقشهٔ معماری برای حفظ دقت فنی به انگلیسی نگه داشته شده‌اند. نمودارهای زیر همان مسیرهای واقعی را با متن فارسی/فنی نشان می‌دهند.
+
+بک‌اند Production می‌تواند `frontend/dist` را به‌صورت برنامهٔ تک‌صفحه‌ای سرو کند. تنظیمات جداگانه‌ای نیز برای rewriteهای Vercel و پراکسی Cloudflare Worker در مخزن وجود دارد. پیکربندی Docker یا Compose وجود ندارد.
 
 ```mermaid
 flowchart LR
@@ -84,8 +216,6 @@ flowchart LR
   API -->|Web Push| Push
 ```
 
-بک‌اند Production می‌تواند `frontend/dist` را به‌صورت برنامهٔ تک‌صفحه‌ای سرو کند. تنظیمات جداگانه‌ای نیز برای rewriteهای Vercel و پراکسی Cloudflare Worker در مخزن وجود دارد. پیکربندی Docker یا Compose وجود ندارد.
-
 ### ارتباط فرانت‌اند و بک‌اند
 
 ```mermaid
@@ -109,21 +239,66 @@ sequenceDiagram
 
 ## 5. پشتهٔ فناوری
 
-| حوزه | فناوری‌های تأییدشده در manifest و کد |
-|---|---|
-| Runtime و API | Node.js (ES modules)، Express 4، REST، `express-rate-limit` |
-| داده | MongoDB، Mongoose 9 |
-| احراز هویت | `jsonwebtoken`، `bcryptjs`، `cookie-parser` |
-| بلادرنگ | SDKهای Ably Pub/Sub سرور و دستگاه |
-| رسانهٔ همتا | WebRTC مرورگر (`RTCPeerConnection`) |
-| صدای بازی | SDK سرور و React/client مربوط به LiveKit |
-| ذخیره‌سازی فایل | AWS SDK v3 در برابر endpoint سازگار با S3؛ PUT امضاشده |
-| Push | `web-push`، VAPID، Push API در Service Worker مرورگر |
-| فرانت‌اند | React 19، React Router 7، Vite 8، Tailwind CSS 4، Zustand |
-| سه‌بعدی | Three.js، React Three Fiber، Drei، postprocessing |
-| Build/PWA | `vite-plugin-pwa`، Workbox، ESLint، nodemon |
+<table>
+<tr>
+<td width="22%" valign="top" align="right"><strong>رابط کاربری</strong></td>
+<td valign="top" align="right">
+  <img alt="React 19" src="https://img.shields.io/badge/React_19-20232A?style=flat-square&logo=react&logoColor=61DAFB">
+  <img alt="React Router 7" src="https://img.shields.io/badge/React_Router_7-CA4245?style=flat-square&logo=reactrouter&logoColor=white">
+  <img alt="Vite 8" src="https://img.shields.io/badge/Vite_8-646CFF?style=flat-square&logo=vite&logoColor=white">
+  <img alt="Tailwind CSS 4" src="https://img.shields.io/badge/Tailwind_4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white">
+  <img alt="Zustand" src="https://img.shields.io/badge/Zustand-2D2D2D?style=flat-square">
+</td>
+</tr>
+<tr>
+<td valign="top" align="right"><strong>API و داده</strong></td>
+<td valign="top" align="right">
+  <img alt="Node.js" src="https://img.shields.io/badge/Node.js_ESM-339933?style=flat-square&logo=nodedotjs&logoColor=white">
+  <img alt="Express 4" src="https://img.shields.io/badge/Express_4-000000?style=flat-square&logo=express&logoColor=white">
+  <img alt="Mongoose 9" src="https://img.shields.io/badge/Mongoose_9-880000?style=flat-square">
+  <img alt="MongoDB" src="https://img.shields.io/badge/MongoDB-47A248?style=flat-square&logo=mongodb&logoColor=white">
+  <img alt="JWT" src="https://img.shields.io/badge/JWT-000000?style=flat-square&logo=jsonwebtokens&logoColor=white">
+  <img alt="bcrypt" src="https://img.shields.io/badge/bcryptjs-5A4FCF?style=flat-square">
+</td>
+</tr>
+<tr>
+<td valign="top" align="right"><strong>بلادرنگ و رسانه</strong></td>
+<td valign="top" align="right">
+  <img alt="Ably" src="https://img.shields.io/badge/Ably_Pub/Sub-FF5416?style=flat-square">
+  <img alt="WebRTC" src="https://img.shields.io/badge/WebRTC-333333?style=flat-square">
+  <img alt="LiveKit" src="https://img.shields.io/badge/LiveKit-1FD5B9?style=flat-square">
+  <img alt="Web Push" src="https://img.shields.io/badge/Web_Push-4A148C?style=flat-square">
+  <img alt="VAPID" src="https://img.shields.io/badge/VAPID-6D28D9?style=flat-square">
+</td>
+</tr>
+<tr>
+<td valign="top" align="right"><strong>ذخیره‌سازی</strong></td>
+<td valign="top" align="right">
+  <img alt="AWS SDK v3" src="https://img.shields.io/badge/AWS_SDK_v3-FF9900?style=flat-square&logo=amazonaws&logoColor=white">
+  <img alt="Presigned PUT" src="https://img.shields.io/badge/S3_Presigned_PUT-569A31?style=flat-square&logo=amazons3&logoColor=white">
+</td>
+</tr>
+<tr>
+<td valign="top" align="right"><strong>سه‌بعدی / بازی</strong></td>
+<td valign="top" align="right">
+  <img alt="Three.js" src="https://img.shields.io/badge/Three.js-000000?style=flat-square&logo=threedotjs&logoColor=white">
+  <img alt="React Three Fiber" src="https://img.shields.io/badge/React_Three_Fiber-000000?style=flat-square&logo=react&logoColor=61DAFB">
+  <img alt="Drei" src="https://img.shields.io/badge/Drei-000000?style=flat-square">
+  <img alt="Postprocessing" src="https://img.shields.io/badge/Postprocessing-24243E?style=flat-square">
+</td>
+</tr>
+<tr>
+<td valign="top" align="right"><strong>Build و PWA</strong></td>
+<td valign="top" align="right">
+  <img alt="vite-plugin-pwa" src="https://img.shields.io/badge/vite--plugin--pwa-5A0FC8?style=flat-square&logo=pwa&logoColor=white">
+  <img alt="Workbox" src="https://img.shields.io/badge/Workbox-FF6D00?style=flat-square">
+  <img alt="ESLint" src="https://img.shields.io/badge/ESLint-4B32C3?style=flat-square&logo=eslint&logoColor=white">
+  <img alt="nodemon" src="https://img.shields.io/badge/nodemon-76D04B?style=flat-square&logo=nodemon&logoColor=white">
+</td>
+</tr>
+</table>
 
-`@upstash/blob` در فهرست وابستگی‌های بک‌اند است، اما در Runtime بررسی‌شده استفاده نمی‌شود. وابستگی/سرور/کلاینت فعال Socket.IO وجود ندارد.
+`@upstash/blob` در فهرست وابستگی‌های بک‌اند است، اما در Runtime بررسی‌شده استفاده نمی‌شود. وابستگی/سرور/کلاینت فعال Socket.IO وجود ندارد. فرانت‌اند برای رفتارهای تأییدشده از `react-hook-form`، `yup`، `sileo` و `emoji-picker-react` نیز استفاده می‌کند.
 
 ## 6. ساختار پروژه
 
@@ -131,33 +306,38 @@ sequenceDiagram
 .
 ├── README.md
 ├── READMEFA.md
+├── docs/
+│   └── assets/                 # custom SVG documentation artwork
 ├── frontend/
-│   ├── .env.example
+│   ├── .env.example            # may be excluded locally by the package ignore rules
 │   ├── package.json
 │   ├── vite.config.js
-│   ├── public/                 # دارایی‌های PWA، Service Worker و فایل‌های سه‌بعدی/صوتی
+│   ├── public/                 # PWA assets, service worker, 3D and audio assets
 │   └── src/
-│       ├── App.jsx             # چرخهٔ مسیرها و نشست
-│       ├── components/         # رابط احراز هویت، چت، تماس و اعلان
-│       ├── hooks/              # هوک‌های چت و WebRTC
-│       ├── lib/                # API/realtime، Push و ابزارهای ICE
-│       ├── pages/              # پروفایل، تنظیمات، دعوت و آفلاین
-│       ├── stores/             # وضعیت اعلان
-│       └── game/               # کمپ سه‌بعدی و شبکهٔ بازی
+│       ├── App.jsx             # route and session lifecycle
+│       ├── components/         # authentication, chat, call and notification UI
+│       ├── hooks/              # chat and WebRTC hooks
+│       ├── lib/                # API/realtime, push and ICE helpers
+│       ├── pages/              # profile, settings, invite and offline pages
+│       ├── stores/             # notification state
+│       └── game/               # 3D campsite and game networking
 ├── backend/
-│   ├── .env.example
+│   ├── .env.example            # may be excluded locally by the package ignore rules
 │   ├── package.json
 │   └── src/
-│       ├── server.js           # middleware، مسیرها، شروع و سرو SPA
-│       ├── config/             # کلاینت‌های MongoDB، Ably و Object Storage
-│       ├── middleware/         # محدودیت نرخ درخواست
-│       ├── models/             # schemaهای Mongoose
-│       ├── routes/              # احراز هویت و endpointهای /api
-│       ├── services/            # Push و ابزارهای اتاق
-│       └── utils/               # JWT، CORS، مهاجرت و ابزارهای مشترک
-├── worker/                     # پراکسی API در Cloudflare Worker
+│       ├── server.js           # middleware, routes, startup and SPA serving
+│       ├── config/             # MongoDB, Ably and object storage clients
+│       ├── middleware/         # rate limits
+│       ├── models/             # Mongoose schemas
+│       ├── routes/             # auth and /api endpoints
+│       ├── services/           # push and room helpers
+│       └── utils/              # JWT, CORS, migration and shared helpers
+├── worker/                     # Cloudflare Worker API proxy
 └── wrangler.jsonc
 ```
+
+> [!IMPORTANT]
+> هر دو فایل `.gitignore` پکیج‌ها در وضعیت فعلی فایل‌های محیطی را نادیده می‌گیرند (`backend/.env*` و `frontend/.env.*`). اگر مخزن منتشرشده را Clone کردید و فایل‌های `.env.example` را ندیدید، فایل‌های محیطی محلی را از جدول‌های [بخش ۱۰](#10-پیکربندی-متغیرهای-محیطی) بسازید؛ اطلاعات واقعی را commit نکنید. دارایی‌های مستندات فقط منبع طراحی برای GitHub هستند و توسط برنامه بارگذاری نمی‌شوند.
 
 ## 7. نیازمندی‌های سیستم
 
@@ -176,7 +356,7 @@ sequenceDiagram
 - Ably: [مستندات رسمی احراز هویت توکنی](https://ably.com/docs/auth/token). نشانی داشبورد/ثبت‌نام: [Registration / Dashboard URL — To be added].
 - LiveKit: [داشبورد LiveKit Cloud](https://cloud.livekit.io/)، [مستندات توکن و مجوزها](https://docs.livekit.io/frontends/reference/tokens-grants/).
 - Hugging Face: [تنظیمات Access Token](https://huggingface.co/settings/tokens).
-- endpointهای FastRTC برای اعتبارنامهٔ TURN که بک‌اند استفاده می‌کند: [turn.fastrtc.org](https://turn.fastrtc.org/credentials?ttl=600)، [Hugging Face Space](https://fastrtc-turn-service.hf.space/credentials?ttl=600).
+- endpointهای FastRTC برای اعتبارنامهٔ TURN در `backend/src/routes/turnCredentials.js` تعریف شده‌اند و با `HF_TOKEN` به‌صورت سمت سرور فراخوانی می‌شوند؛ لینک ثبت‌نام عمومی نیستند.
 - Web Push: [مستندات web-push و تولید کلید VAPID](https://github.com/web-push-libs/web-push#command-line).
 - رفتار متغیرهای Vite: [متغیرهای محیطی و modeها](https://vite.dev/guide/env-and-mode).
 - مراجع استقرار: [ثبت‌نام Vercel](https://vercel.com/signup) و [مستندات آن](https://vercel.com/docs)، [داشبورد Cloudflare Workers](https://dash.cloudflare.com/?to=/:account/workers-and-pages/templates) و [مستندات آن](https://developers.cloudflare.com/workers/).
@@ -336,7 +516,7 @@ npm start
 - Policy دسترسی، CORS و رفتار URL عمومی Bucket را تنظیم کنید. اعتبارنامه‌ها را فقط در مخزن Secret سمت سرور نگه دارید.
 - در استقرار چندنمونه‌ای توجه کنید برخی وضعیت‌های تماس، تخصیص کاراکتر بازی، cacheها و rate limitها در حافظهٔ همان Process هستند. Ably/MongoDB این Mapهای حافظه‌ای را میان نمونه‌ها مشترک نمی‌کنند.
 
-فایل Dockerfile، Compose یا Pipeline مربوط به CI وجود ندارد. `npm start` ریشه معتبر نیست، چون به اسکریپت‌های تعریف‌نشده ارجاع دارد.
+دموی تأییدشده روی [bms-chat.borhan13.workers.dev](https://bms-chat.borhan13.workers.dev) سرو می‌شود. فایل Dockerfile، Compose یا Pipeline مربوط به CI وجود ندارد. `npm start` ریشه معتبر نیست، چون به اسکریپت‌های تعریف‌نشده ارجاع دارد.
 
 ## 17. مستندات API
 
@@ -359,6 +539,10 @@ npm start
 تاریخچهٔ پیام از عملیات ورود به اتاق و بازکردن DM برمی‌گردد؛ endpoint جداگانهٔ GET برای تاریخچه در این بک‌اند وجود ندارد. مسیر امضای آپلود middleware احراز هویت ندارد. برای جزئیات payload و پاسخ، سورس بک‌اند را بررسی کنید.
 
 ## 18. معماری ارتباط بلادرنگ
+
+<p align="center">
+  <img src="docs/assets/icon-dm.svg" width="58" alt="آیکون گفت‌وگوی خصوصی">
+</p>
 
 Ably گذرگاه رویدادهای بلادرنگ است، نه Socket.IO. پس از احراز هویت، کلاینت اعتبارنامهٔ Ably را از `POST /api/ably/auth` می‌گیرد. فرانت‌اند به کانال‌های اتاق/DM و اعلان کاربر Subscribe می‌شود و از Presence استفاده می‌کند. ارسال پیام از REST انجام می‌شود؛ بک‌اند پیام را در MongoDB ذخیره، رویداد `new-message` را منتشر و برای اعضای اتاق رکورد اعلان ایجاد می‌کند. رابط خوش‌بینانهٔ فرستنده با پاسخ REST هماهنگ می‌شود. ویرایش، حذف و واکنش نیز در صورت پیاده‌سازی ذخیره و از طریق Ably منتشر می‌شوند.
 
@@ -383,6 +567,10 @@ sequenceDiagram
 
 ## 19. احراز هویت و امنیت
 
+<p align="center">
+  <img src="docs/assets/icon-auth.svg" width="58" alt="آیکون احراز هویت JWT">
+</p>
+
 ```mermaid
 sequenceDiagram
   participant Browser as مرورگر
@@ -399,9 +587,10 @@ sequenceDiagram
 
 ثبت‌نام و ورود رمز عبور را با bcrypt Hash می‌کنند. Payload توکن JWT شامل شناسهٔ کاربر و username است و پس از هفت روز منقضی می‌شود. کوکی‌های احراز هویت `httpOnly`، `Secure`، `SameSite=None`، مسیر `/` و عمر هفت‌روزه دارند؛ کلاینت API همچنین می‌تواند توکن پاسخ را در Bearer بفرستد. فرانت‌اند نشست را با `GET /auth/me` بازیابی می‌کند.
 
-نکته‌های امنیتی مهم برای اپراتورها: رفتار middleware احراز هویت در همهٔ فایل‌های Route یکسان نیست؛ برخی مسیرها JWT را رمزنگارانه بررسی می‌کنند، اما بررسی دیتابیس/ابطال توکن middleware مسیر auth را ندارند. مسیر توکن Ably در وضعیت فعلی مجوز wildcard برای تمام کانال‌ها صادر می‌کند. در برخی endpointهای پیام/تماس، بررسی مجوز محدودتر یا ناسازگار با عضویت اتاق است؛ endpoint امضای آپلود نیز احراز هویت ندارد. این موارد محدودیت پیاده‌سازی هستند و تضمین امنیتی محسوب نمی‌شوند. پیش از عرضه به کاربران نامطمئن، کد را بازبینی و سخت‌سازی کنید. از HTTPS، اعتبارنامهٔ ذخیره‌سازی با حداقل مجوز و JWT secret یکتا استفاده کنید و هر اعتبارنامه‌ای را که احتمال افشایش وجود دارد تعویض کنید.
+> [!WARNING]
+> نکته‌های امنیتی مهم برای اپراتورها: رفتار middleware احراز هویت در همهٔ فایل‌های Route یکسان نیست؛ برخی مسیرها JWT را رمزنگارانه بررسی می‌کنند، اما بررسی دیتابیس/ابطال توکن middleware مسیر auth را ندارند. مسیر توکن Ably در وضعیت فعلی مجوز wildcard برای تمام کانال‌ها صادر می‌کند. در برخی endpointهای پیام/تماس، بررسی مجوز محدودتر یا ناسازگار با عضویت اتاق است؛ endpoint امضای آپلود نیز احراز هویت ندارد. این موارد محدودیت پیاده‌سازی هستند و تضمین امنیتی محسوب نمی‌شوند. پیش از عرضه به کاربران نامطمئن، کد را بازبینی و سخت‌سازی کنید.
 
-Express محدودیت نرخ سراسری/API و محدودیت‌های اختصاصی مسیر دارد. شمارنده‌ها در حافظهٔ همان Process هستند و بین Replicaها به اشتراک گذاشته نمی‌شوند. CORS originهای پیش‌فرض و تنظیم‌شده را مجاز می‌کند؛ CORS را جایگزین احراز هویت یا مجوزدهی تلقی نکنید.
+از HTTPS، اعتبارنامهٔ ذخیره‌سازی با حداقل مجوز و JWT secret یکتا استفاده کنید و هر اعتبارنامه‌ای را که احتمال افشایش وجود دارد تعویض کنید. Express محدودیت نرخ سراسری/API و محدودیت‌های اختصاصی مسیر دارد. شمارنده‌ها در حافظهٔ همان Process هستند و بین Replicaها به اشتراک گذاشته نمی‌شوند. CORS originهای پیش‌فرض و تنظیم‌شده را مجاز می‌کند؛ CORS را جایگزین احراز هویت یا مجوزدهی تلقی نکنید.
 
 ## 20. معماری WebRTC
 
@@ -422,9 +611,13 @@ sequenceDiagram
   B->>A: رسانهٔ مستقیم همتا با RTCPeerConnection
 ```
 
-بک‌اند دعوت‌ها را هماهنگ می‌کند و سیگنالینگ را از طریق Ably Relay می‌کند؛ صدا/تصویر از Express عبور نمی‌کند و همتابه‌همتاست. پیاده‌سازی ۱:۱ شامل ترک‌های صدا/تصویر، mute/deafen و اشتراک صفحه است. تماس گروهی از WebRTC peer mesh استفاده می‌کند و وضعیت تماس/شرکت‌کنندگان را با REST نگه می‌دارد؛ تماس گروهی LiveKit SFU نیست. فرانت‌اند پیکربندی ICE را از `/api/turn-credentials` می‌گیرد؛ اگر TURN در دسترس نباشد فقط STUN برمی‌گردد و ممکن است برخی ترکیب‌های NAT/Firewall مانع اتصال شوند. تماس به اجازهٔ مرورگر نیاز دارد و خارج از localhost معمولاً HTTPS لازم است.
+بک‌اند دعوت‌ها را هماهنگ می‌کند و سیگنالینگ را از طریق Ably Relay می‌کند؛ صدا/تصویر از Express عبور نمی‌کند و همتا‌به‌همتاست. پیاده‌سازی ۱:۱ شامل ترک‌های صدا/تصویر، mute/deafen و اشتراک صفحه است. تماس گروهی از WebRTC peer mesh استفاده می‌کند و وضعیت تماس/شرکت‌کنندگان را با REST نگه می‌دارد؛ تماس گروهی LiveKit SFU نیست. فرانت‌اند پیکربندی ICE را از `/api/turn-credentials` می‌گیرد؛ اگر TURN در دسترس نباشد فقط STUN برمی‌گردد و ممکن است برخی ترکیب‌های NAT/Firewall مانع اتصال شوند. تماس به اجازهٔ مرورگر نیاز دارد و خارج از localhost معمولاً HTTPS لازم است.
 
 ## 21. معماری ماژول بازی
+
+<p align="center">
+  <a href="docs/assets/bms-campfire-fa.svg"><img src="docs/assets/bms-campfire-fa.svg" alt="تصویرسازی کمپ دنج جنگل در دنیای سه‌بعدی BMS Chat"></a>
+</p>
 
 بازی یک محیط کمپ Three.js/React Three Fiber است که به‌صورت lazy در رابط چت بارگذاری می‌شود. ماژول شامل صحنه، جهان، دارایی‌ها، کنترل بازیکن محلی، مأموریت‌ها و فعالیت‌ها (از جمله ماهیگیری/آشپزی)، رابط چیدمان و ذخیره‌سازی و Hook/Storeهای ویژهٔ بازی است.
 
@@ -444,6 +637,8 @@ flowchart LR
   Overlay <-->|صدای مکانی| LiveKit[LiveKit]
 ```
 
+مانیفست دارایی‌های بازی و اسکریپت‌های بهینه‌سازی در `frontend/src/game/` و `frontend/scripts/` قرار دارند. تصویر سه‌بعدی بالا اثر هنری مستندات است، نه اسکرین‌شات بازی.
+
 ## 22. پشتیبانی PWA
 
 `vite-plugin-pwa`، manifest و Service Worker مبتنی بر Workbox را با ثبت به‌روزرسانی خودکار تولید می‌کند. manifest زبان فارسی و جهت RTL، حالت standalone، آیکون‌ها و رنگ برنامه را مشخص می‌کند. تنظیمات، `public/push-sw.js` را برای پردازش Push به Service Worker تولیدشده وارد می‌کند، فایل‌های بزرگ بازی/Draco را از precache کنار می‌گذارد و سقف ۱۰ MiB برای هر فایل precache دارد. در پیکربندی فعلی Vite، گزینه‌های PWA در حالت توسعه نیز فعال‌اند. Push علاوه بر این به تنظیم VAPID، اجازهٔ مرورگر و context امن پشتیبانی‌شده نیاز دارد.
@@ -458,10 +653,10 @@ flowchart LR
 | LiveKit | صدای مکانی اختیاری بازی | خیر | سه تنظیم `LIVEKIT_*` |
 | Hugging Face و endpointهای FastRTC تعریف‌شده | دریافت اختیاری اعتبارنامهٔ موقت TURN | خیر؛ STUN جایگزین دارد | `HF_TOKEN` |
 | Web Push/VAPID | تحویل Push مرورگر | اختیاری | جفت VAPID تولیدشدهٔ محلی؛ کلید عمومی در Vite نیز قرار می‌گیرد |
-| Cloudflare Workers | تنظیم میزبانی/پراکسی اختیاری موجود در مخزن | خیر | `BACKEND_ORIGIN` در تنظیم Wrangler؛ هنگام استقرار از داشبورد/مدیریت Secret کلادفلر استفاده کنید |
+| Cloudflare Workers | مقصد میزبانی/پراکسی تأییدشده | خیر | `wrangler.jsonc`؛ مدیریت داشبورد/Secret خارجی است |
 | Vercel | تنظیم rewrite اختیاری فرانت‌اند موجود در مخزن | خیر | `frontend/vercel.json` موجود؛ مقصد بک‌اند آن hard-coded است |
 
-یکپارچه‌سازی ایمیل وجود ندارد. `@upstash/blob` وابستگی اعلام‌شده اما استفاده‌نشده است، نه سرویس خارجی فعال. پروژه یکپارچه‌سازی کاربردی Redis ندارد. محدودیت/قیمت سرویس‌ها ممکن است تغییر کند؛ به‌جای اتکا به سهمیهٔ تأییدنشده، لینک‌های ارائه‌دهنده را بررسی کنید.
+لینک‌های میزبانی تأییدشده: [ثبت‌نام Vercel](https://vercel.com/signup)، [داشبورد Cloudflare Workers](https://dash.cloudflare.com/?to=/:account/workers-and-pages/templates). یکپارچه‌سازی ایمیل وجود ندارد. `@upstash/blob` وابستگی اعلام‌شده اما استفاده‌نشده است، نه سرویس خارجی فعال. پروژه یکپارچه‌سازی کاربردی Redis ندارد. محدودیت/قیمت سرویس‌ها ممکن است تغییر کند؛ به‌جای اتکا به سهمیهٔ تأییدنشده، لینک‌های ارائه‌دهنده را بررسی کنید.
 
 ## 24. عیب‌یابی
 
@@ -484,6 +679,27 @@ flowchart LR
 4. برای تغییرات فرانت‌اند، `npm run lint` را از `frontend/` و پیش از ارسال `npm run build` را اجرا کنید. بک‌اند در حال حاضر تست خودکار ندارد.
 5. رفتار تغییرکرده، تغییرات پیکربندی و بررسی‌های انجام‌شده را در Pull Request توضیح دهید.
 
+برای اثر هنری مستندات، SVGهای `docs/assets/` را ویرایش کنید. پالت مشترک در `docs/assets/design-tokens.css` ثبت شده است؛ این فایل فقط مرجع طراحی است و GitHub آن را بارگذاری نمی‌کند. به READMEها `<style>` یا JavaScript اضافه نکنید، چون GitHub آن‌ها را حذف یا نادیده می‌گیرد.
+
 ## 26. مجوز
 
 در زمان این بررسی فایل `LICENSE` در ریشه وجود نداشت. manifest بک‌اند `ISC` را اعلام می‌کند، اما این به‌تنهایی مجوز کل مخزن را مشخص نمی‌کند. پیش از درنظرگرفتن مخزن به‌عنوان پروژهٔ دارای مجوز برای بازتوزیع، مجوز موردنظر پروژه را تأیید و فایل رسمی مجوز ریشه را اضافه کنید.
+
+<p align="center">
+  <img src="docs/assets/bms-divider.svg" alt="">
+</p>
+
+<p align="center">
+  <img src="docs/assets/bms-logo-mark.svg" width="54" alt="نشان مستندات BMS Chat">
+</p>
+
+<p align="center">
+  <strong>BMS Chat</strong> · دنیای بلادرنگ با اولویت فارسی<br>
+  <sub>React 19 · Express 4 · MongoDB · Ably · WebRTC · LiveKit (اختیاری) · PWA</sub>
+</p>
+
+<p align="center">
+  <a href="#1-معرفی-پروژه">بازگشت به بالا</a> ·
+  <a href="./README.md">نسخهٔ انگلیسی</a> ·
+  <a href="https://bms-chat.borhan13.workers.dev">دموی زنده</a>
+</p>

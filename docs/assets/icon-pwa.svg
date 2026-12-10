@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160" role="img" aria-label="Installable progressive web app">
+  <defs>
+    <linearGradient id="pwBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#090c19"/><stop offset="1" stop-color="#14112a"/>
+    </linearGradient>
+    <linearGradient id="pwBorder" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#818cf8"/><stop offset="1" stop-color="#67e8f9"/>
+    </linearGradient>
+    <linearGradient id="pwFill" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6366f1"/><stop offset="1" stop-color="#06b6d4"/>
+    </linearGradient>
+    <radialGradient id="pwGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#6366f1" stop-opacity="0.28"/><stop offset="1" stop-color="#6366f1" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect x="4" y="4" width="152" height="152" rx="38" fill="url(#pwBg)"/>
+  <circle cx="80" cy="78" r="58" fill="url(#pwGlow)"/>
+  <rect x="4.75" y="4.75" width="150.5" height="150.5" rx="37.25" fill="none" stroke="url(#pwBorder)" stroke-opacity="0.65" stroke-width="1.5"/>
+  <rect x="53" y="29" width="54" height="95" rx="13" fill="#111426" stroke="#818cf8" stroke-opacity="0.55" stroke-width="1.5"/>
+  <rect x="60" y="39" width="40" height="64" rx="7" fill="url(#pwFill)" opacity="0.18"/>
+  <path d="M69 100h22" stroke="#c4b5fd" stroke-opacity="0.55" stroke-width="1.6" stroke-linecap="round"/>
+  <path d="M80 53v28M71 62l9-9 9 9" fill="none" stroke="#67e8f9" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M68 87h24" stroke="#67e8f9" stroke-opacity="0.55" stroke-width="1.5" stroke-linecap="round"/>
+  <circle cx="80" cy="117" r="3" fill="#e879f9"/>
+  <path d="M121 44c7 4 12 12 12 21M126 34c12 7 20 18 20 32" fill="none" stroke="#67e8f9" stroke-width="1.5" stroke-linecap="round" opacity="0.56"/>
+  <path d="M35 65c-5 3-8 9-8 15M30 55c-9 5-15 14-15 24" fill="none" stroke="#e879f9" stroke-width="1.5" stroke-linecap="round" opacity="0.4"/>
+  <circle cx="124" cy="88" r="2.2" fill="#e879f9"/>
+</svg>

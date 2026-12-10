@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 760" width="1400" height="760" role="img" aria-labelledby="previewFaTitle previewFaDesc">
+  <title id="previewFaTitle">فضای رزروشده برای تصاویر واقعی BMS Chat</title>
+  <desc id="previewFaDesc">قاب خالی و شفاف برای نمایش تصاویر واقعی محصول که ساختگی نیست.</desc>
+  <defs>
+    <linearGradient id="prevFaBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#070812"/><stop offset="0.55" stop-color="#0b0d1b"/><stop offset="1" stop-color="#150c27"/>
+    </linearGradient>
+    <linearGradient id="prevFaBorder" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e879f9" stop-opacity="0.5"/><stop offset="1" stop-color="#818cf8" stop-opacity="0.7"/>
+    </linearGradient>
+    <linearGradient id="prevFaFrame" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#111526"/><stop offset="1" stop-color="#0b0d1b"/>
+    </linearGradient>
+    <radialGradient id="prevFaGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#6366f1" stop-opacity="0.15"/><stop offset="1" stop-color="#6366f1" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="prevFaGrid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#818cf8" stroke-opacity="0.055" stroke-width="1"/>
+    </pattern>
+    <clipPath id="prevFaClip"><rect width="1400" height="760" rx="26"/></clipPath>
+  </defs>
+  <g clip-path="url(#prevFaClip)">
+    <rect width="1400" height="760" fill="url(#prevFaBg)"/>
+    <rect width="1400" height="760" fill="url(#prevFaGrid)"/>
+    <ellipse cx="700" cy="360" rx="600" ry="330" fill="url(#prevFaGlow)"/>
+
+    <text x="1330" y="62" fill="#818cf8" font-family="Vazirmatn, Tahoma, Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="1.7" text-anchor="start" direction="rtl">نمایش محصول / فقط تصاویر واقعی</text>
+    <text x="1330" y="102" fill="#f5f7ff" font-family="Vazirmatn, Tahoma, Arial, sans-serif" font-size="28" font-weight="700" text-anchor="start" direction="rtl">اینجا برای تصاویر واقعی محصول رزرو شده است.</text>
+    <text x="70" y="90" fill="#70758f" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11">NO MOCK UI</text>
+
+    <rect x="70" y="140" width="820" height="480" rx="20" fill="url(#prevFaFrame)" stroke="#30365b"/>
+    <rect x="70" y="140" width="820" height="42" rx="20" fill="#15192b"/>
+    <circle cx="94" cy="161" r="5" fill="#ef4444" opacity="0.7"/>
+    <circle cx="111" cy="161" r="5" fill="#f59e0b" opacity="0.7"/>
+    <circle cx="128" cy="161" r="5" fill="#22c55e" opacity="0.7"/>
+    <rect x="164" y="153" width="220" height="16" rx="8" fill="#202540"/>
+    <text x="480" y="260" fill="#70758f" font-family="Vazirmatn, Tahoma, Arial, sans-serif" font-size="12" text-anchor="middle" direction="rtl">نمای اصلی</text>
+    <g fill="none" stroke="#30365b" stroke-dasharray="6 7">
+      <rect x="110" y="286" width="740" height="292" rx="14"/>
+      <path d="M110 198v-38M854 198v-38M110 586v38M854 586v38"/>
+    </g>
+    <circle cx="480" cy="398" r="42" fill="#111526" stroke="#43305f" stroke-width="1.3"/>
+    <path d="M464 404l10-12 9 8 7-7 10 13H464Z" fill="none" stroke="#818cf8" stroke-width="1.8" stroke-linejoin="round"/>
+    <circle cx="470" cy="386" r="4" fill="#e879f9"/>
+    <text x="480" y="472" fill="#a8acc2" font-family="Vazirmatn, Tahoma, Arial, sans-serif" font-size="14" text-anchor="middle" direction="rtl">یک اسکرین‌شات واقعی از /chat را اینجا قرار دهید</text>
+    <text x="480" y="494" fill="#70758f" font-family="Vazirmatn, Tahoma, Arial, sans-serif" font-size="11.5" text-anchor="middle" direction="rtl">تصاویر با کیفیت کامل ترجیح داده می‌شوند</text>
+
+    <g font-family="Vazirmatn, Tahoma, Arial, sans-serif">
+      <rect x="920" y="140" width="410" height="226" rx="20" fill="url(#prevFaFrame)" stroke="#30365b"/>
+      <text x="1302" y="178" fill="#70758f" font-size="10.5" text-anchor="start" direction="rtl">نمای تماس</text>
+      <rect x="948" y="198" width="354" height="132" rx="12" fill="none" stroke="#30365b" stroke-dasharray="5 6"/>
+      <circle cx="964" cy="314" r="7" fill="#111526" stroke="#43305f"/>
+      <circle cx="989" cy="314" r="7" fill="#111526" stroke="#43305f"/>
+      <circle cx="1014" cy="314" r="7" fill="#111526" stroke="#43305f"/>
+      <text x="1125" y="262" fill="#70758f" font-size="12" text-anchor="middle" direction="rtl">تماس ۱:۱ یا گروهی</text>
+
+      <rect x="920" y="384" width="410" height="236" rx="20" fill="url(#prevFaFrame)" stroke="#30365b"/>
+      <text x="1302" y="422" fill="#70758f" font-size="10.5" text-anchor="start" direction="rtl">نمای کمپ</text>
+      <rect x="948" y="442" width="354" height="142" rx="12" fill="none" stroke="#30365b" stroke-dasharray="5 6"/>
+      <path d="M1125 482c12-17 19-24 0-42-19 18-12 25 0 42Z" fill="none" stroke="#ff9a4d" stroke-opacity="0.55" stroke-width="1.5"/>
+      <path d="M1090 532h70" stroke="#65f5a0" stroke-opacity="0.4" stroke-width="1.2" stroke-dasharray="2 4"/>
+      <text x="1125" y="518" fill="#70758f" font-size="12" text-anchor="middle" direction="rtl">کمپ سه‌بعدی دنج</text>
+    </g>
+
+    <text x="1330" y="678" fill="#70758f" font-family="Vazirmatn, Tahoma, Arial, sans-serif" font-size="12" text-anchor="start" direction="rtl">پیشنهاد: چت اتاق، پیام خصوصی، تماس فعال و محیط سه‌بعدی را ثبت کنید. پس از آماده‌شدن تصاویر، این قاب را حذف کنید.</text>
+    <text x="70" y="678" fill="#65f5a0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="600">PLACEHOLDER / NOT A SCREENSHOT</text>
+  </g>
+  <rect x="0.75" y="0.75" width="1398.5" height="758.5" rx="26" fill="none" stroke="url(#prevFaBorder)" stroke-width="1.5"/>
+</svg>
