@@ -80,6 +80,23 @@ export default function MessageList({ messages, currentUsername, onDeleteMessage
   }, []);
   const closeContextMenu = useCallback(() => setContextMenu(null), []);
 
+  // تشخیص «پیام خودم» باید ID-based باشد؛ نام کاربری در Settings قابل تغییر است.
+  const isMineMessage = useCallback((msg) => {
+    if (!msg) return false;
+
+    const senderId = msg.senderId ?? msg.userId;
+    if (senderId != null && currentUserId != null) {
+      return String(senderId) === String(currentUserId);
+    }
+
+    // فقط برای پیام‌های قدیمی که senderId ندارند
+    if (currentUsername && msg.sender) {
+      return msg.sender === currentUsername;
+    }
+
+    return false;
+  }, [currentUserId, currentUsername]);
+
   const handleCopy = useCallback(async (msg) => {
     const text = msg?.text ?? '';
     try {
@@ -132,7 +149,7 @@ export default function MessageList({ messages, currentUsername, onDeleteMessage
     const id = contextMenu.messageId;
     const msg = messages.find((m) => (m.id || m._id) === id);
     if (!msg || msg.type === 'system') return [];
-    const mine = Boolean(msg && msg.sender === currentUsername);
+    const mine = isMineMessage(msg);
     const items = [
       { label: 'کپی پیام', icon: BUBBLE_MENU_ICONS.copy, onClick: () => handleCopy(msg) },
       { label: 'پاسخ', icon: BUBBLE_MENU_ICONS.reply, onClick: () => handleReply(msg) },
@@ -157,7 +174,7 @@ export default function MessageList({ messages, currentUsername, onDeleteMessage
       });
     }
     return items;
-  }, [contextMenu, messages, currentUsername, onDeleteMessage, handleCopy, handleReply, handleReact]);
+  }, [contextMenu, messages, onDeleteMessage, handleCopy, handleReply, handleReact, isMineMessage]);
 
   const scrollToBottom = useCallback((smooth = true) => {
     if (containerRef.current) {
@@ -259,11 +276,18 @@ export default function MessageList({ messages, currentUsername, onDeleteMessage
         });
       }
 
+      // گروه‌بندی هدر پیام‌ها بر اساس ID (نه نام قابل‌تغییر)
+      const sameSender = prev && (
+        (prev.senderId != null && msg.senderId != null)
+          ? String(prev.senderId) === String(msg.senderId)
+          : prev.sender === msg.sender
+      );
+
       result.push({
         type: 'message',
         ...msg,
         dateLabel,
-        showHeader: !prev || prev.sender !== msg.sender,
+        showHeader: !prev || !sameSender,
       });
     });
 
@@ -336,7 +360,7 @@ export default function MessageList({ messages, currentUsername, onDeleteMessage
               <MessageBubble
                 msg={item}
                 currentUserId={currentUserId}
-                isMine={item.sender === currentUsername}
+                isMine={isMineMessage(item)}
                 showHeader={item.showHeader}
                 onDeleteMessage={onDeleteMessage}
                 onEditMessage={onEditMessage}

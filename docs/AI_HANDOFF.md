@@ -2646,6 +2646,51 @@ NPCها و دکورهای جنگل (چادر/سنگ/کنده) برخورد ند�
 - استقرار این فاز باید هم‌زمان فرانت و بک باشد.
 - منابع cross-origin باید در `CORS_ORIGIN` یا allowlist پیش‌فرض باشند.
 
+## §۲۸. فیکس شناسایی پیام‌های خودی بعد از تغییر نام
+
+### 🐞 مشکل
+بعد از تغییر نام در Settings، پیام‌های قبلی خود کاربر از استایل «خودی» (رنگ/راست‌چین/تیک) خارج و مثل پیام دیگران نمایش داده می‌شدند.
+
+### 🔍 ریشه‌ی واقعی
+- `frontend/src/components/MessageList.jsx`:
+  - `isMine={item.sender === currentUsername}` (مقایسه نام، نه ID)
+  - `const mine = msg.sender === currentUsername` در منوی context
+  - `showHeader: !prev || prev.sender !== msg.sender` (گروه‌بندی بر اساس نام)
+- `frontend/src/components/Chat.jsx` → `handleReply`: `isMine: msg.sender === user?.username`
+- `frontend/src/hooks/useChat.js`: `currentUserRef` فقط در `connectSocket` پر می‌شد؛ بعد از تغییر نام، presence/typing/پیام optimistic با نام قدیمی می‌ماندند.
+- بک‌اند مشکلی نداشت: `/api/messages/send`، تاریخچه‌ی join/DM و payload Ably همه `senderId` را دارند.
+
+### 🔧 تغییرات
+1. `MessageList.jsx`:
+   - helper جدید `isMineMessage(msg)` با اولویت ID:
+     - `senderId`/`userId` → مقایسه با `currentUserId`
+     - fallback به نام فقط برای پیام‌های قدیمی بدون `senderId`
+   - استفاده در `MessageBubble` (`isMine={isMineMessage(item)}`) و آیتم‌های منوی context.
+   - گروه‌بندی `showHeader` بر اساس `senderId` (fallback نام فقط وقتی ID نیست).
+2. `Chat.jsx`: `handleReply` هم ID-based شد (با fallback برای پیام‌های legacy) و dependencyها به `[user?.id, user?.username]` اصلاح شد.
+3. `useChat.js`: تابع `updateCurrentUser(newUser)` اضافه شد:
+   - به‌روزرسانی `currentUserRef`
+   - `setSessionUserId` (defensive)
+   - `presence.update({ name, avatarIndex })` اگر کانال presence متصل باشد
+   - اضافه‌شدن به return object
+4. `App.jsx`: در `handleUserUpdate` علاوه بر `setAuthUser`، `chat.updateCurrentUser?.(user)` صدا زده می‌شود تا ref داخلی useChat همگام شود.
+5. `NotificationDropdown.jsx`: بررسی شد؛ `senderName` فقط برای نمایش است و مقایسه‌ی مالکیت انجام نمی‌دهد؛ تغییری لازم نبود.
+
+### 🧪 تست‌ها
+- `npm run build` → موفق (PWA precache ۹۱ ورودی).
+- ESLint روی فایل‌های تغییرکرده → فقط هشدارهای ازقبل‌موجود `uiPrefs` (App) و `clearTypingByUsername` (useChat)؛ خطای جدید ندارد.
+- سناریوهای منطقی:
+  - ۳ پیام بفرست → تغییر نام → همان پیام‌ها با ID همچنان «خودی» می‌مانند.
+  - پیام جدید بعد از تغییر نام → «خودی» با نام جدید.
+  - پیام کاربر دیگر → «دیگری» و نام درست.
+  - Reply به پیام خودی → preview درست.
+  - presence/typing/پیام optimistic بعد از تغییر نام با نام جدید همگام می‌شوند.
+
+### ⚠️ نکات مهم
+- پیام‌های خیلی قدیمی که `senderId` ندارند همچنان با fallback نام شناسایی می‌شوند؛ اگر نام عوض شود، این موارد legacy ممکن است مثل قبل دچار ابهام شوند. راه‌حل نهایی: backfill کردن `senderId` در دیتابیس.
+- پیام‌های تاریخی نام زمان ارسال را نگه می‌دارند؛ فقط پیام‌های جدید نام جدید را می‌گیرند (رفتار طبیعی). برای نمایش یکدست نام فعلی باید `senderId` را در نمایش به پروفایل کاربر resolve کرد.
+- deploy فرانت‌اند جدید لازم است؛ نسخه‌ی قدیمی همچنان name-based است.
+
 
 
 

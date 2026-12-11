@@ -179,6 +179,8 @@ function App() {
 
   const handleUserUpdate = (user, token) => {
     setAuthUser(user);
+    // استفاده‌ی useChat از ref داخلی، بعد از تغییر نام/آواتار هم به‌روز بماند
+    chat.updateCurrentUser?.(user);
     if (token) {
       saveAuthToken(token);
       setAblyAuthToken(token);

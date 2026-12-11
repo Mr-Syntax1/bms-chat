@@ -925,6 +925,30 @@ export function useChat() {
     closeAbly();
   }, [disconnectSocket]);
 
+  // همگام‌سازی کاربر جاری بعد از تغییر نام/آواتار در Settings، بدون reconnect
+  const updateCurrentUser = useCallback((newUser) => {
+    if (!newUser) return;
+
+    currentUserRef.current = {
+      ...(currentUserRef.current || {}),
+      ...newUser,
+    };
+
+    if (newUser.id) setSessionUserId(newUser.id);
+
+    try {
+      const channel = subscribeToPresence();
+      if (channel && (channel.state === 'attached' || channel.state === 'attaching')) {
+        channel.presence.update({
+          name: newUser.username,
+          avatarIndex: newUser.avatarIndex ?? null,
+        }).catch(() => {});
+      }
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
   useEffect(() => {
     disconnectRef.current = disconnectSocket;
   }, [disconnectSocket]);
@@ -1464,6 +1488,7 @@ export function useChat() {
     editMessage,
     reactToMessage,
     logout,
+    updateCurrentUser,
     setNotifications,
     setUnreadCount,
     setShowNotifications,

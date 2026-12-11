@@ -79,14 +79,17 @@ export default function Chat({ chat, user, onLogout }) {
 
   const handleReply = useCallback((msg) => {
     if (!msg) return;
+    const isMine = msg.senderId
+      ? String(msg.senderId) === String(user?.id)
+      : msg.sender === user?.username;
     setReplyingTo({
       id: msg.id,
       text: msg.text,
       fileName: msg.fileName,
       sender: msg.sender,
-      isMine: msg.sender === user?.username,
+      isMine,
     });
-  }, [user?.username]);
+  }, [user?.id, user?.username]);
 
   const cancelReply = useCallback(() => setReplyingTo(null), []);
 
