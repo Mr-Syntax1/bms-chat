@@ -1,13 +1,18 @@
 import { createClient } from '@ably/pubsub-device';
+import { handleSessionExpired } from './session';
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const AUTH_ENDPOINT = `${API_BASE}/api/ably/auth`;
+
+const MAX_ABLY_AUTH_FAILS = 3;
+let authFailCount = 0;
 
 let authToken = null;
 let authContext = {};
 
 export function setAblyAuthToken(token) {
   authToken = token;
+  if (!token) authFailCount = 0;
 }
 
 // زمینه‌ی درخواست توکن؛ سرور بر اساس آن capability محدود می‌سازد.
@@ -40,14 +45,33 @@ export const ably = createClient({
 
       if (!res.ok) {
         const errText = await res.text();
-        throw new Error(`Auth failed: ${res.status} - ${errText}`);
+        const err = new Error(`Auth failed: ${res.status} - ${errText}`);
+        err.status = res.status;
+        throw err;
       }
 
       const tokenRequest = await res.json();
+      authFailCount = 0;
 
       callback(null, tokenRequest);
     } catch (err) {
-      console.error('❌ [Ably v3] Auth callback error:', err);
+      const isAuthError = err?.status === 401 || err?.status === 403;
+
+      if (isAuthError) {
+        authFailCount += 1;
+        console.error(`❌ [Ably v3] Auth callback error (${authFailCount}/${MAX_ABLY_AUTH_FAILS}):`, err);
+      } else {
+        // خطای شبکه/شبکه‌ی موقت نباید کاربر را logout کند
+        authFailCount = 0;
+        console.error('❌ [Ably v3] Auth callback error:', err);
+      }
+
+      if (isAuthError && authFailCount >= MAX_ABLY_AUTH_FAILS) {
+        console.error('[Ably] Too many auth failures — closing and redirecting to login');
+        try { handleSessionExpired('ably-auth'); } catch { /* ignore */ }
+        try { ably.close(); } catch { /* ignore */ }
+      }
+
       callback(err);
     }
   },

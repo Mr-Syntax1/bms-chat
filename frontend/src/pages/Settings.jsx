@@ -5,6 +5,8 @@ import Avatar from '../components/Avatar';
 import { loadUiPrefs, saveUiPrefs } from '../lib/uiPrefs';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { authHeader } from '../lib/authToken';
+import { handleSessionExpired } from '../lib/session';
+import { getApiToken } from '../hooks/useChat';
 import { detectPushSupport } from '../lib/detectPushSupport';
 import IOSInstallGuide from '../components/IOSInstallGuide';
 import { pushSupported, subscribeToPush, unsubscribeFromPush, sendTestPush } from '../lib/pushNotifications';
@@ -66,11 +68,12 @@ function hexToHSL(H) {
 }
 
 async function api(path, { method = 'GET', body } = {}) {
+    const token = getApiToken();
     const res = await fetch(`${API_URL}${path}`, {
         method,
         credentials: 'include',
         headers: {
-            ...authHeader(),
+            ...(token ? { Authorization: `Bearer ${token}` } : authHeader()),
             ...(body ? { 'Content-Type': 'application/json' } : {}),
         },
         body: body ? JSON.stringify(body) : undefined,
@@ -82,6 +85,7 @@ async function api(path, { method = 'GET', body } = {}) {
         // بدنه خالی
     }
     if (!res.ok || data?.success === false) {
+        if (res.status === 401) handleSessionExpired('settings-401');
         throw new Error(data?.error || 'خطا در ارتباط با سرور');
     }
     return data;

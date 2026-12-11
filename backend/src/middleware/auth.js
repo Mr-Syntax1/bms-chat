@@ -3,6 +3,7 @@ import { User } from '../models/User.js';
 import { Room } from '../models/Room.js';
 import { Message } from '../models/Message.js';
 import { GroupCall } from '../models/GroupCall.js';
+import { RevokedToken } from '../models/RevokedToken.js';
 import { verifyToken } from '../utils/jwt.js';
 import { findMemberEntry } from '../utils/roomMembers.js';
 
@@ -29,12 +30,20 @@ async function resolveSession(req) {
   }
 
   let user;
+  let revoked = null;
   try {
-    user = await User.findById(decoded.id)
-      .select('username tokensValidAfter isActive banned')
-      .lean();
+    [user, revoked] = await Promise.all([
+      User.findById(decoded.id)
+        .select('username tokensValidAfter isActive banned')
+        .lean(),
+      decoded.jti ? RevokedToken.exists({ jti: decoded.jti }) : Promise.resolve(null),
+    ]);
   } catch {
     return { error: { status: 401, message: 'توکن نامعتبر است' } };
+  }
+
+  if (revoked) {
+    return { error: { status: 401, message: 'توکن باطل شده است' } };
   }
 
   if (!user) return { error: { status: 401, message: 'کاربر یافت نشد' } };

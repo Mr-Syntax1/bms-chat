@@ -2,21 +2,23 @@ import express from 'express';
 import bcrypt from 'bcryptjs';
 import { User } from '../models/User.js';
 import { Message } from '../models/Message.js';
-import { signToken } from '../utils/jwt.js';
-import { auth as authMiddleware } from '../middleware/auth.js';
+import { signToken, verifyToken } from '../utils/jwt.js';
+import { auth as authMiddleware, extractToken } from '../middleware/auth.js';
+import { RevokedToken } from '../models/RevokedToken.js';
 
 export const authRouter = express.Router();
 
 function resolveSameSite() {
-  const value = String(process.env.COOKIE_SAMESITE || 'lax').toLowerCase();
-  return ['lax', 'strict', 'none'].includes(value) ? value : 'lax';
+  const value = String(process.env.COOKIE_SAMESITE || 'none').toLowerCase();
+  return ['lax', 'strict', 'none'].includes(value) ? value : 'none';
 }
 
 const COOKIE_OPTS = {
   httpOnly: true,
   secure: true,
-  // پیش‌فرض Lax برای دفاع در برابر CSRF. اگر فرانت و بک روی دو سایتِ
-  // متفاوت هستند و احراز هویت کوکی لازم است، COOKIE_SAMESITE=none بگذارید.
+  // این پروژه cross-origin است؛ پیش‌فرض None است. برای استقرار same-site
+  // می‌توان COOKIE_SAMESITE=lax یا strict گذاشت. CSRF با Origin/Referer
+  // در middleware/csrf.js جداگانه دفاع می‌شود.
   sameSite: resolveSameSite(),
   path: '/',
   maxAge: 7 * 24 * 60 * 60 * 1000,
@@ -95,9 +97,35 @@ authRouter.post('/login', async (req, res) => {
 });
 
 // خروج
-authRouter.post('/logout', (req, res) => {
+// عمداً بدون authMiddleware است تا حتی با توکن منقضی/نامعتبر هم کوکی پاک شود.
+authRouter.post('/logout', async (req, res) => {
+  try {
+    const token = extractToken(req);
+    if (token) {
+      const decoded = verifyToken(token);
+      if (decoded?.jti) {
+        const expiresAt = decoded.exp
+          ? new Date(decoded.exp * 1000)
+          : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+        await RevokedToken.updateOne(
+          { jti: decoded.jti },
+          {
+            $setOnInsert: {
+              jti: decoded.jti,
+              userId: decoded.id,
+              expiresAt,
+            },
+          },
+          { upsert: true },
+        ).catch((err) => console.warn('[Auth] logout revoke failed:', err.message));
+      }
+    }
+  } catch (err) {
+    console.warn('[Auth] logout revoke error:', err?.message || err);
+  }
+
   clearTokenCookie(res);
-  res.json({ success: true });
+  res.json({ success: true, message: 'با موفقیت خارج شدید' });
 });
 
 // بررسی احراز هویت (برای persistence login)

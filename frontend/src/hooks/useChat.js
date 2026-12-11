@@ -19,6 +19,7 @@ import {
 } from '../lib/ably';
 import useNotificationStore from '../stores/notificationStore';
 import { saveAuthToken, clearAuthToken } from '../lib/authToken';
+import { handleSessionExpired, isSessionExpired, markSessionActive } from '../lib/session';
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -40,8 +41,13 @@ export function setChatNavigator(fn) {
 }
 
 export function setApiToken(token) {
-  authToken = token;
-  setAblyAuthToken(token);
+  authToken = token || null;
+  setAblyAuthToken(token || null);
+  if (token) markSessionActive();
+}
+
+export function getApiToken() {
+  return authToken;
 }
 
 export function setUnauthorizedHandler(fn) {
@@ -74,6 +80,13 @@ function redirectToOffline() {
 }
 
 export async function apiRequest(endpoint, options = {}) {
+  if (isSessionExpired()) {
+    const expiredErr = new Error('نشست شما منقضی شده است');
+    expiredErr.status = 401;
+    expiredErr.sessionExpired = true;
+    throw expiredErr;
+  }
+
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
 
@@ -119,8 +132,15 @@ export async function apiRequest(endpoint, options = {}) {
 
     if (!response.ok) {
       if (response.status === 401) {
+        setApiToken(null);
         clearAuthToken();
         if (unauthorizedHandler) unauthorizedHandler();
+        handleSessionExpired('401');
+        const err = new Error(data.error || 'نشست شما منقضی شده است');
+        err.status = 401;
+        err.data = data;
+        err.sessionExpired = true;
+        throw err;
       }
       const err = new Error(data.error || 'Request failed');
       err.status = response.status;
@@ -845,11 +865,12 @@ export function useChat() {
       return { success: true };
     } catch (err) {
       console.error('[Chat] Connect error:', err);
+      const sessionExpired = err?.status === 401 || err?.sessionExpired || isSessionExpired();
       if (!isStale()) {
         cleanupNotificationHandlers();
-        ably.close();
-        setError(err.message);
+        try { ably.close(); } catch { /* ignore */ }
         setConnected(false);
+        if (!sessionExpired) setError(err.message);
       }
       return { error: err.message };
     }
@@ -892,6 +913,7 @@ export function useChat() {
   const logout = useCallback(() => {
     disconnectSocket();
     setApiToken(null);
+    clearAuthToken();
   }, [disconnectSocket]);
 
   useEffect(() => {

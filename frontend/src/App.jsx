@@ -1,5 +1,5 @@
 import { setAblyAuthToken } from './lib/ably';
-import { setApiToken } from './hooks/useChat';
+import { setApiToken, getApiToken } from './hooks/useChat';
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { useState, useEffect, Component } from 'react';
 import Login from './components/Login';
@@ -22,6 +22,7 @@ import {
   saveAuthToken,
   clearAuthToken,
 } from './lib/authToken';
+import { setSessionExpiredHandler } from './lib/session';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -89,6 +90,15 @@ function App() {
   const [uiPrefs, setUiPrefs] = useState(loadUiPrefs);
   const { connectSocket, disconnectSocket } = chat;
 
+  // وقتی نشست منقضی/باطل می‌شود، state محلی و Ably کاملاً پاک شوند.
+  useEffect(() => {
+    setSessionExpiredHandler(() => {
+      try { chat.logout(); } catch { /* ignore */ }
+      setAuthUser(null);
+    });
+    return () => setSessionExpiredHandler(null);
+  }, [chat.logout]);
+
   useEffect(() => {
     applyUiPrefs(uiPrefs);
     return subscribeUiPrefs(setUiPrefs);
@@ -136,8 +146,10 @@ function App() {
       headers: storedToken ? { Authorization: `Bearer ${storedToken}` } : undefined,
     })
       .then((res) => {
-        if (res.status === 401) {
+        if (res.status === 401 || res.status === 403) {
           clearAuthToken();
+          setApiToken(null);
+          setAblyAuthToken(null);
           return null;
         }
         return res.ok ? res.json() : null;
@@ -184,10 +196,13 @@ function App() {
   };
 
   const handleLogout = async () => {
+    const token = getApiToken();
+
     try {
       await fetch(`${API_URL}/auth/logout`, {
         method: 'POST',
         credentials: 'include',
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       });
     } catch (err) {
       if (import.meta.env.DEV) console.warn('[Auth] Logout request failed:', err);
@@ -204,6 +219,11 @@ function App() {
     clearAuthToken();
     setApiToken(null);
     setAblyAuthToken(null);
+
+    // رفرش کامل تضمین می‌کند state و اتصال‌های قدیمی باقی نمانند.
+    if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
+      window.location.replace('/login');
+    }
   };
 
   if (authLoading) {
