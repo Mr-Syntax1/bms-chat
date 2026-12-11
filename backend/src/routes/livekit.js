@@ -2,6 +2,8 @@ import express from 'express';
 import { AccessToken } from 'livekit-server-sdk';
 import { liveKitRoomName } from '../utils/sanitizeRoomName.js';
 import { auth as requireAuth } from '../middleware/auth.js';
+import { Room } from '../models/Room.js';
+import { findMemberEntry } from '../utils/roomMembers.js';
 
 export const livekitRouter = express.Router();
 
@@ -26,6 +28,13 @@ livekitRouter.post('/token', requireAuth, async (req, res) => {
     const rawRoom = req.body?.roomName ?? req.body?.roomId;
     if (typeof rawRoom !== 'string' || !rawRoom.trim()) {
       return res.status(400).json({ error: 'نام اتاق لازم است' });
+    }
+
+    // فقط اعضای اتاق چت می‌توانند برای اتاق صوتی همان اتاق توکن بگیرند
+    const room = await Room.findOne({ name: rawRoom.trim() });
+    if (!room) return res.status(404).json({ error: 'اتاق پیدا نشد' });
+    if (!findMemberEntry(room, req.userId)) {
+      return res.status(403).json({ error: 'عضو این اتاق نیستید' });
     }
 
     // نام اتاق صوتی مستقل از اتاق چت است:

@@ -942,7 +942,7 @@ sequenceDiagram
 Registration and login hash passwords with bcrypt. JWT payloads contain user ID and username and expire after seven days. Auth cookies are `httpOnly`, `Secure`, `SameSite=None`, path `/`, and seven days; API clients may also send the returned token as a Bearer credential. Frontend restores the session through `GET /auth/me`.
 
 > [!NOTE]
-> Authentication is centralized in `backend/src/middleware/auth.js`. Protected routes verify the JWT, the user's existence, session revocation (`tokensValidAfter`) and, where relevant, room membership/role, message access or group-call participation. Ably tokens are scoped to the authenticated user's channels. Upload presigning requires authentication and validates room membership, MIME type, size and per-user quotas.
+> Authentication is centralized in `backend/src/middleware/auth.js`. Protected routes verify the JWT, the user's existence, session revocation (`tokensValidAfter`) and, where relevant, room membership/role, message access or group-call participation. Ably tokens are scoped to the authenticated user's channels. Upload presigning requires authentication and validates room membership, MIME type, size and per-user quotas. LiveKit voice tokens likewise require membership in the target room.
 
 Use HTTPS, least-privilege storage credentials, a unique JWT secret, and rotate any credential that may have been exposed. Express applies global/API and route-specific rate limits. Limit counters are in process memory; they are not shared between replicas. CORS permits built-in origins plus configured values. Do not treat CORS as authentication or authorization.
 
