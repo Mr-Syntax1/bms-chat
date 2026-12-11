@@ -4,9 +4,24 @@ const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const AUTH_ENDPOINT = `${API_BASE}/api/ably/auth`;
 
 let authToken = null;
+let authContext = {};
 
 export function setAblyAuthToken(token) {
   authToken = token;
+}
+
+// زمینه‌ی درخواست توکن؛ سرور بر اساس آن capability محدود می‌سازد.
+export function setAblyAuthContext(patch = {}) {
+  authContext = { ...authContext, ...patch };
+}
+
+export async function refreshAblyAuth(context = {}) {
+  setAblyAuthContext(context);
+  try {
+    await ably.auth.authorize();
+  } catch (err) {
+    console.error('❌ [Ably] authorize error:', err?.message || err);
+  }
 }
 
 export const ably = createClient({
@@ -20,6 +35,7 @@ export const ably = createClient({
           'Content-Type': 'application/json',
           ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
         },
+        body: JSON.stringify(authContext),
       });
 
       if (!res.ok) {
@@ -95,7 +111,8 @@ export function getNotificationChannelName(userId) {
 }
 
 export function getWebRTCChannelName(userId1, userId2) {
-  return pairChannelName('private:webrtc-', userId1, userId2);
+  const [x, y] = [String(userId1), String(userId2)].sort();
+  return assertValidChannelName(`private:webrtc:${x}:${y}`);
 }
 
 // کانال حضور سراسری: همه کاربران آنلاین در آن enter می‌کنند 

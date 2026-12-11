@@ -1,35 +1,13 @@
 import express from 'express';
 import { AccessToken } from 'livekit-server-sdk';
-import { verifyToken } from '../utils/jwt.js';
 import { liveKitRoomName } from '../utils/sanitizeRoomName.js';
+import { auth as requireAuth } from '../middleware/auth.js';
 
 export const livekitRouter = express.Router();
 
 // آخرین سد اعتبارسنجی پس از sanitize (نباید هرگز fail شود)
 const ROOM_RE = /^[A-Za-z0-9_.-]{1,120}$/;
 const TOKEN_TTL = '2h';
-
-// ---------------------------------------------------------------------------
-// احراز هویت با همان توکن JWT پروژه
-// ---------------------------------------------------------------------------
-function requireAuth(req, res, next) {
-  let token = null;
-  const header = req.headers.authorization;
-  if (header) {
-    const [scheme, value, ...rest] = header.split(' ');
-    if (scheme?.toLowerCase() === 'bearer' && value && rest.length === 0) token = value;
-  }
-  if (!token) token = req.cookies?.token || null;
-  if (!token) return res.status(401).json({ error: 'کاربر لاگین نیست' });
-
-  const decoded = verifyToken(token);
-  if (!decoded || decoded.id === undefined || decoded.id === null) {
-    return res.status(401).json({ error: 'توکن نامعتبر است' });
-  }
-
-  req.user = { id: String(decoded.id), username: decoded.username ?? 'Unknown' };
-  return next();
-}
 
 // ---------------------------------------------------------------------------
 // POST /api/livekit/token  { roomName, roomId }

@@ -1,10 +1,10 @@
 ﻿import express from 'express';
 import ably from '../config/ably.js';
-import { verifyToken } from '../utils/jwt.js';
 import { User } from '../models/User.js';
 import mongoose from 'mongoose';
 import { Room } from '../models/Room.js';
 import { GroupCall } from '../models/GroupCall.js';
+import { auth as requireAuth } from '../middleware/auth.js';
 
 export const callsRouter = express.Router();
 
@@ -24,31 +24,6 @@ const GROUP_RATE_WINDOW = 60 * 1000;
 const GROUP_RATE_MAX = 900;
 
 const deny = (res, status, message) => res.status(status).json({ error: message });
-
-// ---------------------------------------------------------------------------
-// احراز هویت
-// ---------------------------------------------------------------------------
-function requireAuth(req, res, next) {
-  let token = null;
-  const header = req.headers.authorization;
-  if (header) {
-    const [scheme, value, ...rest] = header.split(' ');
-    if (scheme?.toLowerCase() === 'bearer' && value && rest.length === 0) token = value;
-  }
-  if (!token) token = req.cookies?.token || null;
-  if (!token) return deny(res, 401, 'کاربر لاگین نیست');
-
-  try {
-    const decoded = verifyToken(token);
-    if (!decoded || decoded.id === undefined || decoded.id === null) {
-      return deny(res, 401, 'توکن نامعتبر است');
-    }
-    req.user = { id: String(decoded.id), username: decoded.username ?? 'Unknown' };
-    return next();
-  } catch {
-    return deny(res, 401, 'توکن نامعتبر یا منقضی است');
-  }
-}
 
 // ---------------------------------------------------------------------------
 // Rate limit
@@ -225,7 +200,8 @@ async function canCallUser(callerId, targetId) {
 function getWebRTCChannelName(id1, id2) {
   // مرتب‌سازی IDها تضمین می‌کند که کانال برای هر دو طرف یکسان باشد
   const sorted = [String(id1), String(id2)].sort();
-  return `private:webrtc-${sorted[0]}-${sorted[1]}`;
+  // بخش‌بندی با «:» تا capability بتواند با wildcard امن محدود شود
+  return `private:webrtc:${sorted[0]}:${sorted[1]}`;
 }
 
 // 👇 نام کانال اتاق (هم‌نام با encodeChannelPart فرانت‌اند) 👇

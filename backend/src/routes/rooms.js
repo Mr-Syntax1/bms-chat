@@ -3,7 +3,7 @@ import mongoose from 'mongoose';
 import { Room } from '../models/Room.js';
 import { User } from '../models/User.js';
 import { Message } from '../models/Message.js';
-import { verifyToken } from '../utils/jwt.js';
+import { auth as authMiddleware, optionalAuth } from '../middleware/auth.js';
 import {
   generateInviteCode,
   hashInviteCode,
@@ -20,41 +20,6 @@ const isDmName = (name) => typeof name === 'string' && name.startsWith('dm_');
 function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
-
-function extractToken(req) {
-  let token = req.cookies?.token;
-  if (!token && req.headers.authorization) {
-    const [scheme, ...rest] = req.headers.authorization.split(' ');
-    if (scheme.toLowerCase() === 'bearer' && rest.length === 1) token = rest[0];
-  }
-  return token;
-}
-
-// میدل‌ور احراز هویت با پشتیبانی از کوکی و هدر Bearer
-const authMiddleware = (req, res, next) => {
-  const token = extractToken(req);
-  if (!token) return res.status(401).json({ error: 'توکن یافت نشد' });
-
-  const decoded = verifyToken(token);
-  if (!decoded) return res.status(401).json({ error: 'توکن نامعتبر' });
-
-  req.userId = decoded.id;
-  req.username = decoded.username;
-  next();
-};
-
-// احراز هویت اختیاری (برای صفحه‌ی عمومی دعوت)
-const optionalAuth = (req, _res, next) => {
-  const token = extractToken(req);
-  if (token) {
-    const decoded = verifyToken(token);
-    if (decoded) {
-      req.userId = decoded.id;
-      req.username = decoded.username;
-    }
-  }
-  next();
-};
 
 function serializeMember(member) {
   const raw = member?.userId != null ? member.userId : member;

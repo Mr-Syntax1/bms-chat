@@ -3,6 +3,8 @@ import {
   getChannel,
   getRoomChannelName,
   publishEvent,
+  refreshAblyAuth,
+  setAblyAuthContext,
 } from '../lib/ably';
 import { apiRequest } from './useChat';
 import { authHeader } from '../lib/authToken';
@@ -646,6 +648,7 @@ export function useGroupWebRTC({ currentUser, connected = false, currentRoom = n
       }
     }
     callRef.current = null;
+    setAblyAuthContext({ callId: null });
 
     peersRef.current.forEach((entry) => {
       clearTimeout(entry.disconnectTimer);
@@ -764,6 +767,9 @@ export function useGroupWebRTC({ currentUser, connected = false, currentRoom = n
   async function openChannel(callId, room) {
     const existing = callRef.current;
     if (existing?.callId === callId) return;
+
+    // قبل از subscribe به کانال تماس، capability این تماس را بگیر
+    await refreshAblyAuth({ roomName: room, callId });
 
     // اگر کشِ TURN خالی است، قبل از ساخت نخستین peer connection گرمش می‌کنیم
     if (!getCachedTurnIceServers().length) await primeIceServers();

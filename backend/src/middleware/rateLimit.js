@@ -43,6 +43,7 @@ const EXEMPT_PATHS = [
   '/api/calls/group/active',
   '/api/calls/group/heartbeat',
   '/api/turn-credentials',
+  '/api/ably/auth',
   '/api/ably/token',
   '/socket.io',
 ];

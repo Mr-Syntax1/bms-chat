@@ -1,32 +1,10 @@
 import express from 'express';
 import { Notification } from '../models/Notification.js';
-import { verifyToken } from '../utils/jwt.js';
+import { auth } from '../middleware/auth.js';
 
 export const notificationsRouter = express.Router();
 
-// میدل‌ور احراز هویت با پشتیبانی از کوکی و هدر Bearer
-const authMiddleware = (req, res, next) => {
-  let token = req.cookies?.token;
-  
-  // اگر توکن در کوکی نبود، هدر Authorization را بررسی کن
-  if (!token && req.headers.authorization) {
-    const [scheme, ...rest] = req.headers.authorization.split(' ');
-    if (scheme.toLowerCase() === 'bearer' && rest.length === 1) {
-      token = rest[0];
-    }
-  }
-
-  if (!token) return res.status(401).json({ error: 'توکن یافت نشد' });
-
-  const decoded = verifyToken(token);
-  if (!decoded) return res.status(401).json({ error: 'توکن نامعتبر' });
-
-  req.userId = decoded.id;
-  req.username = decoded.username;
-  next();
-};
-
-notificationsRouter.use(authMiddleware);
+notificationsRouter.use(auth);
 
 notificationsRouter.get('/', async (req, res) => {
   try {

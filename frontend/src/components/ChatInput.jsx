@@ -81,7 +81,7 @@ function EmojiPickerFallback() {
 }
 
 /* ───────────────────────── کامپوننت اصلی ───────────────────────── */
-export default function ChatInput({ onSend, onTyping }) {
+export default function ChatInput({ onSend, onTyping, room = null }) {
   const [value, setValue] = useState('');
   const [isComposing, setIsComposing] = useState(false);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
@@ -228,11 +228,18 @@ export default function ChatInput({ onSend, onTyping }) {
   };
 
   const presignAndUpload = async (blobOrFile, fileName, fileType) => {
+    const mimeType = String(fileType || '').split(';')[0].trim().toLowerCase();
     const presignRes = await fetch(`${API_URL}/upload/presign`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeader() },
       credentials: 'include',
-      body: JSON.stringify({ fileName, fileType }),
+      body: JSON.stringify({
+        roomId: room || undefined,
+        roomName: room || undefined,
+        fileName,
+        fileType: mimeType,
+        fileSize: blobOrFile.size,
+      }),
     });
     if (presignRes.status === 429) {
       const data = await presignRes.json().catch(() => ({}));
@@ -241,15 +248,26 @@ export default function ChatInput({ onSend, onTyping }) {
       );
     }
     if (!presignRes.ok) throw new Error('خطا در ارتباط با سرور');
-    const { uploadUrl, headers, publicUrl } = await presignRes.json();
+    const { uploadUrl, headers, publicUrl, key } = await presignRes.json();
     if (!uploadUrl) throw new Error('لینک آپلود دریافت نشد');
 
     const uploadRes = await fetch(uploadUrl, {
       method: 'PUT',
       body: blobOrFile,
-      headers: headers || { 'Content-Type': fileType },
+      headers: headers || { 'Content-Type': mimeType },
     });
     if (!uploadRes.ok) throw new Error('آپلود ناموفق بود');
+
+    // ثبت تکمیل آپلود (best-effort؛ نباید ارسال پیام را متوقف کند)
+    if (key) {
+      fetch(`${API_URL}/upload/complete`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...authHeader() },
+        credentials: 'include',
+        body: JSON.stringify({ key }),
+      }).catch(() => {});
+    }
+
     return publicUrl;
   };
 

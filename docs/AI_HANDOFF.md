@@ -2399,5 +2399,102 @@ NPCها و دکورهای جنگل (چادر/سنگ/کنده) برخورد ند�
 - ESLint روی فایل‌های تغییرکرده → فقط خطا/هشدارهای ازقبل‌موجود (`ChatInput` setState-in-effect و هشدار useChat)؛ خطای جدیدی اضافه نشد.
 - سناریوهای مورد انتظار: ۵ رفرش پیاپی، ۱۰ پیام در دقیقه و یک تماس WebRTC نباید ۴۲۹ بدهند؛ ارسال پیام ۶۱ام در یک دقیقه باید ۴۲۹ با پیام دقیقه‌ای بدهد.
 
+## §۲۵. Security Hardening — محدودسازی Ably، امن‌سازی آپلود و یکدست‌سازی Auth
+
+### معماری واقعی پروژه (کشف‌شده در Phase 0)
+ساختار پروژه با فرضیات اولیه فرق داشت؛ `middleware/auth.js`، مدل‌های `RoomMember`/`Upload`/`Call` و فایل `frontend/src/lib/apiRequest.js` وجود نداشتند. ساختار واقعی:
+
+- **Backend:** Express 4 + Mongoose. مسیرها در `backend/src/routes/*` و mount در `backend/src/server.js`:
+  - `/auth` → `auth.js`
+  - `/upload` → `upload.js` (فقط `POST /upload/presign`)
+  - `/api/calls` → `calls.js` (سیگنالینگ ۱:۱ + تماس گروهی + بازی)
+  - `/api/rooms` → `rooms.js`
+  - `/api/ably` → `ably.js` (فقط `POST /api/ably/auth`)
+  - `/api/livekit` → `livekit.js`
+  - `/api/turn-credentials` → عمومی
+  - `/api/placements` → `placements.js` (GET عمومی، PUT/DELETE auth)
+  - `/api/push` → `push.js`
+  - `/api/messages` → `messages.js`
+  - `/api/notifications` → `notifications.js`
+- **مدل‌ها:** `User`، `Room` (اعضا به‌صورت subdocument با `userId`/`role`)، `Message`، `GroupCall`، `Notification`، `PushSubscription`، `CampPlacement`. عضویت اتاق مستقیماً داخل `Room.members` است، نه مدل جدا.
+- **Auth Flow:** توکن JWT با `{ id, username }` و انقضای ۷ روز (`utils/jwt.js`). توکن هم در کوکی httpOnly (`token`) و هم در هدر Bearer پذیرفته می‌شود. «خروج از همه دستگاه‌ها» با فیلد `User.tokensValidAfter` پیاده شده است. قبلاً هر route فایل خودش یک `authMiddleware` تکراری داشت و بسیاری از آن‌ها وجود کاربر و `tokensValidAfter` را بررسی نمی‌کردند.
+- **Ably Flow:** کلاینت در `frontend/src/lib/ably.js` با `authCallback` از `POST /api/ably/auth` توکن می‌گیرد. نام کانال‌ها:
+  - اتاق: `presence:room-<encodedRoomName>`
+  - DM: `private:dm-<sortedA>-<sortedB>`
+  - اعلان: `private:notifications-<userId>`
+  - حضور سراسری: `presence:online`
+  - تماس ۱:۱: قبلاً `private:webrtc-<sortedA>-<sortedB>` (تک‌سگمنت)
+  - تماس گروهی: `private:group-webrtc-<callId>`
+  - بازی کمپ: `game-state-<sanitizeRoomName>` و `game-presence-<sanitizeRoomName>`
+- **Upload Flow:** `ChatInput.jsx` → `POST /upload/presign` (فقط `{fileName, fileType}`) → `PUT` به S3 → `POST /api/messages/send` با `type:file`. ضبط صدا هم از همین مسیر استفاده می‌کند.
+- **Data Model:** `User → Room.members → Room → Message.room (name)`؛ فایل‌ها در S3 با key تصادفی در `uploads/<uuid>.<ext>`.
+
+### شکاف‌های امنیتی و ریسک
+1. **Ably `{"*": ["*"]}` (Critical):** هر کاربر احراز هویت‌شده می‌توانست به همه کانال‌ها subscribe/publish کند؛ از جمله DMهای دیگران، کانال اعلان قربانی و سیگنالینگ تماس‌ها. حتی می‌توانست اعلان/پیام جعلی منتشر کند.
+2. **`/upload/presign` بدون auth (Critical):** بدون احراز هویت، بدون بررسی عضویت اتاق، بدون allowlist نوع فایل، بدون سقف حجم و بدون سهمیه. مهاجم می‌توانست فایل دلخواه (حتی .exe) با حجم نامحدود روی باکِت عمومی آپلود کند؛ extension ورودی هم به key اضافه می‌شد.
+3. **Auth پراکنده (High):** middlewareهای تکراری، بدون بررسی وجود کاربر/`tokensValidAfter` در `messages`، `rooms`، `calls`، `ably`، `notifications`، `push`، `placements`، `livekit`؛ و endpointهای پیام (`react`، `mark-read`، `system`) عضویت اتاق را بررسی نمی‌کردند. `POST /messages/system` حتی اجازه می‌داد هر کاربر احراز‌شده در هر اتاق پیام سیستمی جعل کند.
+
+### تغییرات انجام‌شده
+
+#### ۱) محدودسازی Ably
+- فایل‌ها: `backend/src/routes/ably.js` (بازنویسی)، `frontend/src/lib/ably.js`، `frontend/src/hooks/useChat.js`، `frontend/src/hooks/useGroupWebRTC.js`، `backend/src/routes/calls.js`.
+- قبل: `capabilities = {"*": ["*"]}`.
+- بعد: capability بر اساس عضویت واقعی:
+  - `presence:online`: `subscribe/publish/presence`
+  - `private:notifications-<userId>`: `subscribe`
+  - برای هر اتاقی که کاربر عضو آن است: کانال اتاق + `game-state-*` + `game-presence-*`
+  - تماس ۱:۱: `private:webrtc:<userId>:*` و `private:webrtc:*:<userId>` (wildcard معتبر فقط سرِ سگمنت)
+  - تماس گروهی: فقط وقتی `callId` در درخواست باشد و کاربر عضو اتاق آن باشد
+- درخواست توکن پذیرای `roomId` (اعتبارسنجی سخت؛ غیرعضو → 403)، `roomName` و `callId` است.
+- برای اتاقی که کاربر بعد از اتصال join می‌کند، `refreshAblyAuth({ roomName })` توکن را دوباره می‌گیرد. برای تماس گروهی `refreshAblyAuth({ roomName, callId })` قبل از subscribe صدا زده می‌شود. چون wildcard داخل سگمنت در Ably پشتیبانی نمی‌شود، نام کانال ۱:۱ به `private:webrtc:<a>:<b>` تغییر کرد (frontend + backend هم‌زمان باید deploy شوند).
+- `EXEMPT_PATHS` در `rateLimit.js` برای مسیر واقعی `/api/ably/auth` اصلاح شد.
+
+#### ۲) امن‌سازی Upload
+- فایل‌ها: `backend/src/routes/upload.js` (بازنویسی)، `backend/src/models/Upload.js` (جدید)، `frontend/src/components/ChatInput.jsx`، `frontend/src/components/Chat.jsx`.
+- قبل: بدون auth، بدون عضویت، بدون نوع/حجم/سهمیه.
+- بعد:
+  - `auth` اجباری + بررسی عضویت اتاق (`roomId` یا `roomName`)
+  - allowlist دقیق MIME (تصویر/ویدیو/صدا/PDF/Word/TXT) و رد `.exe/.js/...`
+  - سقف حجم بر اساس نوع: تصویر ۱۰MB، ویدیو ۱۰۰MB، صدا ۵۰MB، PDF/Word ۲۰MB، متن ۱۰MB
+  - سهمیه: ۲۰ آپلود در ساعت و ۵۰ در روز (بر اساس مدل `Upload`)
+  - key امن `uploads/<roomObjectId>/<userId>_<timestamp>_<random>.<safeExt>` (بدون path traversal)
+  - ثبت intent در `Upload` با وضعیت `pending` و endpoint جدید `POST /upload/complete`
+  - URL presign با اعتبار ۱۰ دقیقه؛ `Content-Type` و `Content-Length` امضاشده‌اند و checksum خودکار SDK خاموش شد تا آپلود مرورگر نشکند
+  - `backend/src/config/s3.js` با `requestChecksumCalculation/responseChecksumValidation: 'WHEN_REQUIRED'`
+- فرانت‌اند اکنون `roomId/roomName/fileSize` می‌فرستد و بعد از PUT موفق، `complete` را best-effort صدا می‌زند.
+
+#### ۳) یکدست‌سازی Auth
+- فایل جدید: `backend/src/middleware/auth.js` با ۴ لایه:
+  1. `auth` / `optionalAuth`: JWT + وجود کاربر + `isActive/banned` (در صورت وجود فیلد) + `tokensValidAfter`، تنظیم `req.userId/req.username/req.token/req.user`
+  2. `requireRoomMember(...)` / `requireRoomAdmin(...)`: بررسی عضویت و نقش (`admin` > `member`) روی اتاق با نام یا ID
+  3. `requireMessageAccess`: وجود پیام + عضویت در اتاق پیام + `req.isMessageOwner`
+  4. `requireGroupCallParticipant`: وجود تماس + عضویت اتاق + شرکت‌کننده بودن
+- middlewareهای تکراری از `auth.js`، `rooms.js`، `messages.js`، `calls.js`، `livekit.js`، `notifications.js`، `push.js`، `placements.js` حذف و با middleware مشترک جایگزین شدند.
+- گاردها اضافه شدند:
+  - `/api/messages/edit`، `/delete`، `/react` → `requireMessageAccess`
+  - `/api/messages/system` → `requireRoomAdmin`
+  - `/api/messages/mark-read` و `/:roomId/read` → `requireRoomMember`
+- `/api/messages/send` مثل قبل برای اتاق عمومی auto-join می‌کند و برای خصوصی عضویت را الزامی می‌داند (سازگاری حفظ شد).
+
+### تست‌ها
+- `npm run build` در `frontend` → موفق (vite build + PWA precache ۹۱ ورودی).
+- `node --check` روی **تمام** فایل‌های `backend/src/**/*.js` → بدون خطا.
+- ESLint روی فایل‌های تغییرکرده → فقط خطای ازقبل‌موجود `ChatInput` (setState در effect) و هشدار `useChat`؛ خطای جدید اضافه نشد.
+- سناریوهای بررسی‌شده از نظر منطق:
+  - درخواست `roomId` اتاق خصوصی غیرعضو → 403؛ اتاق ناموجود → 404.
+  - کاربر غیرعضو هیچ capability برای DM/اتاق/اعلان دیگری دریافت نمی‌کند.
+  - presign بدون auth → 401؛ بدون room/type/size → 400؛ MIME غیرمجاز → 400؛ حجم بیش از سقف → 400؛ غیرعضو → 403؛ سهمیه → 429.
+  - ویرایش/حذف/ری‌اکشن پیام توسط غیرعضو → 403؛ ویرایش پیام دیگران → 403 (بررسی مالکیت موجود حفظ شد).
+  - توکن منقضی/باطل‌شده با `tokensValidAfter` → 401؛ کاربر حذف‌شده → 401.
+
+### نکات مهم و ریسک‌های باقی‌مانده (TODO)
+- **LiveKit:** `POST /api/livekit/token` فقط auth دارد و عضویت اتاق را بررسی نمی‌کند؛ هر کاربر احراز‌شده با دانستن نام اتاق می‌تواند توکن ورود بگیرد. پیشنهاد: بررسی عضویت با همان `requireRoomMember` (به‌دلیل ریسک تغییر رفتار فعلاً اعمال نشد).
+- **publish سمت کلاینت:** اعضای اتاق هنوز می‌توانند روی کانال اتاق publish کنند (لازمه‌ی typing) و کلاینت‌ها رویدادهای `new-message` را از سرور/کاربر تشخیص نمی‌دهند؛ توصیه: امضای سرور یا انتقال typing به کانال جداگانه.
+- **سقف ۲۰ آپلود/ساعت** ممکن است برای کاربران پرمصرف (پیام صوتی زیاد) محدودکننده باشد؛ در صورت نیاز مقدار را در `upload.js` تنظیم کنید.
+- تغییر نام کانال ۱:۱ به `private:webrtc:<a>:<b>` نیازمند deploy هم‌زمان فرانت و بک است؛ کلاینت‌های قدیمی کش‌شده تا refresh بعدی نمی‌توانند تماس ۱:۱ بگیرند.
+- `Upload` مدل جدید است و collection آن به‌صورت خودکار ساخته می‌شود؛ برای سهمیه‌ها به ایندکس `{userId, createdAt}` تکیه می‌کند.
+- فایل‌های آپلودشده همچنان از URL عمومی S3 خوانده می‌شوند (key تصادفی و غیرقابل حدس است، اما URL لو رفته قابل اشتراک است).
+
+
 
 

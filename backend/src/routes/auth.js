@@ -2,7 +2,8 @@ import express from 'express';
 import bcrypt from 'bcryptjs';
 import { User } from '../models/User.js';
 import { Message } from '../models/Message.js';
-import { signToken, verifyToken } from '../utils/jwt.js';
+import { signToken } from '../utils/jwt.js';
+import { auth as authMiddleware } from '../middleware/auth.js';
 
 export const authRouter = express.Router();
 
@@ -45,52 +46,6 @@ function serializeUser(user, { self = false } = {}) {
     };
   }
   return base;
-}
-
-// میدل‌ور احراز هویت با پشتیبانی از کوکی و هدر Bearer
-async function authMiddleware(req, res, next) {
-  try {
-    let token = req.cookies?.token;
-
-    // اگر توکن در کوکی نبود، هدر Authorization را بررسی کن
-    if (!token && req.headers.authorization) {
-      const [scheme, ...rest] = req.headers.authorization.split(' ');
-      if (scheme.toLowerCase() === 'bearer' && rest.length === 1) {
-        token = rest[0];
-      }
-    }
-
-    if (!token) {
-      return res.status(401).json({ error: 'توکن وجود ندارد' });
-    }
-
-    const decoded = verifyToken(token);
-    if (!decoded) {
-      return res.status(401).json({ error: 'توکن نامعتبر است' });
-    }
-
-    // کاربر باید هنوز وجود داشته باشد (مثلاً حساب حذف نشده باشد)
-    const user = await User.findById(decoded.id).select('username tokensValidAfter avatarIndex').lean();
-    if (!user) {
-      return res.status(401).json({ error: 'کاربر یافت نشد' });
-    }
-
-    // «خروج از همه دستگاه‌ها»: توکن‌های صادرشده قبل از این زمان باطل‌اند
-    if (user.tokensValidAfter) {
-      const validAfterSec = Math.floor(new Date(user.tokensValidAfter).getTime() / 1000);
-      if (validAfterSec > (decoded.iat ?? 0)) {
-        return res.status(401).json({ error: 'نشست شما منقضی شده است' });
-      }
-    }
-
-    req.userId = decoded.id;
-    req.username = user.username; // از دیتابیس؛ چون نام کاربری قابل تغییر است
-    req.token = token;
-    next();
-  } catch (err) {
-    console.error('[Auth/middleware] error:', err);
-    res.status(500).json({ error: 'خطای سرور' });
-  }
 }
 
 // ثبت‌نام

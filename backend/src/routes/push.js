@@ -1,25 +1,11 @@
 import express from 'express';
 import { PushSubscription } from '../models/PushSubscription.js';
-import { verifyToken } from '../utils/jwt.js';
 import { pushEnabled, sendPushToUser } from '../services/pushService.js';
+import { auth } from '../middleware/auth.js';
 
 export const pushRouter = express.Router();
 
-const authMiddleware = (req, res, next) => {
-  let token = req.cookies?.token;
-  if (!token && req.headers.authorization) {
-    const [scheme, ...rest] = req.headers.authorization.split(' ');
-    if (scheme.toLowerCase() === 'bearer' && rest.length === 1) token = rest[0];
-  }
-  if (!token) return res.status(401).json({ error: 'توکن یافت نشد' });
-  const decoded = verifyToken(token);
-  if (!decoded) return res.status(401).json({ error: 'توکن نامعتبر' });
-  req.userId = decoded.id;
-  req.username = decoded.username;
-  next();
-};
-
-pushRouter.use(authMiddleware);
+pushRouter.use(auth);
 
 // کلید عمومی VAPID برای subscribe سمت کلاینت (نیازی به لاگین ندارد ولی بی‌خطر است)
 pushRouter.get('/public-key', (req, res) => {

@@ -11,6 +11,8 @@ import {
   getNotificationChannelName,
   isChannelSubscribed,
   setAblyAuthToken,
+  setAblyAuthContext,
+  refreshAblyAuth,
   subscribeToPresence,
   unsubscribeFromPresence,
   getChannel,
@@ -662,6 +664,8 @@ export function useChat() {
   const activateRoom = useCallback(
     async (room) => {
       const prev = currentRoomRef.current;
+      // توکن Ably را قبل از subscribe با دسترسی همین اتاق تازه می‌کنیم
+      await refreshAblyAuth({ roomName: room });
       if (prev && prev !== room) {
         subscribeToRoom(room);
         teardownRoom(prev);
@@ -707,6 +711,7 @@ export function useChat() {
   const leaveCurrentRoomLocally = useCallback(() => {
     const room = currentRoomRef.current;
     if (room) teardownRoom(room);
+    setAblyAuthContext({ roomName: null, callId: null });
     currentRoomRef.current = null;
     setCurrentRoom(null);
     setMessages([]);
@@ -875,6 +880,7 @@ export function useChat() {
     currentUserRef.current = null;
     setSessionUserId(null);
     wasConnectedRef.current = false;
+    setAblyAuthContext({ roomName: null, callId: null });
 
     //  ably.close را به تعویق بینداز تا effect‌ها cleanup شوند
     closeTimerRef.current = setTimeout(() => {

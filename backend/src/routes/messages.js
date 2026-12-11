@@ -3,28 +3,14 @@ import { Message } from '../models/Message.js';
 import { Room } from '../models/Room.js';
 import { Notification } from '../models/Notification.js';
 import { User } from '../models/User.js';
-import { verifyToken } from '../utils/jwt.js';
 import ably from '../config/ably.js';
 import { notifyPushNewMessage, pushEnabled } from '../services/pushService.js';
 import { avatarUrlForIndex, resolveAvatarIndex } from '../utils/avatarUrl.js';
+import { auth, requireMessageAccess, requireRoomAdmin, requireRoomMember } from '../middleware/auth.js';
 
 export const messagesRouter = express.Router();
 
-const authMiddleware = (req, res, next) => {
-  let token = req.cookies?.token;
-  if (!token && req.headers.authorization) {
-    const [scheme, ...rest] = req.headers.authorization.split(' ');
-    if (scheme.toLowerCase() === 'bearer' && rest.length === 1) token = rest[0];
-  }
-  if (!token) return res.status(401).json({ error: 'توکن یافت نشد' });
-  const decoded = verifyToken(token);
-  if (!decoded) return res.status(401).json({ error: 'توکن نامعتبر' });
-  req.userId = decoded.id;
-  req.username = decoded.username;
-  next();
-};
-
-messagesRouter.use(authMiddleware);
+messagesRouter.use(auth);
 
 // Channel naming helpers matching frontend/src/lib/ably.js exactly
 const MAX_CHANNEL_LENGTH = 164;
@@ -192,7 +178,7 @@ messagesRouter.post('/send', async (req, res) => {
   }
 });
 
-messagesRouter.post('/edit', async (req, res) => {
+messagesRouter.post('/edit', requireMessageAccess, async (req, res) => {
   try {
     const { messageId, newText } = req.body;
     const message = await Message.findById(messageId);
@@ -225,7 +211,7 @@ messagesRouter.post('/edit', async (req, res) => {
   }
 });
 
-messagesRouter.post('/delete', async (req, res) => {
+messagesRouter.post('/delete', requireMessageAccess, async (req, res) => {
   try {
     const { messageId, deleteForEveryone } = req.body;
     const message = await Message.findById(messageId);
@@ -253,7 +239,7 @@ messagesRouter.post('/delete', async (req, res) => {
   }
 });
 
-messagesRouter.post('/react', async (req, res) => {
+messagesRouter.post('/react', requireMessageAccess, async (req, res) => {
   try {
     const { messageId, emoji } = req.body;
     if (!messageId || !emoji) return res.status(400).json({ error: 'اطلاعات ناقص است.' });
@@ -297,7 +283,7 @@ messagesRouter.post('/react', async (req, res) => {
   }
 });
 
-messagesRouter.post('/system', async (req, res) => {  try {
+messagesRouter.post('/system', requireRoomAdmin({ field: 'body.room' }), async (req, res) => {  try {
     const { room, text } = req.body;
     if (!room || !text) return res.status(400).json({ error: 'اطلاعات ناقص است.' });
 
@@ -354,7 +340,7 @@ async function markRoomMessagesRead(roomName, userId, messageIds = []) {
   return updateResult.modifiedCount;
 }
 
-messagesRouter.post('/mark-read', async (req, res) => {
+messagesRouter.post('/mark-read', requireRoomMember({ field: 'body.roomName' }), async (req, res) => {
   try {
     const { roomName, messageIds } = req.body;
     const userId = req.userId;
@@ -374,7 +360,7 @@ messagesRouter.post('/mark-read', async (req, res) => {
 });
 
 // علامت‌زدن همه‌ی پیام‌های خوانده‌نشده‌ی یک اتاق به‌عنوان خوانده‌شده
-messagesRouter.post('/:roomId/read', async (req, res) => {
+messagesRouter.post('/:roomId/read', requireRoomMember({ field: 'params.roomId' }), async (req, res) => {
   try {
     const roomName = req.params.roomId;
     const userId = req.userId;

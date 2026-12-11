@@ -461,7 +461,7 @@ export default function Chat({ chat, user, onLogout }) {
 
                 <div className="shrink-0">
                   <ReplyBar replyTo={replyingTo} onCancel={cancelReply} />
-                  <ChatInput onSend={handleSend} onTyping={setTyping} />
+                  <ChatInput onSend={handleSend} onTyping={setTyping} room={currentRoom} />
                 </div>
               </>
             ) : (

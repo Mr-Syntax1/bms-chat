@@ -1,7 +1,7 @@
 import express from 'express';
 import { CampPlacement } from '../models/CampPlacement.js';
-import { verifyToken } from '../utils/jwt.js';
 import { sanitizeRoomName } from '../utils/sanitizeRoomName.js';
+import { auth as authMiddleware } from '../middleware/auth.js';
 
 // ---------------------------------------------------------------------------
 // چیدمان پایدار کمپ (فاز ۴)
@@ -17,24 +17,6 @@ export const placementsRouter = express.Router();
 
 const MAX_ITEMS = 120;
 const MAX_ROOM_NAME = 100;
-
-function extractToken(req) {
-  let token = req.cookies?.token;
-  if (!token && req.headers.authorization) {
-    const [scheme, ...rest] = req.headers.authorization.split(' ');
-    if (scheme.toLowerCase() === 'bearer' && rest.length === 1) token = rest[0];
-  }
-  return token;
-}
-
-const authMiddleware = (req, res, next) => {
-  const token = extractToken(req);
-  if (!token) return res.status(401).json({ error: 'توکن یافت نشد' });
-  const decoded = verifyToken(token);
-  if (!decoded) return res.status(401).json({ error: 'توکن نامعتبر' });
-  req.userId = decoded.id;
-  next();
-};
 
 // اعتبارسنجی آیتم ورودی — هیچ فیلد اضافه‌ای ذخیره نمی‌شود
 function sanitizeItems(list) {
