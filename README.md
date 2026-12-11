@@ -428,11 +428,11 @@ The browser talks to the Cloudflare origin. The Worker serves `frontend/dist` an
 2. Create a new Ably application in your own account.
 3. Create or copy an API key from the application's keys page.
 4. Configure the backend environment variable `ABLY_API_KEY` in Suga. Keep it server-side only.
-5. The frontend authenticates by calling `POST /api/ably/auth`. That route requires the app JWT and returns a short-lived Ably token request with `clientId` set to the user ID. The browser SDK uses this to connect; no Ably API key is placed in client code.
+5. The frontend authenticates by calling `POST /api/ably/auth`. That route requires the app JWT and returns a short-lived Ably token request with `clientId` set to the user ID and capabilities limited to the user's own rooms, DMs, notifications, calls and game channels. The browser SDK uses this to connect; no Ably API key is placed in client code.
 6. Confirm the browser is using your Ably application by checking the Ably dashboard's connection/message activity while testing.
 
 > [!WARNING]
-> `ABLY_API_KEY` is private and must never appear in a `VITE_` variable or frontend build. The current backend token route grants wildcard Ably channel capabilities (`"*": ["*"]`); treat it as an existing implementation limitation and harden it before exposing an instance to untrusted users.
+> `ABLY_API_KEY` is private and must never appear in a `VITE_` variable or frontend build. The backend issues scoped Ably tokens for the authenticated user's channels; it does not grant wildcard channel access.
 
 ### 6.4 MongoDB Atlas — Database
 
@@ -475,7 +475,7 @@ The browser talks to the Cloudflare origin. The Worker serves `frontend/dist` an
 9. Verify by uploading a small file in the deployed app. Check the presign response, the direct `PUT` result, and that the returned `publicUrl` loads in a browser.
 
 > [!NOTE]
-> The upload presign route is not protected by authentication middleware. It is a known implementation limitation. Do not put high-value credentials in a publicly writable bucket, and harden the endpoint before opening an instance to the public.
+> Upload presigning requires the application JWT and membership in the target room. The backend also enforces an allowed MIME list, per-type size limits, per-user hourly/daily quotas, random storage keys and signed `Content-Type`/`Content-Length` headers.
 
 ### 6.6 Hugging Face — TURN Credential Integration
 
@@ -822,7 +822,7 @@ The backend connects to MongoDB before it starts listening, attempts a best-effo
 
 ## 15. Database Setup
 
-MongoDB is mandatory. Use an available local MongoDB service or Atlas and configure `MONGODB_URI`. Mongoose models create/use collections for `User`, `Room`, `Message`, `Notification`, `PushSubscription`, `GroupCall` and `CampPlacement`. Startup runs a legacy room membership migration.
+MongoDB is mandatory. Use an available local MongoDB service or Atlas and configure `MONGODB_URI`. Mongoose models create/use collections for `User`, `Room`, `Message`, `Notification`, `PushSubscription`, `GroupCall`, `CampPlacement` and `Upload`. Startup runs a legacy room membership migration.
 
 ```mermaid
 erDiagram
@@ -888,9 +888,9 @@ All routes are mounted in `backend/src/server.js`. Protected routes accept the `
 | `/api/turn-credentials` | `GET /` |
 | `/api/push` | `GET /public-key`, `/status`; `POST /subscribe`, `/unsubscribe`, `/test` |
 | `/api/placements` | `GET /:roomName`, `PUT /:roomName`, `DELETE /:roomName` |
-| `/upload` | `POST /presign` |
+| `/upload` | `POST /presign`, `/complete` |
 
-Message history is returned from room join and DM-open operations; no dedicated message-history GET endpoint exists in this backend. Upload presigning is not protected by the auth middleware in the route. Check backend source for payload fields and response details before writing an API client.
+Message history is returned from room join and DM-open operations; no dedicated message-history GET endpoint exists in this backend. Upload presigning requires authentication, room membership and file validation; call `/upload/complete` after a successful direct PUT. Check backend source for payload fields and response details before writing an API client.
 
 ## 19. Real-time Communication Architecture
 
@@ -941,8 +941,8 @@ sequenceDiagram
 
 Registration and login hash passwords with bcrypt. JWT payloads contain user ID and username and expire after seven days. Auth cookies are `httpOnly`, `Secure`, `SameSite=None`, path `/`, and seven days; API clients may also send the returned token as a Bearer credential. Frontend restores the session through `GET /auth/me`.
 
-> [!WARNING]
-> Security-sensitive implementation notes for operators: backend auth middleware behavior is not uniform across all route files; some routes verify JWT cryptographically without the auth router's database/revocation check. The Ably token route currently grants wildcard channel capabilities. Some message/call endpoints have authorization checks that are narrower or less consistent than room membership; the upload presign endpoint is unauthenticated. These are implementation limitations, not security guarantees. Review and harden before exposing a production instance to untrusted users.
+> [!NOTE]
+> Authentication is centralized in `backend/src/middleware/auth.js`. Protected routes verify the JWT, the user's existence, session revocation (`tokensValidAfter`) and, where relevant, room membership/role, message access or group-call participation. Ably tokens are scoped to the authenticated user's channels. Upload presigning requires authentication and validates room membership, MIME type, size and per-user quotas.
 
 Use HTTPS, least-privilege storage credentials, a unique JWT secret, and rotate any credential that may have been exposed. Express applies global/API and route-specific rate limits. Limit counters are in process memory; they are not shared between replicas. CORS permits built-in origins plus configured values. Do not treat CORS as authentication or authorization.
 
