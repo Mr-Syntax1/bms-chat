@@ -1,18 +1,32 @@
 import { createClient } from '@ably/pubsub-device';
-import { handleSessionExpired } from './session';
+import { handleSessionExpired } from './session.js';
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const AUTH_ENDPOINT = `${API_BASE}/api/ably/auth`;
 
 const MAX_ABLY_AUTH_FAILS = 3;
 let authFailCount = 0;
+let ablyShutdown = false;
 
 let authToken = null;
 let authContext = {};
 
 export function setAblyAuthToken(token) {
   authToken = token;
-  if (!token) authFailCount = 0;
+  // فقط با ورود/توکن جدید شمارنده و shutdown ریست می‌شوند.
+  // پاک‌شدن توکن (logout) نباید شمارنده را صفر کند، وگرنه حلقه‌ی 401
+  // دوباره از صفر شروع می‌شود.
+  if (token) {
+    authFailCount = 0;
+    ablyShutdown = false;
+  }
+}
+
+// بستن قطعی کلاینت Ably. بعد از logout/expiry صدا زده می‌شود تا SDK دیگر
+// authCallback و درخواست /api/ably/auth را تکرار نکند.
+export function closeAbly() {
+  ablyShutdown = true;
+  try { ably.close(); } catch { /* ignore */ }
 }
 
 // زمینه‌ی درخواست توکن؛ سرور بر اساس آن capability محدود می‌سازد.
@@ -31,6 +45,12 @@ export async function refreshAblyAuth(context = {}) {
 
 export const ably = createClient({
   authCallback: async (tokenParams, callback) => {
+    // اگر کلاینت عمداً بسته شده (logout/expiry) هرگز درخواست auth جدید نزن.
+    if (ablyShutdown) {
+      callback(new Error('Ably client closed'));
+      return;
+    }
+
     try {
 
       const res = await fetch(AUTH_ENDPOINT, {
@@ -52,6 +72,7 @@ export const ably = createClient({
 
       const tokenRequest = await res.json();
       authFailCount = 0;
+      ablyShutdown = false;
 
       callback(null, tokenRequest);
     } catch (err) {
@@ -68,8 +89,8 @@ export const ably = createClient({
 
       if (isAuthError && authFailCount >= MAX_ABLY_AUTH_FAILS) {
         console.error('[Ably] Too many auth failures — closing and redirecting to login');
+        closeAbly();
         try { handleSessionExpired('ably-auth'); } catch { /* ignore */ }
-        try { ably.close(); } catch { /* ignore */ }
       }
 
       callback(err);

@@ -2561,9 +2561,90 @@ NPCها و دکورهای جنگل (چادر/سنگ/کنده) برخورد ند�
 ### نکات مهم و ریسک‌های باقی‌مانده
 - فایل‌ها همچنان از URL عمومی S3 خوانده می‌شوند؛ این فاز فقط تضمین می‌کند `fileUrl` از presign معتبر خودمان باشد، اما دسترسی عمومی فایل‌ها/اسکن بدافزار را حل نمی‌کند.
 - `pending` در اعتبارسنجی پذیرفته می‌شود تا race بین `complete` و `send` پیام را نشکند؛ برای سخت‌گیری کامل می‌توان `complete` را الزامی کرد.
-- تغییر `SameSite` پیش‌فرض به `lax` برای استقرار cross-site مستقیم نیازمند `COOKIE_SAMESITE=none` است.
+- پیش‌فرض `SameSite` برای استقرار cross-origin روی `none` تنظیم شد؛ برای استقرار same-site می‌توان `COOKIE_SAMESITE=lax` گذاشت.
 - NoSQL sanitize روی نام‌هایی که با `$` شروع می‌شوند سخت‌گیرانه است؛ اگر چنین نام اتاقی لازم شد، allowlist دقیق‌تر جایگزین شود.
 - `domain`/HTTPS/CORS باکت و `S3_ENDPOINT` باید در محیط واقعی تست شوند؛ تست‌های این محیط بدون DB/S3 واقعی انجام شده‌اند.
+
+## §۲۷. فیکس Logout و Token Expiration + حلقه‌ی Ably
+
+### 🐞 مشکلات
+1. بعد از logout، با رفرش دوباره نشست برقرار می‌شد.
+2. با منقضی/باطل‌شدن توکن، درخواست‌ها و Ably بی‌نهایت retry می‌کردند.
+3. هیچ redirect به `/login` و پاک‌سازی کامل state انجام نمی‌شد.
+4. Ably با توکن منقضی/پاک‌شده مدام reconnect می‌کرد و `/api/ably/auth` با `توکن یافت نشد` flood می‌شد.
+
+### 🔍 ریشه‌ی واقعی (بررسی‌شده)
+- `POST /auth/logout` فقط کوکی را پاک می‌کرد و JWT را باطل نمی‌کرد؛ اگر پاک‌شدن کوکی cross-origin رد می‌شد، توکن ۷روزه معتبر می‌ماند.
+- `apiRequest` در `hooks/useChat.js` (نه `lib/apiRequest.js`) در 401 فقط localStorage را پاک می‌کرد؛ توکن درون‌حافظه و Ably پاک نمی‌شد و `unauthorizedHandler` هم هیچ‌جا register نشده بود.
+- `App` هنگام 401 در `/auth/me` فقط `clearAuthToken()` را صدا می‌زد، نه `setApiToken(null)`/`setAblyAuthToken(null)`.
+- `lib/ably.js` سقف retry نداشت. حتی بعد از افزودن سقف، دو باگ باقی مانده بود:
+  1. `setAblyAuthToken(null)` شمارنده را صفر می‌کرد؛ logout دوباره حلقه را از صفر شروع می‌کرد.
+  2. `ably.close()` فقط با تأخیر ۱۰۰ms در `disconnectSocket` اجرا می‌شد و ممکن بود redirect/refresh قبل از آن رخ دهد؛ هیچ flag قطعی برای توقف authCallback وجود نداشت.
+- پیش‌فرض `SameSite` در فاز ۲۶ روی `lax` بود، در حالی که فرانت و بک cross-origin هستند و کوکی باید `SameSite=None; Secure` باشد. پیام `{"error":"توکن یافت نشد"}` از `middleware/auth.js` می‌آید (نه لزوماً `tokensValidAfter`) و چون بعد از logout توکن/کوکی وجود ندارد، 401 تکرار می‌شد.
+
+### 🔧 تغییرات
+
+#### 1) ابطال واقعی توکن در logout
+- `utils/jwt.js`: هر توکن یک `jti` یکتا گرفت (`crypto.randomUUID`).
+- مدل جدید `models/RevokedToken.js` با `jti` یکتا و TTL روی `expiresAt`.
+- `middleware/auth.js`: علاوه بر `tokensValidAfter`، وجود `jti` در `RevokedToken` را هم بررسی می‌کند (`توکن باطل شده است`).
+- `routes/auth.js` → `POST /logout`: بدون auth اجباری (تا با توکن منقضی هم کار کند) توکن را از Bearer/کوکی می‌خواند، `jti` را revoke می‌کند، کوکی را پاک می‌کند.
+- توکن‌های قدیمی بدون `jti` قابل ابطال تک‌توکنی نیستند؛ برای آن‌ها کوکی پاک می‌شود و در صورت نیاز `logout-all`/`tokensValidAfter` پوشش می‌دهد.
+
+#### 2) مدیریت سراسری Session Expired
+- فایل جدید `frontend/src/lib/session.js`:
+  - `handleSessionExpired`: پاک‌کردن `bms.authToken` + کلیدهای قدیمی، صدا زدن cleanup، و `window.location.replace('/login')`.
+  - flag سراسری برای جلوگیری از چند redirect هم‌زمان.
+  - در `/login`, `/register`, `/offline` ریدایرکت نمی‌کند و اجازه‌ی ورود مجدد می‌دهد.
+  - `markSessionActive`/`isSessionExpired`.
+- `useChat.js`:
+  - `setApiToken(token)` در توکن معتبر، session را active می‌کند.
+  - `getApiToken()` برای ارسال Bearer در logout.
+  - در 401: `setApiToken(null)` + `clearAuthToken()` + `closeAbly()` + `handleSessionExpired('401')` و throw خطای `sessionExpired` (بدون loop).
+  - `connectSocket` در 401 دیگر فقط خطا نشان نمی‌دهد؛ `closeAbly()` می‌کند.
+- `App.jsx`:
+  - handler سراسری session-expired ثبت می‌کند (`chatLogout` + `setAuthUser(null)`).
+  - در 401/403 اولیه، `setApiToken(null)`/`setAblyAuthToken(null)` را هم پاک می‌کند.
+  - `handleLogout` توکن Bearer را هم می‌فرستد (تا حتی اگر کوکی cross-origin نرسد، backend بتواند revoke کند) و در پایان `closeAbly()` + `window.location.replace('/login')`.
+- `Settings.jsx`: API محلی 401 را به session-expired وصل می‌کند و درخواست‌ها را با توکن درون‌حافظه (نه فقط localStorage) می‌فرستد.
+
+#### 3) بستن قطعی Ably و کنترل Retry (فیکس نهایی حلقه)
+- `lib/ably.js`:
+  - `ablyShutdown` و `closeAbly()` اضافه شد؛ `closeAbly()` بلافاصله `ably.close()` می‌زند.
+  - `setAblyAuthToken(token)` فقط با توکن **truthy** شمارنده و `ablyShutdown` را ریست می‌کند. `setAblyAuthToken(null)` دیگر شمارنده را صفر نمی‌کند.
+  - `authCallback` در ابتدا اگر `ablyShutdown` باشد بدون هیچ fetch ای خطا برمی‌گرداند.
+  - خطاهای 401/403 شمارش می‌شوند (حداکثر ۳)؛ بعد از ۳: `closeAbly()` + `handleSessionExpired('ably-auth')`.
+  - موفقیت/auth جدید: `authFailCount=0` و `ablyShutdown=false`.
+  - خطاهای شبکه‌ای موقت شمارنده را ریست می‌کنند و باعث logout نمی‌شوند.
+- `useChat.logout` و `App.handleLogout` و مسیر 401 در `apiRequest` و `connectSocket` همه `closeAbly()` را فوری صدا می‌زنند.
+- `connectSocket` بعد از `/auth/me` موفق، `setApiToken(me.token)` را صدا می‌زند تا `ablyShutdown` در ورود مجدد ریست شود.
+
+#### 4) کوکی و SameSite
+- `routes/auth.js`: پیش‌فرض `COOKIE_SAMESITE` به `none` تغییر کرد (cross-origin)؛ `lax/strict` برای same-site.
+- `backend/.env`: `COOKIE_SAMESITE=none`، `FRONTEND_URL`، `BACKEND_URL` و CORS شامل `bms-chat.borhan13.workers.dev`.
+- `backend/.env.example` و `README.md`/`READMEFA.md` به‌روزرسانی شدند.
+- CSRF همچنان با Origin/Referer در `middleware/csrf.js` فعال است؛ `SameSite=None` جایگزین آن نیست.
+
+### 🧪 تست‌ها
+- `node --check` روی تمام `backend/src/**/*.js` → بدون خطا.
+- import ماژول‌های جدید auth (`RevokedToken`, `middleware/auth`, `routes/auth`) → موفق.
+- تست JWT/revocation با mock:
+  - توکن دارای `jti` → yes
+  - توکن معتبر → next
+  - توکن در `RevokedToken` → 401 «توکن باطل شده است»
+- تست `session.js` با mock:
+  - در `/chat`: پاک‌شدن storage + redirect به `/login` + `expired=true`
+  - در `/login`: بدون redirect + `expired=false`
+- `npm run build` فرانت‌اند → موفق (PWA precache ۹۱ ورودی).
+- ESLint: فقط خطا/هشدار ازقبل‌موجود (`ChatInput`, `useChat`, `Settings`, `uiPrefs` در App)؛ خطای جدیدی از این فاز نیست.
+
+### ⚠️ نکات مهم
+- **Deploy:** حتماً build جدید فرانت‌اند deploy شود؛ نسخه‌ی کش‌شده‌ی قدیمی همان حلقه را دارد. باگی که گزارش شد در build قبلی/کهنه قابل بازتولید است.
+- `RevokedToken` یک کوئری DB اضافه در مسیر auth دارد؛ ایندکس `jti` و TTL آن را کنترل می‌کند.
+- توکن‌های صادرشده قبل از این فاز `jti` ندارند و فقط با پاک‌شدن کوکی/`logout-all` باطل می‌شوند.
+- اگر هنگام logout شبکه قطع باشد، درخواست revoke به سرور نمی‌رسد؛ کلاینت همچنان state محلی و Ably را می‌بندد و redirect می‌کند.
+- استقرار این فاز باید هم‌زمان فرانت و بک باشد.
+- منابع cross-origin باید در `CORS_ORIGIN` یا allowlist پیش‌فرض باشند.
 
 
 

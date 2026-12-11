@@ -1,4 +1,4 @@
-import { setAblyAuthToken } from './lib/ably';
+import { setAblyAuthToken, closeAbly } from './lib/ably';
 import { setApiToken, getApiToken } from './hooks/useChat';
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { useState, useEffect, Component } from 'react';
@@ -88,16 +88,16 @@ function App() {
   const [authLoading, setAuthLoading] = useState(true);
   const chat = useChat();
   const [uiPrefs, setUiPrefs] = useState(loadUiPrefs);
-  const { connectSocket, disconnectSocket } = chat;
+  const { connectSocket, disconnectSocket, logout: chatLogout } = chat;
 
   // وقتی نشست منقضی/باطل می‌شود، state محلی و Ably کاملاً پاک شوند.
   useEffect(() => {
     setSessionExpiredHandler(() => {
-      try { chat.logout(); } catch { /* ignore */ }
+      try { chatLogout(); } catch { /* ignore */ }
       setAuthUser(null);
     });
     return () => setSessionExpiredHandler(null);
-  }, [chat.logout]);
+  }, [chatLogout]);
 
   useEffect(() => {
     applyUiPrefs(uiPrefs);
@@ -219,6 +219,7 @@ function App() {
     clearAuthToken();
     setApiToken(null);
     setAblyAuthToken(null);
+    closeAbly();
 
     // رفرش کامل تضمین می‌کند state و اتصال‌های قدیمی باقی نمانند.
     if (typeof window !== 'undefined' && window.location.pathname !== '/login') {

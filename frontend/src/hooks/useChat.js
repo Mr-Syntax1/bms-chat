@@ -13,6 +13,7 @@ import {
   setAblyAuthToken,
   setAblyAuthContext,
   refreshAblyAuth,
+  closeAbly,
   subscribeToPresence,
   unsubscribeFromPresence,
   getChannel,
@@ -134,6 +135,7 @@ export async function apiRequest(endpoint, options = {}) {
       if (response.status === 401) {
         setApiToken(null);
         clearAuthToken();
+        closeAbly();
         if (unauthorizedHandler) unauthorizedHandler();
         handleSessionExpired('401');
         const err = new Error(data.error || 'نشست شما منقضی شده است');
@@ -850,6 +852,8 @@ export function useChat() {
       const me = await apiRequest('/auth/me');
       if (isStale()) return { success: false, stale: true };
       if (!me.user) throw new Error('احراز هویت انجام نشد');
+      // توکن معتبر => ریست شمارنده/shutdown Ably
+      if (me.token) setApiToken(me.token);
       currentUserRef.current = me.user;
       // قبل از هر subscribe/presence، ref را در state هم منعکس کن
       setSessionUserId(me.user.id);
@@ -868,7 +872,11 @@ export function useChat() {
       const sessionExpired = err?.status === 401 || err?.sessionExpired || isSessionExpired();
       if (!isStale()) {
         cleanupNotificationHandlers();
-        try { ably.close(); } catch { /* ignore */ }
+        if (sessionExpired) {
+          closeAbly();
+        } else {
+          try { ably.close(); } catch { /* ignore */ }
+        }
         setConnected(false);
         if (!sessionExpired) setError(err.message);
       }
@@ -914,6 +922,7 @@ export function useChat() {
     disconnectSocket();
     setApiToken(null);
     clearAuthToken();
+    closeAbly();
   }, [disconnectSocket]);
 
   useEffect(() => {
