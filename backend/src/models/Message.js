@@ -26,6 +26,10 @@ const messageSchema = new mongoose.Schema({
     fileUrl: {
         type: String
     },
+    fileKey: {
+        type: String,
+        default: null
+    },
     fileName: {
         type: String
     },

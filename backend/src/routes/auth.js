@@ -7,10 +7,17 @@ import { auth as authMiddleware } from '../middleware/auth.js';
 
 export const authRouter = express.Router();
 
+function resolveSameSite() {
+  const value = String(process.env.COOKIE_SAMESITE || 'lax').toLowerCase();
+  return ['lax', 'strict', 'none'].includes(value) ? value : 'lax';
+}
+
 const COOKIE_OPTS = {
   httpOnly: true,
   secure: true,
-  sameSite: 'none',
+  // پیش‌فرض Lax برای دفاع در برابر CSRF. اگر فرانت و بک روی دو سایتِ
+  // متفاوت هستند و احراز هویت کوکی لازم است، COOKIE_SAMESITE=none بگذارید.
+  sameSite: resolveSameSite(),
   path: '/',
   maxAge: 7 * 24 * 60 * 60 * 1000,
 };

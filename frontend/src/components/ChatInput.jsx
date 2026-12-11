@@ -258,7 +258,7 @@ export default function ChatInput({ onSend, onTyping, room = null }) {
     });
     if (!uploadRes.ok) throw new Error('آپلود ناموفق بود');
 
-    // ثبت تکمیل آپلود (best-effort؛ نباید ارسال پیام را متوقف کند)
+    // ثبت تکمیل آپلود (best-effort؛ اگر شکست بخورد پیام‌رسانی متوقف نمی‌شود)
     if (key) {
       fetch(`${API_URL}/upload/complete`, {
         method: 'POST',

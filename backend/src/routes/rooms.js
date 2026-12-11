@@ -4,6 +4,7 @@ import { Room } from '../models/Room.js';
 import { User } from '../models/User.js';
 import { Message } from '../models/Message.js';
 import { auth as authMiddleware, optionalAuth } from '../middleware/auth.js';
+import { sanitizeStringFields } from '../middleware/sanitize.js';
 import {
   generateInviteCode,
   hashInviteCode,
@@ -219,7 +220,7 @@ roomsRouter.get('/list', authMiddleware, async (req, res) => {
 // ---------------------------------------------------------------------------
 // ساخت اتاق (عمومی یا خصوصی)
 // ---------------------------------------------------------------------------
-roomsRouter.post('/create', authMiddleware, async (req, res) => {
+roomsRouter.post('/create', authMiddleware, sanitizeStringFields(['name']), async (req, res) => {
   try {
     const { name, isPrivate } = req.body;
     const trimmed = name?.trim();
@@ -301,7 +302,7 @@ roomsRouter.post('/:name/join', authMiddleware, async (req, res) => {
 // ---------------------------------------------------------------------------
 // پیوستن/باز کردن اتاق
 // ---------------------------------------------------------------------------
-roomsRouter.post('/join', authMiddleware, async (req, res) => {
+roomsRouter.post('/join', authMiddleware, sanitizeStringFields(['roomName']), async (req, res) => {
   try {
     const { roomName } = req.body;
     const room = await Room.findOne({ name: roomName });
@@ -336,7 +337,7 @@ roomsRouter.post('/join', authMiddleware, async (req, res) => {
 
     const replyIds = [...new Set(history.map(m => m.replyTo).filter(Boolean))];
     const replyDocs = replyIds.length
-      ? await Message.find({ _id: { $in: replyIds } }).select('text sender type fileName').lean()
+      ? await Message.find({ _id: { $in: replyIds }, room: roomName }).select('text sender type fileName').lean()
       : [];
     const replyMap = Object.fromEntries(replyDocs.map(m => [m._id.toString(), m]));
 
@@ -390,7 +391,7 @@ roomsRouter.post('/join', authMiddleware, async (req, res) => {
 // ---------------------------------------------------------------------------
 // خروج از اتاق
 // ---------------------------------------------------------------------------
-roomsRouter.post('/leave', authMiddleware, async (req, res) => {
+roomsRouter.post('/leave', authMiddleware, sanitizeStringFields(['roomName']), async (req, res) => {
   try {
     const { roomName } = req.body;
     if (!roomName) return res.status(400).json({ error: 'اتاقی انتخاب نشده است.' });
@@ -413,7 +414,7 @@ roomsRouter.post('/leave', authMiddleware, async (req, res) => {
 // ---------------------------------------------------------------------------
 // حذف اتاق
 // ---------------------------------------------------------------------------
-roomsRouter.post('/delete', authMiddleware, async (req, res) => {
+roomsRouter.post('/delete', authMiddleware, sanitizeStringFields(['roomName']), async (req, res) => {
   try {
     const { roomName } = req.body;
     const room = await Room.findOne({ name: roomName });
@@ -498,8 +499,8 @@ async function handleRoomInfo(req, res) {
   }
 }
 
-roomsRouter.get('/info', authMiddleware, handleRoomInfo);
-roomsRouter.get('/:name/info', authMiddleware, handleRoomInfo);
+roomsRouter.get('/info', authMiddleware, sanitizeStringFields(['roomName']), handleRoomInfo);
+roomsRouter.get('/:name/info', authMiddleware, sanitizeStringFields(['name']), handleRoomInfo);
 
 // ویرایش توضیحات اتاق — فقط ادمین
 roomsRouter.put('/:name/description', authMiddleware, requireRoomAdmin, async (req, res) => {
@@ -852,7 +853,7 @@ roomsRouter.post('/open-dm', authMiddleware, async (req, res) => {
 
     const replyIds = [...new Set(history.map(m => m.replyTo).filter(Boolean))];
     const replyDocs = replyIds.length
-      ? await Message.find({ _id: { $in: replyIds } }).select('text sender type fileName').lean()
+      ? await Message.find({ _id: { $in: replyIds }, room: dmRoomName }).select('text sender type fileName').lean()
       : [];
     const replyMap = Object.fromEntries(replyDocs.map(m => [m._id.toString(), m]));
 

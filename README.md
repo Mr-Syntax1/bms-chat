@@ -518,6 +518,7 @@ If the final Cloudflare origin is not known before the first deployment, deploy 
 |---|---|---|
 | `MONGODB_URI` | Required | Your MongoDB Atlas connection string |
 | `JWT_SECRET` | Required | Private, unique signing secret |
+| `COOKIE_SAMESITE` | Optional | `lax` (default), `strict`, or `none`; set `none` for cross-site cookie auth |
 | `ABLY_API_KEY` | Required | Your Ably app key; server-side only |
 | `PORT` | Optional | Use the port injected by Suga; defaults to `3000` |
 | `CORS_ORIGIN` | Required in practice | Exact Cloudflare frontend origin(s), comma-separated if needed |
@@ -660,7 +661,7 @@ This uses `concurrently` to start the backend and Vite. Two terminals are still 
 - Upload a file if `S3_*` is configured.
 - Test a 1:1 call; browser media permissions and a secure context are required.
 - Run `npm run lint` and `npm run build` from `frontend/`. There is no automated test suite.
-- Cookies are always `Secure` and `SameSite=None`; local HTTP browser cookie behavior can vary, and the client also supports a Bearer token.
+- Cookies are always `Secure`; `SameSite` is configurable via `COOKIE_SAMESITE` (default `lax`; set `none` for cross-site cookie auth). Local HTTP browser cookie behavior can vary, and the client also supports a Bearer token.
 
 ## 8. Project Structure
 
@@ -762,6 +763,7 @@ The templates contain every runtime environment variable verified in backend/fro
 |---|---|---|
 | `MONGODB_URI` | Required | MongoDB connection string. Use local `mongodb://127.0.0.1:27017/bms-chat` or create an Atlas deployment and copy its Node.js connection string. |
 | `JWT_SECRET` | Required | Private key for signing/verifying application JWTs. Generate a unique high-entropy value; do not use the example. |
+| `COOKIE_SAMESITE` | Optional (default `lax`) | Cookie SameSite policy: `lax`, `strict`, or `none`. Use `none` only for cross-site frontend/backend deployments that rely on cookie auth. |
 | `PORT` | Optional (default `3000`) | Express listen port. |
 | `CORS_ORIGIN` | Optional | Comma-separated extra allowed browser origins; takes precedence over `CORS_ORIGINS` and `FRONTEND_URL`. |
 | `CORS_ORIGINS` | Optional | Fallback comma-separated extra origins. |
@@ -939,7 +941,7 @@ sequenceDiagram
   API-->>Browser: protected resource
 ```
 
-Registration and login hash passwords with bcrypt. JWT payloads contain user ID and username and expire after seven days. Auth cookies are `httpOnly`, `Secure`, `SameSite=None`, path `/`, and seven days; API clients may also send the returned token as a Bearer credential. Frontend restores the session through `GET /auth/me`.
+Registration and login hash passwords with bcrypt. JWT payloads contain user ID and username and expire after seven days. Auth cookies are `httpOnly`, `Secure`, `SameSite` configurable via `COOKIE_SAMESITE` (default `lax`), path `/`, and seven days; API clients may also send the returned token as a Bearer credential. Frontend restores the session through `GET /auth/me`.
 
 > [!NOTE]
 > Authentication is centralized in `backend/src/middleware/auth.js`. Protected routes verify the JWT, the user's existence, session revocation (`tokensValidAfter`) and, where relevant, room membership/role, message access or group-call participation. Ably tokens are scoped to the authenticated user's channels. Upload presigning requires authentication and validates room membership, MIME type, size and per-user quotas. LiveKit voice tokens likewise require membership in the target room.
@@ -1017,7 +1019,7 @@ Hosting links: [Suga dashboard](https://dashboard.suga.app/), [Cloudflare Worker
 
 - **Backend exits before listening:** verify `MONGODB_URI`, database reachability and Atlas network access; startup requires a successful connection.
 - **Realtime/chat appears disconnected:** verify `ABLY_API_KEY` on backend and that frontend can reach `VITE_API_URL` and `/api/ably/auth`.
-- **Login cookie is not retained locally:** cookies are always `Secure` and `SameSite=None`; check browser policy and use Bearer-token fallback behavior. Production must use HTTPS and correct credentialed CORS origins.
+- **Login cookie is not retained locally:** cookies are always `Secure` and `SameSite` defaults to `lax`; for cross-site frontend/backend deployments set `COOKIE_SAMESITE=none`. Check browser policy and use Bearer-token fallback behavior. Production must use HTTPS and correct credentialed CORS origins.
 - **Frontend API requests hit the wrong host:** `VITE_API_URL` is used at build time by direct API helpers. Set it before `npm run build`; Vercel/Worker rewrites do not override absolute requests to another host.
 - **Uploads fail:** confirm all five `S3_*` settings, bucket CORS for browser PUT, credentials, endpoint/region, bucket policy and public URL accessibility.
 - **Calls fail on restrictive networks:** check microphone/camera permission, HTTPS, TURN service access and NAT/firewall. The STUN-only fallback is not sufficient for every network.

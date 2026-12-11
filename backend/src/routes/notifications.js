@@ -1,12 +1,13 @@
 import express from 'express';
 import { Notification } from '../models/Notification.js';
 import { auth } from '../middleware/auth.js';
+import { sanitizeStringFields } from '../middleware/sanitize.js';
 
 export const notificationsRouter = express.Router();
 
 notificationsRouter.use(auth);
 
-notificationsRouter.get('/', async (req, res) => {
+notificationsRouter.get('/', sanitizeStringFields(['roomName']), async (req, res) => {
   try {
     const { roomName } = req.query;
 
@@ -35,7 +36,7 @@ notificationsRouter.get('/', async (req, res) => {
   }
 });
 
-notificationsRouter.post('/mark-read', async (req, res) => {
+notificationsRouter.post('/mark-read', sanitizeStringFields(['roomName']), async (req, res) => {
   try {
     const { roomName } = req.body;
 

@@ -23,7 +23,11 @@ pushRouter.post('/subscribe', async (req, res) => {
     const p256dh = subscription?.keys?.p256dh;
     const auth = subscription?.keys?.auth;
 
-    if (!endpoint || !p256dh || !auth) {
+    if (
+      typeof endpoint !== 'string' || endpoint.length > 2048 || !/^https?:\/\//i.test(endpoint) ||
+      typeof p256dh !== 'string' || !p256dh ||
+      typeof auth !== 'string' || !auth
+    ) {
       return res.status(400).json({ error: 'اشتراک نامعتبر است.' });
     }
 
@@ -58,7 +62,9 @@ pushRouter.post('/subscribe', async (req, res) => {
 pushRouter.post('/unsubscribe', async (req, res) => {
   try {
     const { endpoint } = req.body || {};
-    if (!endpoint) return res.status(400).json({ error: 'endpoint الزامی است.' });
+    if (typeof endpoint !== 'string' || endpoint.length > 2048 || !/^https?:\/\//i.test(endpoint)) {
+      return res.status(400).json({ error: 'endpoint الزامی است.' });
+    }
 
     await PushSubscription.deleteOne({ endpoint, userId: req.userId });
     res.json({ success: true });

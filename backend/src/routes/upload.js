@@ -5,6 +5,7 @@ import mongoose from 'mongoose';
 import { PutObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { s3Client, BUCKET_NAME } from '../config/s3.js';
+import { getStorageBaseUrl } from '../services/uploadValidator.js';
 import { auth } from '../middleware/auth.js';
 import { Room } from '../models/Room.js';
 import { Upload } from '../models/Upload.js';
@@ -140,6 +141,11 @@ uploadRouter.post('/presign', auth, async (req, res) => {
       return res.status(403).json({ error: 'عضو این اتاق نیستید.' });
     }
 
+    const storageBase = getStorageBaseUrl();
+    if (!storageBase) {
+      return res.status(503).json({ error: 'ذخیره‌سازی فایل پیکربندی نشده است.' });
+    }
+
     // ۳) سهمیه‌ی کاربر
     const startOfDay = new Date();
     startOfDay.setHours(0, 0, 0, 0);
@@ -173,7 +179,7 @@ uploadRouter.post('/presign', auth, async (req, res) => {
       expiresIn: 600,
       signableHeaders: new Set(['content-type', 'content-length']),
     });
-    const publicUrl = `${process.env.S3_ENDPOINT}/${BUCKET_NAME}/${key}`;
+    const publicUrl = `${storageBase}/${key}`;
 
     await Upload.create({
       userId,

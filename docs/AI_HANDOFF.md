@@ -2496,6 +2496,75 @@ NPCها و دکورهای جنگل (چادر/سنگ/کنده) برخورد ند�
 - `Upload` مدل جدید است و collection آن به‌صورت خودکار ساخته می‌شود؛ برای سهمیه‌ها به ایندکس `{userId, createdAt}` تکیه می‌کند.
 - فایل‌های آپلودشده همچنان از URL عمومی S3 خوانده می‌شوند (key تصادفی و غیرقابل حدس است، اما URL لو رفته قابل اشتراک است).
 
+## §۲۶. فیکس سه آسیب‌پذیری بحرانی: NoSQL Injection، CSRF و Upload Bypass
+
+### Phase 0 — یافته‌های واقعی
+- **NoSQL Injection:** `rooms.js` (`/join`، `/leave`، `/delete`، `/info`) و `messages.js` (`/send`) مقدار `room`/`roomName` را از body/query بدون type check به `Room.findOne`/`Message.find` می‌دادند. `notifications.js` هم `roomName` را بدون sanitize در filter می‌گذاشت. در بازرسی اضافه مشخص شد `push.js` نیز `subscription.endpoint` را بدون type check در `findOne`/`deleteOne` استفاده می‌کرد.
+- **CSRF:** `server.js` هم `express.urlencoded({ extended: true })` داشت و هم `cookieParser`، بدون CSRF token یا بررسی Origin/Referer. کوکی در `auth.js` با `SameSite=None` صادر می‌شد.
+- **Upload Bypass:** `messages.js` هر `fileUrl` رشته‌ای را فقط trim می‌کرد و ذخیره/منتشر می‌کرد؛ هیچ بررسی منبع، مالکیت، اتاق یا وجود رکورد `Upload` نبود. رکورد `Upload` فقط `key`/`roomId`/`userId`/`status` دارد و URL عمومی از `S3_ENDPOINT` ساخته می‌شود.
+
+### ۱) NoSQL Injection
+**قبل:** ورودی object مثل `{"roomName":{"$ne":null}}` می‌توانست کوئری Mongoose را دستکاری کند.
+
+**بعد:**
+- فایل جدید `backend/src/middleware/sanitize.js`:
+  - `sanitizeStringFields(fields)`: فیلدهای مشخص باید string باشند و با `$` شروع نشوند؛ وگرنه 400.
+  - `stripMongoOperators(value)`: حذف بازگشتی کلیدهای `$` (و `__proto__`/`constructor`/`prototype`) از body.
+- `server.js`: middleware حذف operatorها روی `req.body` قبل از routeها.
+- گاردها روی `rooms.js` (`/create`، `/join`، `/leave`، `/delete`، `/info`)، `messages.js` (`/send`، `/system`، `/mark-read`) و `notifications.js` (`GET /`، `/mark-read`).
+- `push.js`: `endpoint`/`p256dh`/`auth` باید string معتبر باشند و endpoint با `http(s)://` شروع شود؛ این یک نقطه‌ی injection کشف‌شده در بازرسی بود.
+- `messages.js`: `replyTo` باید به پیامی در همان اتاق اشاره کند (وگرنه 400)؛ پیش‌نمایش پاسخ در `rooms.js` (`/join` و `/open-dm`) نیز فقط از پیام‌های همان اتاق خوانده می‌شود تا نشت اطلاعات بین اتاق‌ها بسته شود.
+- **فایل‌ها:** `middleware/sanitize.js` (جدید)، `server.js`، `routes/rooms.js`، `routes/messages.js`، `routes/notifications.js`، `routes/push.js`.
+
+### ۲) CSRF
+**قبل:** `SameSite=None` + `express.urlencoded` + نبود بررسی Origin/Referer.
+
+**بعد:**
+- `routes/auth.js`: `SameSite` از `COOKIE_SAMESITE` خوانده می‌شود (پیش‌فرض `lax`؛ مقادیر مجاز `lax/strict/none`). `Secure` همیشه true ماند تا در Production ناامن نشود.
+- فایل جدید `backend/src/middleware/csrf.js`:
+  - `GET/HEAD/OPTIONS` و درخواست‌های Bearer رد نمی‌شوند.
+  - Origin یا Referer باید در همان allowlist موجود CORS (`utils/corsConfig.js`) باشد؛ وگرنه 403.
+  - درخواست بدون Origin/Referer (curl، کلاینت موبایل، بعضی پراکسی‌ها) فقط log می‌شود و بسته نمی‌شود تا جریان‌های موجود نشکنند.
+- `server.js`: `csrfProtection` بعد از `cookieParser` و قبل از rate limit/routeها.
+- `backend/.env.example`: `COOKIE_SAMESITE=lax` با توضیح.
+- **نکته‌ی مهم:** برای استقرار cross-site مستقیم (مثل Vercel → Suga) که به کوکی وابسته است باید `COOKIE_SAMESITE=none` تنظیم شود. استقرار توصیه‌شده (Cloudflare Worker same-origin) با `lax` کار می‌کند. Bearer fallback موجود حفظ شد.
+- **فایل‌ها:** `middleware/csrf.js` (جدید)، `server.js`، `routes/auth.js`، `backend/.env.example`، `README.md`، `READMEFA.md`.
+
+### ۳) Upload Bypass
+**قبل:** هر `fileUrl` خارجی/دلخواه در پیام ذخیره می‌شد.
+
+**بعد:**
+- فایل جدید `backend/src/services/uploadValidator.js`:
+  - `fileUrl` باید با base ذخیره‌سازی خودمان (`S3_ENDPOINT/S3_BUCKET_NAME`) شروع شود.
+  - key نباید `..`/`\` داشته باشد و باید با `uploads/<Room._id>/` شروع شود.
+  - رکورد `Upload` با همان `key`، `userId` و `roomId` باید وجود داشته باشد.
+  - وضعیت `pending` هم پذیرفته می‌شود (رکورد فقط پس از presign معتبر ساخته می‌شود و ممکن است `complete` با ارسال پیام هم‌زمان شود).
+  - نام/نوع/حجم نهایی از رکورد `Upload` گرفته می‌شود، نه از کلاینت.
+- `routes/messages.js`: قبل از `Message.create` اعتبارسنجی انجام و `fileUrl` canonical + `fileKey` ذخیره می‌شود.
+- `models/Message.js`: فیلد اختیاری `fileKey`.
+- `routes/upload.js`: `publicUrl` با `getStorageBaseUrl()` نرمال‌سازی می‌شود (بدون اسلش اضافه) و اگر S3 پیکربندی نشده باشد 503.
+- `frontend/src/components/ChatInput.jsx`: فراخوانی `/upload/complete` مثل قبل best-effort است (await نمی‌شود) و validator عمداً `pending` را هم می‌پذیرد تا race بین complete و send پیام را نشکند.
+- **فایل‌ها:** `services/uploadValidator.js` (جدید)، `routes/messages.js`، `routes/upload.js`، `models/Message.js`، `components/ChatInput.jsx`.
+
+### تست‌ها
+- `node --check` روی تمام `backend/src/**/*.js` → بدون خطا.
+- `npm run build` فرانت‌اند → موفق (vite build + PWA precache ۹۱ ورودی).
+- ESLint روی فایل‌های تغییرکرده → فقط خطا/هشدار ازقبل‌موجود `ChatInput` (setState در effect) و `useChat`؛ خطای جدید اضافه نشد.
+- تست middleware با mock:
+  - `roomName` object/number/`$gt` → 400؛ رشته معمولی → next.
+  - `stripMongoOperators` کلیدهای `$` را حذف کرد.
+  - Origin غیرمجاز → 403؛ Origin مجاز → next؛ Bearer → next؛ Referer مجاز → next؛ Referer غیرمجاز → 403؛ GET → next.
+- تست `uploadValidator` با mock مدل:
+  - URL خارجی → 400؛ اتاق اشتباه → 400؛ بدون رکورد → 400؛ URL معتبر → valid.
+- سناریوهای منطقی: presign بدون auth → 401؛ بدون room/type/size → 400؛ MIME غیرمجاز → 400؛ حجم بیش از سقف → 400؛ غیرعضو → 403؛ سهمیه → 429؛ fileUrl خارجی/اتاق دیگر/بدون رکورد → 400.
+
+### نکات مهم و ریسک‌های باقی‌مانده
+- فایل‌ها همچنان از URL عمومی S3 خوانده می‌شوند؛ این فاز فقط تضمین می‌کند `fileUrl` از presign معتبر خودمان باشد، اما دسترسی عمومی فایل‌ها/اسکن بدافزار را حل نمی‌کند.
+- `pending` در اعتبارسنجی پذیرفته می‌شود تا race بین `complete` و `send` پیام را نشکند؛ برای سخت‌گیری کامل می‌توان `complete` را الزامی کرد.
+- تغییر `SameSite` پیش‌فرض به `lax` برای استقرار cross-site مستقیم نیازمند `COOKIE_SAMESITE=none` است.
+- NoSQL sanitize روی نام‌هایی که با `$` شروع می‌شوند سخت‌گیرانه است؛ اگر چنین نام اتاقی لازم شد، allowlist دقیق‌تر جایگزین شود.
+- `domain`/HTTPS/CORS باکت و `S3_ENDPOINT` باید در محیط واقعی تست شوند؛ تست‌های این محیط بدون DB/S3 واقعی انجام شده‌اند.
+
 
 
 

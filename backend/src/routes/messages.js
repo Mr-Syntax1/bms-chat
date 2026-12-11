@@ -7,6 +7,8 @@ import ably from '../config/ably.js';
 import { notifyPushNewMessage, pushEnabled } from '../services/pushService.js';
 import { avatarUrlForIndex, resolveAvatarIndex } from '../utils/avatarUrl.js';
 import { auth, requireMessageAccess, requireRoomAdmin, requireRoomMember } from '../middleware/auth.js';
+import { sanitizeStringFields } from '../middleware/sanitize.js';
+import { isValidFileUrl } from '../services/uploadValidator.js';
 
 export const messagesRouter = express.Router();
 
@@ -60,7 +62,7 @@ function getChannelName(roomName) {
 // برای خلاصه شدن، فقط بخش‌هایی که ably.trigger داشتند را تغییر می‌دهیم. 
 // فرض بر این است که کد اعتبارسنجی و ساخت message (saved) مانند فایل اصلی شماست.
 
-messagesRouter.post('/send', async (req, res) => {
+messagesRouter.post('/send', sanitizeStringFields(['room']), async (req, res) => {
   try {
     const { room, text, type, fileUrl, fileName, fileType, fileSize, replyTo } = req.body;
     if (!room) return res.status(400).json({ error: 'نام اتاق الزامی است.' });
@@ -90,17 +92,37 @@ messagesRouter.post('/send', async (req, res) => {
       await roomDoc.save();
     }
 
-    const [saved, replied] = await Promise.all([
-      Message.create({
-        text: safeText, sender: req.username, senderId: req.userId,
-        type: isFileMessage ? 'file' : 'message', fileUrl: safeFileUrl,
-        fileName: safeFileName, fileType: safeFileType, fileSize: safeFileSize, room,
-        replyTo: safeReplyTo,
-      }),
-      safeReplyTo
-        ? Message.findById(safeReplyTo).select('text sender type fileName').lean()
-        : Promise.resolve(null),
-    ]);
+    // فایل فقط باید از presign همین سرور، برای همین کاربر و همین اتاق باشد
+    let validatedFile = null;
+    if (safeFileUrl) {
+      const check = await isValidFileUrl({ fileUrl: safeFileUrl, userId: req.userId, room: roomDoc });
+      if (!check.valid) {
+        return res.status(400).json({ error: check.error });
+      }
+      validatedFile = check;
+    }
+
+    const finalFileUrl = validatedFile?.publicUrl ?? null;
+    const finalFileName = validatedFile?.fileName ?? safeFileName;
+    const finalFileType = validatedFile?.mimeType ?? safeFileType;
+    const finalFileSize = validatedFile?.fileSize ?? safeFileSize;
+    const finalFileKey = validatedFile?.key ?? null;
+
+    let replied = null;
+    if (safeReplyTo) {
+      replied = await Message.findById(safeReplyTo).select('text sender type fileName room').lean();
+      if (!replied || String(replied.room) !== String(room)) {
+        return res.status(400).json({ error: 'پیام پاسخ معتبر نیست.' });
+      }
+    }
+
+    const saved = await Message.create({
+      text: safeText, sender: req.username, senderId: req.userId,
+      type: isFileMessage ? 'file' : 'message', fileUrl: finalFileUrl,
+      fileKey: finalFileKey,
+      fileName: finalFileName, fileType: finalFileType, fileSize: finalFileSize, room,
+      replyTo: replied ? safeReplyTo : null,
+    });
 
     const replyPreview = replied ? {
       id: replied._id.toString(),
@@ -130,7 +152,7 @@ messagesRouter.post('/send', async (req, res) => {
     const chatType = isDm ? 'dm' : 'group';
     const senderAvatarIndex = resolveAvatarIndex(sender?.avatarIndex, req.username);
     const senderAvatar = avatarUrlForIndex(senderAvatarIndex);
-    const preview = safeText.slice(0, 120) || safeFileName || 'فایل';
+    const preview = safeText.slice(0, 120) || finalFileName || 'فایل';
     const recipients = roomDoc.members
       .map((member) => member?.userId ?? member)
       .filter((memberId) => String(memberId) !== req.userId);
@@ -283,7 +305,7 @@ messagesRouter.post('/react', requireMessageAccess, async (req, res) => {
   }
 });
 
-messagesRouter.post('/system', requireRoomAdmin({ field: 'body.room' }), async (req, res) => {  try {
+messagesRouter.post('/system', sanitizeStringFields(['room']), requireRoomAdmin({ field: 'body.room' }), async (req, res) => {  try {
     const { room, text } = req.body;
     if (!room || !text) return res.status(400).json({ error: 'اطلاعات ناقص است.' });
 
@@ -340,7 +362,7 @@ async function markRoomMessagesRead(roomName, userId, messageIds = []) {
   return updateResult.modifiedCount;
 }
 
-messagesRouter.post('/mark-read', requireRoomMember({ field: 'body.roomName' }), async (req, res) => {
+messagesRouter.post('/mark-read', sanitizeStringFields(['roomName']), requireRoomMember({ field: 'body.roomName' }), async (req, res) => {
   try {
     const { roomName, messageIds } = req.body;
     const userId = req.userId;

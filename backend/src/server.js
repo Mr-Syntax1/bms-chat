@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { connectDB } from './config/db.js';
 import { migrateLegacyRoomMembers } from './utils/migrateRoomMembers.js';
 import { corsOptions, corsErrorHandler } from './utils/corsConfig.js';
+import { stripMongoOperators } from './middleware/sanitize.js';
+import { csrfProtection } from './middleware/csrf.js';
 import {
   generalLimiter,
   authLimiter,
@@ -55,7 +57,19 @@ app.use(corsErrorHandler);
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+
+// حذف کلیدهای MongoDB operator از body قبل از رسیدن به routeها
+app.use((req, _res, next) => {
+  if (req.body && typeof req.body === 'object') {
+    req.body = stripMongoOperators(req.body);
+  }
+  next();
+});
+
 app.use(cookieParser());
+
+// دفاع لایه‌ای CSRF برای درخواست‌های تغییردهنده‌ی حالت
+app.use(csrfProtection);
 
 // ---------------------------------------------------------------------------
 // Rate limiting
