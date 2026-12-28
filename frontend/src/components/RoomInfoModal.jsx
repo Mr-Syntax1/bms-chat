@@ -308,7 +308,13 @@ export default function RoomInfoModal({
                               className="flex items-center gap-2.5 min-w-0 flex-1 text-start cursor-pointer hover:bg-white/5 rounded-lg p-1.5 -m-1.5 transition-colors disabled:cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
                               aria-label={`مشاهده پروفایل ${m.username || ''}`}
                             >
-                              <Avatar username={m.username} avatarIndex={m.avatarIndex} size="xs" />
+                              <Avatar
+                                username={m.username}
+                                avatarIndex={m.avatarIndex}
+                                avatarUrl={m.avatarUrl}
+                                avatarThumbUrl={m.avatarThumbUrl}
+                                size="xs"
+                              />
                               <div className="min-w-0">
                                 <span className="block text-sm text-surface-100 truncate">{m.username || 'کاربر'}</span>
                                 <span className="block text-[11px] text-surface-500">

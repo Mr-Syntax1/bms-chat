@@ -20,6 +20,14 @@ export { getStorageBaseUrl };
  * (auth + عضویت + نوع + حجم) ساخته می‌شود و ممکن است فراخوانی complete
  * با پیام‌رسانی هم‌زمان شود.
  */
+// آواتارهای آپلودی: کلید باید دقیقاً در مسیر موقت همان کاربر باشد تا کاربر
+// نتواند به آبجکت‌های دیگران یا فایل‌های اتاق‌ها اشاره کند.
+export function isValidAvatarTempKey({ key, userId }) {
+  if (typeof key !== 'string' || !key) return false;
+  const prefix = `avatars/tmp/${String(userId)}/`;
+  return key.startsWith(prefix) && key.length <= 256 && !key.includes('..');
+}
+
 export async function isValidFileUrl({ fileUrl, userId, room }) {
   if (typeof fileUrl !== 'string' || !fileUrl) {
     return { valid: false, error: 'لینک فایل نامعتبر است' };

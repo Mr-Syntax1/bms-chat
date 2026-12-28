@@ -12,8 +12,9 @@ import {
   getInviteError,
 } from '../utils/invite.js';
 import { getMemberId, memberFilter } from '../utils/roomMembers.js';
+import { avatarFieldsForUser } from '../utils/avatarUrl.js';
+import { getMessagePage } from '../utils/messageHistory.js';
 import {
-  addFileAccessUrls,
   deleteFilesForMessages,
 } from '../services/fileLifecycle.js';
 
@@ -33,6 +34,7 @@ function serializeMember(member) {
     userId: getMemberId(member),
     username: populated ? raw.username || 'unknown' : undefined,
     avatarIndex: populated ? raw.avatarIndex ?? 0 : 0,
+    ...(populated ? avatarFieldsForUser(raw) : {}),
     role: member?.role || 'member',
     joinedAt: member?.joinedAt,
   };
@@ -154,7 +156,7 @@ roomsRouter.get('/search', authMiddleware, async (req, res) => {
         ],
       }).limit(20).lean(),
       User.find({ _id: { $ne: req.userId }, username: regex })
-        .select('username avatarIndex')
+        .select('username avatarIndex avatarKey avatarThumbKey avatarUpdatedAt')
         .limit(20)
         .lean(),
     ]);
@@ -174,6 +176,7 @@ roomsRouter.get('/search', authMiddleware, async (req, res) => {
         id: u._id.toString(),
         username: u.username,
         avatarIndex: u.avatarIndex ?? null,
+        ...avatarFieldsForUser(u),
         isOnline: false,
       })),
     });
@@ -205,10 +208,13 @@ roomsRouter.get('/list', authMiddleware, async (req, res) => {
         const other = (r.members || []).find((m) => getMemberId(m) !== req.userId);
         if (other) {
           const otherId = getMemberId(other);
-          const otherUser = await User.findById(otherId).select('username avatarIndex').lean();
+          const otherUser = await User.findById(otherId)
+            .select('username avatarIndex avatarKey avatarThumbKey avatarUpdatedAt')
+            .lean();
           result.dmPartnerUsername = otherUser?.username || 'کاربر حذف شده';
           result.dmPartnerId = otherId;
           result.avatarIndex = otherUser?.avatarIndex ?? null;
+          Object.assign(result, avatarFieldsForUser(otherUser));
         }
       }
       return result;
@@ -323,57 +329,10 @@ roomsRouter.post('/join', authMiddleware, sanitizeStringFields(['roomName']), as
       await room.save();
     }
 
-    await Message.updateMany(
-      { room: roomName, isRead: false },
-      { isRead: true }
-    ).catch(() => {});
-
-    const history = await Message.find({
-      room: roomName,
-      isDeletedForEveryone: { $ne: true },
-      deletedFor: { $ne: req.userId },
-    }).sort({ createdAt: -1 }).limit(100).lean();
-    history.reverse();
-
-    const senderIds = [...new Set(history.map(m => m.senderId?.toString()).filter(Boolean))];
-    const senders = await User.find({ _id: { $in: senderIds } }).select('avatarIndex').lean();
-    const avatarIndexMap = Object.fromEntries(senders.map(u => [u._id.toString(), u.avatarIndex ?? null]));
-
-    const replyIds = [...new Set(history.map(m => m.replyTo).filter(Boolean))];
-    const replyDocs = replyIds.length
-      ? await Message.find({ _id: { $in: replyIds }, room: roomName }).select('text sender type fileName').lean()
-      : [];
-    const replyMap = Object.fromEntries(replyDocs.map(m => [m._id.toString(), m]));
-
-    const formattedHistory = history.map((m) => ({
-      id: m._id.toString(),
-      text: m.text,
-      sender: m.sender,
-      senderId: m.senderId?.toString(),
-      type: m.type,
-      fileUrl: m.fileUrl,
-      fileName: m.fileName,
-      fileType: m.fileType,
-      fileSize: m.fileSize,
-      createdAt: m.createdAt,
-      time: new Date(m.createdAt).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }),
-      readBy: m.readBy || [],
-      avatarIndex: m.senderId ? avatarIndexMap[m.senderId.toString()] ?? null : null,
-      replyTo: m.replyTo || null,
-      replyPreview: m.replyTo && replyMap[m.replyTo]
-        ? {
-          id: replyMap[m.replyTo]._id.toString(),
-          text: replyMap[m.replyTo].text,
-          sender: replyMap[m.replyTo].sender,
-          type: replyMap[m.replyTo].type,
-          fileName: replyMap[m.replyTo].fileName,
-        }
-        : null,
-      reactions: (m.reactions || []).map((r) => ({
-        emoji: r.emoji,
-        userIds: (r.userIds || []).map((id) => id.toString()),
-      })),
-    }));
+    const { history: historyWithAccess, hasMore, nextCursor } = await getMessagePage({
+      roomName,
+      userId: req.userId,
+    });
 
     const formattedRoom = {
       id: room._id.toString(),
@@ -385,8 +344,7 @@ roomsRouter.post('/join', authMiddleware, sanitizeStringFields(['roomName']), as
       role: room.memberRole(req.userId),
     };
 
-    const historyWithAccess = await addFileAccessUrls(formattedHistory);
-    res.json({ success: true, room: formattedRoom, history: historyWithAccess });
+    res.json({ success: true, room: formattedRoom, history: historyWithAccess, hasMore, nextCursor });
   } catch (err) {
     console.error('Join room error:', err);
     res.status(500).json({ error: 'خطای سرور' });
@@ -456,7 +414,7 @@ async function handleRoomInfo(req, res) {
     const roomName = req.params?.name || req.query.roomName;
     const room = await Room.findOne({ name: roomName })
       .populate('createdBy', 'username')
-      .populate('members.userId', 'username avatarIndex')
+      .populate('members.userId', 'username avatarIndex avatarKey avatarThumbKey avatarUpdatedAt')
       .lean();
     if (!room) return res.status(404).json({ error: 'اتاق پیدا نشد.' });
 
@@ -489,6 +447,7 @@ async function handleRoomInfo(req, res) {
           id: getMemberId(m),
           username: populated ? raw.username || 'unknown' : undefined,
           avatarIndex: populated ? raw.avatarIndex ?? 0 : 0,
+          ...(populated ? avatarFieldsForUser(raw) : {}),
           role: m.role || 'member',
           joinedAt: m.joinedAt,
         };
@@ -608,7 +567,7 @@ roomsRouter.post('/:name/revoke-invite', authMiddleware, requireRoomAdmin, async
 roomsRouter.get('/:name/members', authMiddleware, requireRoomMember, async (req, res) => {
   try {
     const room = await Room.findById(req.room._id)
-      .populate('members.userId', 'username avatarIndex')
+      .populate('members.userId', 'username avatarIndex avatarKey avatarThumbKey avatarUpdatedAt')
       .lean();
 
     const serialized = (room.members || []).map(serializeMember);
@@ -617,7 +576,7 @@ roomsRouter.get('/:name/members', authMiddleware, requireRoomMember, async (req,
     const missing = serialized.filter((m) => !m.username && m.userId);
     if (missing.length) {
       const users = await User.find({ _id: { $in: missing.map((m) => m.userId) } })
-        .select('username avatarIndex')
+        .select('username avatarIndex avatarKey avatarThumbKey avatarUpdatedAt')
         .lean();
       const byId = Object.fromEntries(users.map((u) => [u._id.toString(), u]));
       for (const m of missing) {
@@ -625,6 +584,7 @@ roomsRouter.get('/:name/members', authMiddleware, requireRoomMember, async (req,
         if (u) {
           m.username = u.username;
           m.avatarIndex = u.avatarIndex ?? null;
+          Object.assign(m, avatarFieldsForUser(u));
         }
       }
     }
@@ -654,7 +614,9 @@ roomsRouter.post('/:name/invite-user', authMiddleware, requireRoomAdmin, async (
     const trimmed = typeof username === 'string' ? username.trim() : '';
     if (!trimmed) return res.status(400).json({ error: 'نام کاربری الزامی است.' });
 
-    const user = await User.findOne({ username: trimmed }).select('username avatarIndex').lean();
+    const user = await User.findOne({ username: trimmed })
+      .select('username avatarIndex avatarKey avatarThumbKey avatarUpdatedAt')
+      .lean();
     if (!user) return res.status(404).json({ error: 'کاربری با این نام پیدا نشد.' });
 
     const room = req.room;
@@ -671,6 +633,7 @@ roomsRouter.post('/:name/invite-user', authMiddleware, requireRoomAdmin, async (
         userId: user._id.toString(),
         username: user.username,
         avatarIndex: user.avatarIndex ?? null,
+        ...avatarFieldsForUser(user),
         role: 'member',
       },
     });
@@ -816,7 +779,9 @@ roomsRouter.post('/open-dm', authMiddleware, async (req, res) => {
     if (!isObjectId(targetUserId)) {
       return res.status(400).json({ error: 'کاربر پیدا نشد.' });
     }
-    const dbUser = await User.findById(targetUserId).select('username avatarIndex').lean();
+    const dbUser = await User.findById(targetUserId)
+      .select('username avatarIndex avatarKey avatarThumbKey avatarUpdatedAt')
+      .lean();
     if (!dbUser) return res.status(404).json({ error: 'کاربر پیدا نشد.' });
     const targetDbId = dbUser._id.toString();
     const targetUsername = dbUser.username;
@@ -851,55 +816,10 @@ roomsRouter.post('/open-dm', authMiddleware, async (req, res) => {
       if (changed) await room.save();
     }
 
-    const history = await Message.find({
-      room: dmRoomName,
-      isDeletedForEveryone: { $ne: true },
-      deletedFor: { $ne: req.userId },
-    })
-      .sort({ createdAt: -1 })
-      .limit(100)
-      .lean();
-    history.reverse();
-
-    const senderIds = [...new Set(history.map(m => m.senderId?.toString()).filter(Boolean))];
-    const senders = await User.find({ _id: { $in: senderIds } }).select('avatarIndex').lean();
-    const avatarIndexMap = Object.fromEntries(senders.map(u => [u._id.toString(), u.avatarIndex ?? null]));
-
-    const replyIds = [...new Set(history.map(m => m.replyTo).filter(Boolean))];
-    const replyDocs = replyIds.length
-      ? await Message.find({ _id: { $in: replyIds }, room: dmRoomName }).select('text sender type fileName').lean()
-      : [];
-    const replyMap = Object.fromEntries(replyDocs.map(m => [m._id.toString(), m]));
-
-    const formattedHistory = history.map((m) => ({
-      id: m._id.toString(),
-      text: m.text,
-      sender: m.sender,
-      senderId: m.senderId?.toString(),
-      type: m.type,
-      fileUrl: m.fileUrl,
-      fileName: m.fileName,
-      fileType: m.fileType,
-      fileSize: m.fileSize,
-      createdAt: m.createdAt,
-      time: new Date(m.createdAt).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }),
-      readBy: m.readBy || [],
-      avatarIndex: m.senderId ? avatarIndexMap[m.senderId.toString()] ?? null : null,
-      replyTo: m.replyTo || null,
-      replyPreview: m.replyTo && replyMap[m.replyTo]
-        ? {
-          id: replyMap[m.replyTo]._id.toString(),
-          text: replyMap[m.replyTo].text,
-          sender: replyMap[m.replyTo].sender,
-          type: replyMap[m.replyTo].type,
-          fileName: replyMap[m.replyTo].fileName,
-        }
-        : null,
-      reactions: (m.reactions || []).map((r) => ({
-        emoji: r.emoji,
-        userIds: (r.userIds || []).map((id) => id.toString()),
-      })),
-    }));
+    const { history: historyWithAccess, hasMore, nextCursor } = await getMessagePage({
+      roomName: dmRoomName,
+      userId: req.userId,
+    });
 
     const formattedRoom = {
       id: room._id.toString(),
@@ -911,14 +831,22 @@ roomsRouter.post('/open-dm', authMiddleware, async (req, res) => {
       dmPartnerId: targetDbId,
       dmPartnerUsername: targetUsername,
       avatarIndex: targetAvatarIndex,
+      ...avatarFieldsForUser(dbUser),
     };
 
-    const historyWithAccess = await addFileAccessUrls(formattedHistory);
     res.json({
       success: true,
       room: formattedRoom,
       history: historyWithAccess,
-      targetUser: { id: targetDbId, username: targetUsername, avatarIndex: targetAvatarIndex, isOnline: false },
+      hasMore,
+      nextCursor,
+      targetUser: {
+        id: targetDbId,
+        username: targetUsername,
+        avatarIndex: targetAvatarIndex,
+        ...avatarFieldsForUser(dbUser),
+        isOnline: false,
+      },
     });
   } catch (err) {
     console.error('Open DM error:', err);

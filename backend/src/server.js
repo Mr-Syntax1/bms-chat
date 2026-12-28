@@ -83,6 +83,8 @@ app.use('/api/messages/send', messageLimiter);
 app.use('/api/push/subscribe', pushLimiter);
 app.use('/api/calls/game', gameActionLimiter);
 app.use('/api/placements', gameActionLimiter);
+app.use('/upload/avatar/presign', uploadLimiter);
+app.use('/upload/avatar/complete', uploadLimiter);
 app.use('/upload/presign', uploadLimiter);
 app.use('/upload/abort', uploadLimiter);
 

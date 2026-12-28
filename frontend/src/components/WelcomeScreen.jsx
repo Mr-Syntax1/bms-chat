@@ -72,7 +72,14 @@ export default function WelcomeScreen({ user, rooms, onSelectRoom, onCreateRoom 
           >
             {/* آواتار با انیمیشن بزرگ شدن و رینگ */}
             <div className="transition-all duration-300 group-hover:scale-110">
-              <Avatar username={user?.username} avatarIndex={user?.avatarIndex} size="sm" status="online" />
+              <Avatar
+                username={user?.username}
+                avatarIndex={user?.avatarIndex}
+                avatarUrl={user?.avatarUrl}
+                avatarThumbUrl={user?.avatarThumbUrl}
+                size="sm"
+                status="online"
+              />
             </div>
 
             {/*  ایموجی که با هاور از بالا-راست ظاهر می‌شود */}

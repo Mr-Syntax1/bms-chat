@@ -1,3 +1,7 @@
+import { useState } from 'react';
+import ProgressiveImage from './ProgressiveImage';
+import { resolveAvatarSrc } from '../lib/avatar';
+
 const AVATAR_COLORS = [
   '#ef4444', '#f97316', '#eab308', '#22c55e', '#14b8a6',
   '#3b82f6', '#6366f1', '#a855f7', '#ec4899', '#64748b',
@@ -16,8 +20,10 @@ const AVATAR_IMAGES = [
   '/avatars/slate.webp',
 ];
 
+const AVATAR_PIXELS = { xs: 32, sm: 40, md: 56, lg: 64, xl: 96 };
+
 function getAvatarIndex(username) {
-  if (!username) return 5; 
+  if (!username) return 5;
   let hash = 0;
   for (let i = 0; i < username.length; i++) {
     hash = username.charCodeAt(i) + ((hash << 5) - hash);
@@ -25,7 +31,18 @@ function getAvatarIndex(username) {
   return Math.abs(hash) % AVATAR_COLORS.length;
 }
 
-export default function Avatar({ username, avatarIndex, color, size = 'md', status, className = '', speaking = false }) {
+export default function Avatar({
+  username,
+  avatarIndex,
+  avatarUrl,
+  avatarThumbUrl,
+  color,
+  size = 'md',
+  status,
+  className = '',
+  speaking = false,
+  priority = false,
+}) {
   const sizes = {
     xs: 'w-8 h-8',
     sm: 'w-10 h-10',
@@ -57,6 +74,12 @@ export default function Avatar({ username, avatarIndex, color, size = 'md', stat
 
   const finalColor = AVATAR_COLORS[safeIndex];
   const avatarImage = AVATAR_IMAGES[safeIndex];
+  const pixelSize = AVATAR_PIXELS[size] || AVATAR_PIXELS.md;
+
+  const customSrc = resolveAvatarSrc(avatarUrl);
+  const customThumb = resolveAvatarSrc(avatarThumbUrl);
+  const [failedSrc, setFailedSrc] = useState(null);
+  const showCustom = Boolean(customSrc) && failedSrc !== customSrc;
 
   return (
     <div className={`relative inline-flex ${className}`}>
@@ -66,18 +89,39 @@ export default function Avatar({ username, avatarIndex, color, size = 'md', stat
         }`}
         style={{ backgroundColor: finalColor }}
       >
-        {/* لایه‌ی عکس اصلی */}
-        <img
-          src={avatarImage}
-          alt={username || 'Avatar'}
-          className="w-full h-full object-cover"
-          onError={(e) => {
-            e.target.style.display = 'none';
-            const fallback = e.target.parentElement.querySelector('.fallback-icon');
-            if (fallback) fallback.classList.remove('hidden');
-          }}
-        />
-        
+        {/* آواتار پیش‌فرض (در صورت نبود تصویر آپلودی یا خطای بارگذاری آن) */}
+        {!showCustom && (
+          <img
+            src={avatarImage}
+            alt={username || 'Avatar'}
+            width={pixelSize}
+            height={pixelSize}
+            loading={priority ? 'eager' : 'lazy'}
+            decoding="async"
+            fetchPriority={priority ? 'high' : undefined}
+            className="w-full h-full object-cover"
+            onError={(e) => {
+              e.currentTarget.style.display = 'none';
+              const fallback = e.currentTarget.parentElement.querySelector('.fallback-icon');
+              if (fallback) fallback.classList.remove('hidden');
+            }}
+          />
+        )}
+
+        {showCustom && (
+          <ProgressiveImage
+            src={customSrc}
+            placeholder={customThumb || undefined}
+            alt={username || 'Avatar'}
+            width={pixelSize}
+            height={pixelSize}
+            loading={priority ? 'eager' : 'lazy'}
+            fetchPriority={priority ? 'high' : undefined}
+            className="w-full h-full"
+            onError={() => setFailedSrc(customSrc)}
+          />
+        )}
+
         {/* آیکون پیش‌فرض (فقط در صورتی نمایش داده می‌شود که عکس لود نشود) */}
         <div className="fallback-icon hidden w-full h-full items-center justify-center text-white/70">
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-3/5 h-3/5">

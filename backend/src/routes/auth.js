@@ -5,6 +5,9 @@ import { Message } from '../models/Message.js';
 import { signToken, verifyToken } from '../utils/jwt.js';
 import { auth as authMiddleware, extractToken } from '../middleware/auth.js';
 import { RevokedToken } from '../models/RevokedToken.js';
+import { serializeUser } from '../utils/serializeUser.js';
+import { isValidGradientId, isValidPatternId } from '../config/appearance.js';
+import { deleteUserAvatarObjects } from '../services/avatarService.js';
 
 export const authRouter = express.Router();
 
@@ -27,7 +30,12 @@ const COOKIE_OPTS = {
 const USERNAME_RE = /^\S{3,24}$/;
 const BIO_MAX = 200;
 const PASSWORD_MIN = 8;
-const ALLOWED_SETTINGS = ['onlineStatus', 'readReceipts']; // فقط همین‌ها قابل ذخیره‌اند
+const BOOLEAN_SETTINGS = ['onlineStatus', 'readReceipts'];
+const ALLOWED_SETTINGS = [
+  ...BOOLEAN_SETTINGS,
+  'backgroundGradient',
+  'backgroundPattern',
+]; // فقط همین‌ها قابل ذخیره‌اند
 
 function setTokenCookie(res, token) {
   res.cookie('token', token, COOKIE_OPTS);
@@ -36,25 +44,6 @@ function setTokenCookie(res, token) {
 function clearTokenCookie(res) {
   const { maxAge, ...clearOpts } = COOKIE_OPTS;
   res.clearCookie('token', clearOpts);
-}
-
-// خروجی استاندارد کاربر (برای خودِ کاربر: با تنظیمات خصوصی)
-// خروجی استاندارد کاربر (برای خودِ کاربر: با تنظیمات خصوصی)
-function serializeUser(user, { self = false } = {}) {
-  const base = {
-    id: user._id.toString(),
-    username: user.username,
-    bio: user.bio || '',
-    avatarIndex: user.avatarIndex ?? null,
-    createdAt: user.createdAt,
-  };
-  if (self) {
-    base.settings = {
-      onlineStatus: user.settings?.onlineStatus ?? true,
-      readReceipts: user.settings?.readReceipts ?? true,
-    };
-  }
-  return base;
 }
 
 // ثبت‌نام
@@ -72,7 +61,7 @@ authRouter.post('/register', async (req, res) => {
     const user = await User.create({ username: username.trim(), password: hashed });
     const token = signToken(user);
     setTokenCookie(res, token);
-    res.json({ user: { id: user._id, username: user.username }, token });
+    res.json({ user: serializeUser(user, { self: true }), token });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'خطای سرور' });
@@ -89,7 +78,7 @@ authRouter.post('/login', async (req, res) => {
     if (!match) return res.status(401).json({ error: 'نام کاربری یا رمز اشتباه است.' });
     const token = signToken(user);
     setTokenCookie(res, token);
-    res.json({ user: { id: user._id, username: user.username }, token });
+    res.json({ user: serializeUser(user, { self: true }), token });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'خطای سرور' });
@@ -131,7 +120,8 @@ authRouter.post('/logout', async (req, res) => {
 // بررسی احراز هویت (برای persistence login)
 authRouter.get('/me', authMiddleware, async (req, res) => {
   try {
-    const user = await User.findById(req.userId).select('username bio settings createdAt avatarIndex');
+    const user = await User.findById(req.userId)
+      .select('username bio settings createdAt avatarIndex avatarKey avatarThumbKey avatarUpdatedAt');
     if (!user) {
       return res.status(404).json({ error: 'کاربر یافت نشد' });
     }
@@ -149,7 +139,8 @@ authRouter.get('/me', authMiddleware, async (req, res) => {
 // پروفایل کاربر
 authRouter.get('/profile', authMiddleware, async (req, res) => {
   try {
-    const user = await User.findById(req.userId).select('username bio settings createdAt avatarIndex');
+    const user = await User.findById(req.userId)
+      .select('username bio settings createdAt avatarIndex avatarKey avatarThumbKey avatarUpdatedAt');
     if (!user) {
       return res.status(404).json({ success: false, error: 'کاربر یافت نشد' });
     }
@@ -167,7 +158,8 @@ authRouter.get('/profile', authMiddleware, async (req, res) => {
 // برای دیدن پروفایل دیگران (تنظیمات خصوصی هرگز برگردانده نمی‌شود)
 authRouter.get('/profile/:username', async (req, res) => {
   try {
-    const user = await User.findOne({ username: req.params.username }).select('username bio createdAt avatarIndex');
+    const user = await User.findOne({ username: req.params.username })
+      .select('username bio createdAt avatarIndex avatarKey avatarThumbKey avatarUpdatedAt');
     if (!user) {
       return res.status(404).json({ success: false, error: 'کاربر پیدا نشد.' });
     }
@@ -193,6 +185,7 @@ authRouter.patch('/profile', authMiddleware, async (req, res) => {
     if (!user) return res.status(404).json({ success: false, error: 'کاربر یافت نشد' });
 
     let usernameChanged = false;
+    let oldAvatarUser = null;
 
     if (username !== undefined) {
       // ... (منطق قبلی بررسی نام کاربری) ...
@@ -216,12 +209,25 @@ authRouter.patch('/profile', authMiddleware, async (req, res) => {
     if (avatarIndex !== undefined) {
       if (avatarIndex === null || (typeof avatarIndex === 'number' && avatarIndex >= 0 && avatarIndex <= 9)) {
         user.avatarIndex = avatarIndex;
+        // انتخاب آواتار آماده یعنی پایان استفاده از تصویر آپلودی
+        if (user.avatarKey || user.avatarThumbKey) {
+          oldAvatarUser = {
+            avatarKey: user.avatarKey,
+            avatarThumbKey: user.avatarThumbKey,
+          };
+          user.avatarKey = null;
+          user.avatarThumbKey = null;
+          user.avatarUpdatedAt = null;
+        }
       } else {
         return res.status(400).json({ success: false, error: 'مقدار آواتار نامعتبر است.' });
       }
     }
 
     await user.save();
+    if (oldAvatarUser) {
+      await deleteUserAvatarObjects(oldAvatarUser);
+    }
 
     const payload = { success: true, user: serializeUser(user, { self: true }) };
     // اضافه کردن avatarIndex به پاسخ
@@ -246,18 +252,32 @@ authRouter.patch('/settings', authMiddleware, async (req, res) => {
   try {
     const updates = {};
     for (const key of ALLOWED_SETTINGS) {
-      if (req.body?.[key] !== undefined) {
-        if (typeof req.body[key] !== 'boolean') {
+      if (req.body?.[key] === undefined) continue;
+      const value = req.body[key];
+      if (BOOLEAN_SETTINGS.includes(key)) {
+        if (typeof value !== 'boolean') {
           return res.status(400).json({ success: false, error: `مقدار ${key} باید true یا false باشد.` });
         }
-        updates[`settings.${key}`] = req.body[key];
+      } else if (key === 'backgroundGradient') {
+        if (!isValidGradientId(value)) {
+          return res.status(400).json({ success: false, error: 'پس‌زمینه‌ی انتخاب‌شده معتبر نیست.' });
+        }
+      } else if (key === 'backgroundPattern') {
+        if (!isValidPatternId(value)) {
+          return res.status(400).json({ success: false, error: 'الگوی انتخاب‌شده معتبر نیست.' });
+        }
       }
+      updates[`settings.${key}`] = value;
     }
     if (Object.keys(updates).length === 0) {
       return res.status(400).json({ success: false, error: 'تنظیم معتبری ارسال نشد.' });
     }
 
-    const user = await User.findByIdAndUpdate(req.userId, { $set: updates }, { new: true });
+    const user = await User.findByIdAndUpdate(
+      req.userId,
+      { $set: updates },
+      { new: true },
+    );
     if (!user) {
       return res.status(404).json({ success: false, error: 'کاربر یافت نشد' });
     }

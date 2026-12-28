@@ -71,6 +71,8 @@ export default function OnlineUsersList({
               <Avatar
                 username={u.username}
                 avatarIndex={u.avatarIndex}
+                avatarUrl={u.avatarUrl}
+                avatarThumbUrl={u.avatarThumbUrl}
                 color={u.avatarColor}
                 size="md"
                 status="online"

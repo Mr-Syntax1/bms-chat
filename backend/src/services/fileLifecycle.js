@@ -170,6 +170,9 @@ export async function cleanupStaleUploads() {
     .lean();
 
   for (const upload of completed) {
+    // آواتارهای پردازش‌شده به پیام ارجاع نمی‌شوند و باید باقی بمانند؛
+    // چرخه‌ی عمر آن‌ها در سرویس آواتار مدیریت می‌شود.
+    if (upload.key.startsWith('avatars/')) continue;
     const referenced = await Message.exists({
       fileKey: upload.key,
       isDeletedForEveryone: { $ne: true },

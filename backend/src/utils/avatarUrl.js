@@ -41,4 +41,24 @@ export function avatarUrlForIndex(avatarIndex) {
   return AVATAR_FILES[DEFAULT_INDEX];
 }
 
+// آدرس‌های امن آواتار آپلودی. این مسیرها فقط با نشست معتبر قابل دسترسی‌اند و
+// سرور پس از احراز هویت به یک لینک امضاشده‌ی کوتاه‌مدت ریدایرکت می‌کند.
+export function avatarUrlsForUser(user) {
+  const id = user?._id?.toString?.() || user?.id?.toString?.() || null;
+  if (!id || !user?.avatarKey) {
+    return { avatarUrl: null, avatarThumbUrl: null };
+  }
+  const version = user.avatarUpdatedAt
+    ? Math.floor(new Date(user.avatarUpdatedAt).getTime() / 1000)
+    : 0;
+  return {
+    avatarUrl: `/upload/avatar/${id}?v=${version}`,
+    avatarThumbUrl: `/upload/avatar/${id}?v=${version}&variant=thumb`,
+  };
+}
+
+export function avatarFieldsForUser(user) {
+  return avatarUrlsForUser(user);
+}
+
 export { AVATAR_FILES, DEFAULT_INDEX };

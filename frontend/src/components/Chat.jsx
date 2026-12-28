@@ -11,7 +11,6 @@ import NotificationPanel from './NotificationPanel';
 import useNotificationStore from '../stores/notificationStore';
 import { NOTIFICATION_CLICK_EVENT } from '../lib/browserNotifications';
 import WelcomeScreen from './WelcomeScreen';
-import LoadingSpinner from './LoadingSpinner';
 import { useWebRTC } from '../hooks/useWebRTC';
 import { useGroupWebRTC } from '../hooks/useGroupWebRTC';
 import CallModal from './CallModal';
@@ -31,6 +30,11 @@ export default function Chat({ chat, user, onLogout }) {
 
   const {
     messages,
+    hasMore,
+    loadingOlder,
+    olderError,
+    messagesLoading,
+    loadOlderMessages,
     onlineUsers,
     typingUsers,
     rooms,
@@ -436,18 +440,13 @@ export default function Chat({ chat, user, onLogout }) {
 
         {/* بخش اصلی چت */}
         <main className="flex-1 flex flex-col min-w-0 min-h-0 relative bg-surface-950/30">
-          {isPending && (
-            <div className="absolute inset-0 z-20 flex items-center justify-center bg-surface-950/60 backdrop-blur-sm animate-fade-in">
-              <LoadingSpinner text="در حال ورود به اتاق..." />
-            </div>
-          )}
-
           {/* 🔑 قانون ۴: کانتینر داخلی باید flex-col و min-h-0 باشد تا فرزندانش درست رفتار کنند */}
-          <div className={`flex-1 flex flex-col min-h-0 transition-opacity duration-300 ${isPending ? 'opacity-30' : 'opacity-100'}`}>
+          <div className="flex-1 flex flex-col min-h-0 transition-opacity duration-200 opacity-100">
             {currentRoom ? (
               <>
                 {/* MessageList خودش باید flex-1 min-h-0 داشته باشد */}
                 <MessageList
+                  key={currentRoom}
                   messages={messages}
                   currentUsername={user?.username}
                   onDeleteMessage={deleteMessage}
@@ -455,6 +454,11 @@ export default function Chat({ chat, user, onLogout }) {
                   onReactToMessage={reactToMessage}
                   onReply={handleReply}
                   currentUserId={user?.id}
+                  hasMore={hasMore}
+                  loadingOlder={loadingOlder}
+                  olderError={olderError}
+                  onLoadOlder={loadOlderMessages}
+                  loadingMessages={isPending || messagesLoading}
                 />
 
                 {/* 🔑 قانون ۵: المان‌های ثابت پایین صفحه باید shrink-0 باشند */}

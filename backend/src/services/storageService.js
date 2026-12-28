@@ -128,6 +128,27 @@ export async function signFileUrls(fileUrls = []) {
   return new Map(entries);
 }
 
+export async function putStorageObject({ key, body, contentType }) {
+  if (!isValidStorageKey(key)) throw new Error('Invalid storage key');
+  await getS3Client().send(new PutObjectCommand({
+    Bucket: getBucketName(),
+    Key: key,
+    Body: body,
+    ContentType: contentType,
+  }));
+}
+
+export async function getStorageObjectBuffer(key) {
+  if (!isValidStorageKey(key)) throw new Error('Invalid storage key');
+  const result = await getS3Client().send(new GetObjectCommand({
+    Bucket: getBucketName(),
+    Key: key,
+  }));
+  const bytes = await result.Body?.transformToByteArray?.();
+  if (!bytes) throw new Error('Empty storage object');
+  return Buffer.from(bytes);
+}
+
 export async function headStorageObject(key) {
   if (!isValidStorageKey(key)) throw new Error('Invalid storage key');
   try {

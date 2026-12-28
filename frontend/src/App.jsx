@@ -12,9 +12,9 @@ import NotFoundPage from './pages/NotFoundPage';
 import OfflinePage from './pages/OfflinePage';
 import { useChat, setChatNavigator } from './hooks/useChat';
 import ToastProvider from './providers/ToastProvider';
-import HalloweenBackground from './components/HalloweenBackground';
 import LoadingSpinner from './components/LoadingSpinner';
 import { loadUiPrefs, applyUiPrefs, subscribeUiPrefs } from './lib/uiPrefs';
+import { applyBackgroundTheme } from './lib/backgroundPresets';
 import { ensurePushSubscription } from './lib/pushNotifications';
 import { initNotificationSound } from './lib/notificationSound';
 import {
@@ -103,6 +103,12 @@ function App() {
     applyUiPrefs(uiPrefs);
     return subscribeUiPrefs(setUiPrefs);
   }, []);
+
+  // پس‌زمینه‌ی چت متعلق به کاربر است و از تنظیمات سرور اعمال می‌شود
+  const backgroundSettings = authUser?.settings;
+  useEffect(() => {
+    applyBackgroundTheme(backgroundSettings);
+  }, [backgroundSettings]);
 
   useEffect(() => initNotificationSound(), []);
 
@@ -233,7 +239,6 @@ function App() {
     return (
       <ToastProvider>
         <div className="h-[100dvh] w-full flex items-center justify-center text-white relative overflow-hidden bg-transparent">
-          {uiPrefs.animatedBackground && <HalloweenBackground />}
           {/* کامپوننت لودینگ شما اینجا قرار می‌گیرد و به صورت خودکار وسط‌چین می‌شود */}
           <LoadingSpinner text="در حال بارگذاری..." />
         </div>
@@ -243,13 +248,6 @@ function App() {
 
   return (
     <div className="h-[100dvh] w-full overflow-hidden relative text-surface-50 bg-transparent">
-      
-      {uiPrefs.animatedBackground && (
-        <div className="fixed inset-0 z-0 pointer-events-none">
-          <HalloweenBackground />
-        </div>
-      )}
-
       <ToastProvider>
         <BrowserRouter>
           <NavigationBridge />

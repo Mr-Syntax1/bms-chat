@@ -74,6 +74,8 @@ const RoomItem = memo(function RoomItem({
               <Avatar
                 username={room.dmPartnerUsername}
                 avatarIndex={room.avatarIndex}
+                avatarUrl={room.avatarUrl}
+                avatarThumbUrl={room.avatarThumbUrl}
                 color={room.dmPartnerAvatar}
                 size="sm"
                 status={partnerOnline ? 'online' : 'offline'}
@@ -475,7 +477,14 @@ export default function RoomList({
                       className="flex-1 min-w-0 flex items-center gap-2 text-right cursor-pointer"
                       title="ارسال پیام"
                     >
-                      <Avatar username={u.username} avatarIndex={u.avatarIndex} size="md" status={isUserOnline ? 'online' : 'offline'} />
+                      <Avatar
+                        username={u.username}
+                        avatarIndex={u.avatarIndex}
+                        avatarUrl={u.avatarUrl}
+                        avatarThumbUrl={u.avatarThumbUrl}
+                        size="md"
+                        status={isUserOnline ? 'online' : 'offline'}
+                      />
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-medium text-surface-200">{u.username}</span>
                         <span className={`block text-[10px] ${isUserOnline ? 'text-green-400' : 'text-surface-500'}`}>

@@ -9,16 +9,27 @@ import {
   createDownloadUrl,
   extractStorageKey,
   headStorageObject,
+  getStorageObjectBuffer,
 } from '../services/storageService.js';
 import {
   canUserAccessUpload,
+  deleteFileByKey,
   deleteFileIfUnreferenced,
   maybeCleanupStaleUploads,
 } from '../services/fileLifecycle.js';
+import {
+  AVATAR_MAX_BYTES,
+  AvatarValidationError,
+  deleteAvatarObjects,
+  processAvatarBuffer,
+} from '../services/avatarService.js';
+import { isValidAvatarTempKey } from '../services/uploadValidator.js';
 import { auth } from '../middleware/auth.js';
 import { Room } from '../models/Room.js';
 import { Upload } from '../models/Upload.js';
+import { User } from '../models/User.js';
 import { findMemberEntry } from '../utils/roomMembers.js';
+import { serializeUser } from '../utils/serializeUser.js';
 
 export const uploadRouter = express.Router();
 
@@ -113,6 +124,163 @@ async function resolveRoom(roomName, roomId) {
   }
   return null;
 }
+
+const AVATAR_MIME_TYPES = new Set([
+  'image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/avif', 'image/gif',
+]);
+
+const AVATAR_MIME_EXT = {
+  'image/jpeg': 'jpg',
+  'image/jpg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/avif': 'avif',
+  'image/gif': 'gif',
+};
+
+// ---------------------------------------------------------------------------
+// آواتار سفارشی کاربر
+// ---------------------------------------------------------------------------
+uploadRouter.post('/avatar/presign', auth, async (req, res) => {
+  try {
+    const userId = req.userId;
+    const { fileName, fileType, fileSize } = req.body || {};
+
+    if (!fileName || !fileType || fileSize == null) {
+      return res.status(400).json({ error: 'اطلاعات آپلود آواتار ناقص است.' });
+    }
+    const size = Math.floor(Number(fileSize));
+    if (!Number.isFinite(size) || size <= 0) {
+      return res.status(400).json({ error: 'حجم فایل نامعتبر است.' });
+    }
+    if (size > AVATAR_MAX_BYTES) {
+      return res.status(400).json({
+        error: `حجم تصویر نباید بیشتر از ${Math.round(AVATAR_MAX_BYTES / MB)} مگابایت باشد.`,
+      });
+    }
+    const mime = normalizeMime(fileType);
+    if (!AVATAR_MIME_TYPES.has(mime)) {
+      return res.status(400).json({ error: 'نوع تصویر مجاز نیست.' });
+    }
+    if (!isStorageConfigured()) {
+      return res.status(503).json({ error: 'ذخیره‌سازی فایل پیکربندی نشده است.' });
+    }
+
+    maybeCleanupStaleUploads();
+
+    const ext = AVATAR_MIME_EXT[mime] || MIME_EXT[mime] || 'img';
+    const unique = crypto.randomBytes(8).toString('hex');
+    const key = `avatars/tmp/${userId}/${Date.now()}_${unique}.${ext}`;
+
+    const { uploadUrl, headers } = await createUploadUrl({
+      key,
+      mimeType: mime,
+      fileSize: size,
+    });
+    const publicUrl = buildStorageUrl(key);
+
+    await Upload.create({
+      userId,
+      key,
+      fileName: String(fileName).slice(0, 255),
+      mimeType: mime,
+      fileSize: size,
+      status: 'pending',
+    });
+
+    return res.json({ uploadUrl, presignUrl: uploadUrl, headers, publicUrl, key });
+  } catch (err) {
+    console.error('[Upload] avatar presign error:', err);
+    return res.status(500).json({ error: 'خطا در ساخت لینک آپلود آواتار' });
+  }
+});
+
+uploadRouter.post('/avatar/complete', auth, async (req, res) => {
+  let tempKey = null;
+  try {
+    const { key } = req.body || {};
+    if (typeof key !== 'string' || !key.trim()) {
+      return res.status(400).json({ error: 'key الزامی است.' });
+    }
+    tempKey = key.trim();
+    const userId = req.userId;
+
+    if (!isValidAvatarTempKey({ key: tempKey, userId })) {
+      return res.status(400).json({ error: 'کلید آپلود آواتار نامعتبر است.' });
+    }
+    if (!isStorageConfigured()) {
+      return res.status(503).json({ error: 'ذخیره‌سازی فایل پیکربندی نشده است.' });
+    }
+
+    const upload = await Upload.findOne({ key: tempKey, userId });
+    if (!upload) return res.status(404).json({ error: 'آپلود پیدا نشد.' });
+
+    const head = await headStorageObject(tempKey);
+    if (!head) return res.status(404).json({ error: 'فایل در ذخیره‌سازی پیدا نشد.' });
+    if (head.contentLength != null && Number(head.contentLength) > AVATAR_MAX_BYTES) {
+      await deleteFileByKey(tempKey).catch(() => {});
+      return res.status(400).json({ error: 'حجم تصویر بیش از حد مجاز است.' });
+    }
+
+    const buffer = await getStorageObjectBuffer(tempKey);
+    let processed;
+    try {
+      processed = await processAvatarBuffer(buffer, userId);
+    } catch (err) {
+      await deleteFileByKey(tempKey).catch(() => {});
+      if (err instanceof AvatarValidationError) {
+        return res.status(400).json({ error: err.message });
+      }
+      throw err;
+    }
+
+    const user = await User.findById(userId);
+    if (!user) {
+      await deleteAvatarObjects([processed.fullKey, processed.thumbKey]);
+      await deleteFileByKey(tempKey).catch(() => {});
+      return res.status(404).json({ error: 'کاربر یافت نشد.' });
+    }
+
+    const oldAvatarKeys = [user.avatarKey, user.avatarThumbKey];
+    user.avatarKey = processed.fullKey;
+    user.avatarThumbKey = processed.thumbKey;
+    user.avatarUpdatedAt = new Date();
+    await user.save();
+
+    await deleteAvatarObjects(oldAvatarKeys);
+    await deleteFileByKey(tempKey).catch(() => {});
+
+    return res.json({ success: true, user: serializeUser(user, { self: true }) });
+  } catch (err) {
+    console.error('[Upload] avatar complete error:', err);
+    return res.status(500).json({ error: 'خطای سرور' });
+  }
+});
+
+uploadRouter.get('/avatar/:userId', auth, async (req, res) => {
+  try {
+    const { userId } = req.params;
+    if (!userId || !mongoose.isValidObjectId(userId)) {
+      return res.status(404).json({ error: 'آواتار پیدا نشد.' });
+    }
+    const user = await User.findById(userId).select('avatarKey avatarThumbKey').lean();
+    const wantThumb = req.query.variant === 'thumb';
+    const key = wantThumb
+      ? (user?.avatarThumbKey || user?.avatarKey)
+      : user?.avatarKey;
+    if (!key) return res.status(404).json({ error: 'آواتار پیدا نشد.' });
+    if (!isStorageConfigured()) {
+      return res.status(503).json({ error: 'ذخیره‌سازی فایل پیکربندی نشده است.' });
+    }
+
+    const { url } = await createDownloadUrl({ key });
+    res.set('Cache-Control', 'private, max-age=300');
+    return res.redirect(302, url);
+  } catch (err) {
+    console.error('[Upload] avatar get error:', err);
+    return res.status(500).json({ error: 'خطا در دریافت آواتار' });
+  }
+});
 
 // ---------------------------------------------------------------------------
 // POST /upload/presign

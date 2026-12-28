@@ -5,7 +5,8 @@ import { Notification } from '../models/Notification.js';
 import { User } from '../models/User.js';
 import ably from '../config/ably.js';
 import { notifyPushNewMessage, pushEnabled } from '../services/pushService.js';
-import { avatarUrlForIndex, resolveAvatarIndex } from '../utils/avatarUrl.js';
+import { avatarFieldsForUser, avatarUrlForIndex, resolveAvatarIndex } from '../utils/avatarUrl.js';
+import { getMessagePage } from '../utils/messageHistory.js';
 import { auth, requireMessageAccess, requireRoomAdmin, requireRoomMember } from '../middleware/auth.js';
 import { sanitizeStringFields } from '../middleware/sanitize.js';
 import { isValidFileUrl } from '../services/uploadValidator.js';
@@ -18,6 +19,29 @@ import {
 export const messagesRouter = express.Router();
 
 messagesRouter.use(auth);
+
+// صفحه‌بندی تاریخچه‌ی پیام‌ها (کرسر ObjectId، پیش‌فرض ۳۰ پیام)
+messagesRouter.get(
+  '/history',
+  sanitizeStringFields(['room']),
+  requireRoomMember({ field: 'query.room' }),
+  async (req, res) => {
+    try {
+      const roomName = req.query.room;
+      const before = typeof req.query.before === 'string' ? req.query.before : null;
+      const page = await getMessagePage({
+        roomName,
+        userId: req.userId,
+        before,
+        limit: req.query.limit,
+      });
+      return res.json({ success: true, ...page });
+    } catch (err) {
+      console.error('Message history error:', err);
+      return res.status(500).json({ error: 'خطای سرور' });
+    }
+  },
+);
 
 // Channel naming helpers matching frontend/src/lib/ably.js exactly
 const MAX_CHANNEL_LENGTH = 164;
@@ -85,7 +109,9 @@ messagesRouter.post('/send', sanitizeStringFields(['room']), async (req, res) =>
     const safeReplyTo = typeof replyTo === 'string' && replyTo.trim() ? replyTo.trim() : null;
     const [roomDoc, sender] = await Promise.all([
       Room.findOne({ name: room }),
-      User.findById(req.userId).select('avatarIndex').lean(),
+      User.findById(req.userId)
+        .select('avatarIndex avatarKey avatarThumbKey avatarUpdatedAt')
+        .lean(),
     ]);
 
     if (!roomDoc) return res.status(404).json({ error: 'اتاق پیدا نشد.' });
@@ -149,6 +175,7 @@ messagesRouter.post('/send', sanitizeStringFields(['room']), async (req, res) =>
       time: new Date(saved.createdAt).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }),
       readBy: [],
       avatarIndex: sender?.avatarIndex ?? null,
+      ...avatarFieldsForUser(sender || { _id: req.userId }),
       replyTo: saved.replyTo || null,
       replyPreview,
       reactions: [],

@@ -11,6 +11,13 @@ import { detectPushSupport } from '../lib/detectPushSupport';
 import IOSInstallGuide from '../components/IOSInstallGuide';
 import { pushSupported, subscribeToPush, unsubscribeFromPush, sendTestPush } from '../lib/pushNotifications';
 import useNotificationStore from '../stores/notificationStore';
+import {
+    GRADIENT_PRESETS,
+    PATTERN_PRESETS,
+    applyBackgroundTheme,
+    normalizeAppearance,
+    patternPreviewStyle,
+} from '../lib/backgroundPresets';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -53,7 +60,9 @@ function hexToHSL(H) {
     }
     r /= 255; g /= 255; b /= 255;
     let cmin = Math.min(r,g,b), cmax = Math.max(r,g,b), delta = cmax - cmin;
-    let h = 0, s = 0, l = 0;
+    let h;
+    let s;
+    let l;
     if (delta === 0) h = 0;
     else if (cmax === r) h = ((g - b) / delta) % 6;
     else if (cmax === g) h = (b - r) / delta + 2;
@@ -154,8 +163,8 @@ function IconButton({ icon, label, onClick, className = '' }) {
             aria-label={label}
             title={label}
             className={`grid place-items-center w-10 h-10 sm:w-9 sm:h-9 rounded-full cursor-pointer transition-all
-                  bg-black/30 text-white/85 backdrop-blur-md ring-1 ring-white/10
-                  hover:bg-black/50 hover:text-white hover:scale-105 active:scale-95
+                  bg-[#0d0d10]/85 text-white/85 ring-1 ring-white/10
+                  hover:bg-[#17171b] hover:text-white active:scale-95
                   focus-visible:outline-2 focus-visible:outline-primary-400 ${className}`}
         >
             <Icon name={icon} className="w-[18px] h-[18px]" />
@@ -165,9 +174,9 @@ function IconButton({ icon, label, onClick, className = '' }) {
 
 function Section({ icon, title, description, children }) {
     return (
-        <section className="rounded-2xl bg-surface-900/60 ring-1 ring-white/[0.06] p-4 sm:p-5 min-w-0">
+        <section className="surface-card rounded-xl p-4 sm:p-5 min-w-0">
             <header className="flex items-center gap-3 mb-4">
-                <span className="grid place-items-center w-9 h-9 rounded-xl bg-primary-500/10 text-primary-300 shrink-0">
+                <span className="grid place-items-center w-9 h-9 rounded-lg surface-accent shrink-0">
                     <Icon name={icon} className="w-[18px] h-[18px]" />
                 </span>
                 <div className="min-w-0">
@@ -205,11 +214,11 @@ function Toggle({ checked, onChange, label, disabled }) {
 function SettingItem({ icon, label, description, children, stack = false }) {
     return (
         <div
-            className={`group rounded-xl bg-surface-950/40 ring-1 ring-white/[0.04] hover:bg-surface-900/60 transition-colors p-3
+            className={`group rounded-lg surface-control transition-colors p-3
                   ${stack ? 'space-y-3' : 'flex items-center justify-between gap-4'}`}
         >
             <div className="flex items-center gap-3 min-w-0 flex-1">
-                <span className="grid place-items-center w-9 h-9 rounded-xl bg-white/5 text-primary-300 shrink-0 group-hover:bg-primary-500/10 transition-colors">
+                <span className="grid place-items-center w-9 h-9 rounded-lg bg-white/[0.04] text-primary-300 shrink-0 group-hover:bg-primary-500/10 transition-colors">
                     <Icon name={icon} className="w-[18px] h-[18px]" />
                 </span>
                 <div className="min-w-0 flex-1">
@@ -240,7 +249,7 @@ function Field({ label, hint, error, children, counter }) {
 }
 
 const inputCls =
-    'w-full rounded-xl bg-surface-950/60 ring-1 ring-white/10 px-3.5 py-2.5 text-[16px] sm:text-[16px] text-surface-50 ' +
+    'w-full rounded-lg surface-control px-3.5 py-2.5 text-[16px] sm:text-[16px] text-surface-50 ' +
     'placeholder:text-surface-600 outline-none transition focus:ring-2 focus:ring-primary-500/50 disabled:opacity-50';
 
 function PasswordInput({ value, onChange, placeholder, autoComplete }) {
@@ -330,7 +339,7 @@ function Modal({ open, onClose, title, description, icon = 'warning', tone = 'da
     return (
         <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-label={title}>
             <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-            <div className="relative w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-surface-900 ring-1 ring-white/10 shadow-2xl
+            <div className="relative w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl bg-[#111114] ring-1 ring-white/[0.08] shadow-2xl
                       p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] animate-slide-up">
                 <div className="sm:hidden mx-auto mb-4 h-1.5 w-10 rounded-full bg-white/20" />
                 <div className="flex items-start gap-3 mb-4">
@@ -362,36 +371,35 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
     const [username, setUsername] = useState(user?.username || '');
     const [bio, setBio] = useState(user?.bio || '');
     const [selectedAvatar, setSelectedAvatar] = useState(user?.avatarIndex ?? defaultAvatarIndex);
+    const [avatarTouched, setAvatarTouched] = useState(false);
+    const [avatarUploading, setAvatarUploading] = useState(false);
+    const [avatarError, setAvatarError] = useState('');
+    const avatarInputRef = useRef(null);
     const [savingProfile, setSavingProfile] = useState(false);
     const [profileError, setProfileError] = useState('');
 
     const profileDirty = username.trim() !== (user?.username || '') || bio.trim() !== (user?.bio || '');
     const usernameInvalid = username.trim() !== '' && !USERNAME_RE.test(username.trim());
-    const hasChanges = profileDirty || selectedAvatar !== (user?.avatarIndex ?? defaultAvatarIndex);
-
-    useEffect(() => {
-        setUsername(user?.username || '');
-        setBio(user?.bio || '');
-        setSelectedAvatar(user?.avatarIndex ?? getAvatarIndex(user?.username));
-    }, [user?.username, user?.bio, user?.avatarIndex]);
+    const hasUploadedAvatar = Boolean(user?.avatarUrl);
+    const avatarChanged = avatarTouched || selectedAvatar !== (user?.avatarIndex ?? defaultAvatarIndex);
+    const hasChanges = profileDirty || avatarChanged;
 
     const saveProfile = async () => {
         if (!hasChanges || usernameInvalid || savingProfile) return;
         setSavingProfile(true);
         setProfileError('');
         try {
+            const payload = {
+                username: username.trim(),
+                bio: bio.trim(),
+            };
+            if (avatarChanged) payload.avatarIndex = selectedAvatar;
             const data = await api('/auth/profile', {
                 method: 'PATCH',
-                body: { 
-                    username: username.trim(), 
-                    bio: bio.trim(),
-                    avatarIndex: selectedAvatar
-                },
+                body: payload,
             });
-            onUserUpdate?.(
-                { ...data.user, avatarIndex: selectedAvatar }, 
-                data.token
-            );
+            onUserUpdate?.(data.user, data.token);
+            setAvatarTouched(false);
             sileo.success({ title: 'ذخیره شد', description: 'پروفایل شما به‌روزرسانی شد.', duration: 2000 });
         } catch (err) {
             setProfileError(err.message);
@@ -405,7 +413,96 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
         setUsername(user?.username || '');
         setBio(user?.bio || '');
         setSelectedAvatar(user?.avatarIndex ?? getAvatarIndex(user?.username));
+        setAvatarTouched(false);
         setProfileError('');
+    };
+
+    const uploadAvatarFile = async (file) => {
+        if (!file || avatarUploading) return;
+        setAvatarError('');
+        if (!file.type || !file.type.startsWith('image/')) {
+            setAvatarError('لطفاً یک فایل تصویری انتخاب کنید.');
+            return;
+        }
+        if (file.size > 5 * 1024 * 1024) {
+            setAvatarError('حجم تصویر نباید بیشتر از ۵ مگابایت باشد.');
+            return;
+        }
+        setAvatarUploading(true);
+        let tempKey = null;
+        try {
+            const presign = await api('/upload/avatar/presign', {
+                method: 'POST',
+                body: { fileName: file.name, fileType: file.type, fileSize: file.size },
+            });
+            tempKey = presign.key;
+            const uploadRes = await fetch(presign.uploadUrl, {
+                method: 'PUT',
+                body: file,
+                headers: presign.headers || { 'Content-Type': file.type },
+            });
+            if (!uploadRes.ok) throw new Error('آپلود تصویر ناموفق بود.');
+            const data = await api('/upload/avatar/complete', {
+                method: 'POST',
+                body: { key: tempKey },
+            });
+            tempKey = null;
+            onUserUpdate?.(data.user, data.token);
+            setAvatarTouched(false);
+            sileo.success({ title: 'آواتار به‌روزرسانی شد', description: 'تصویر پروفایل شما ذخیره شد.', duration: 2000 });
+        } catch (err) {
+            if (tempKey) {
+                fetch(`${API_URL}/upload/abort`, {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json', ...authHeader() },
+                    body: JSON.stringify({ key: tempKey }),
+                }).catch(() => {});
+            }
+            setAvatarError(err.message || 'آپلود تصویر ناموفق بود.');
+            sileo.error({ title: 'خطا در آپلود تصویر', description: err.message || 'دوباره تلاش کنید.' });
+        } finally {
+            setAvatarUploading(false);
+            if (avatarInputRef.current) avatarInputRef.current.value = '';
+        }
+    };
+
+    // پس‌زمینه‌ی چت (گرادیانت + الگوی SVG) — ذخیره‌سازی سمت سرور
+    const [appearance, setAppearance] = useState(() => normalizeAppearance(user?.settings));
+    const [appearanceSaving, setAppearanceSaving] = useState(false);
+    const userRef = useRef(user);
+    useEffect(() => {
+        userRef.current = user;
+    }, [user]);
+
+    const changeAppearance = async (key, value) => {
+        if (appearanceSaving) return;
+        const next = { ...appearance, [key]: value };
+        if (next[key] === appearance[key]) return;
+        const prev = appearance;
+        setAppearance(next);
+        applyBackgroundTheme(next);
+        setAppearanceSaving(true);
+        try {
+            const data = await api('/auth/settings', {
+                method: 'PATCH',
+                body: {
+                    backgroundGradient: next.backgroundGradient,
+                    backgroundPattern: next.backgroundPattern,
+                },
+            });
+            const latestUser = userRef.current;
+            onUserUpdate?.({
+                ...latestUser,
+                settings: { ...(latestUser?.settings || {}), ...(data.settings || next) },
+            });
+        } catch (err) {
+            setAppearance(prev);
+            applyBackgroundTheme(prev);
+            sileo.error({ title: 'ذخیره نشد', description: err.message || 'دوباره تلاش کنید.' });
+        } finally {
+            setAppearanceSaving(false);
+        }
     };
 
     const [privacy, setPrivacy] = useState({
@@ -640,7 +737,7 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
         setDeleteOpen(false);
         setDeleteName('');
         setDeletePw('');
-    }, []);
+    }, [setDeleteOpen, setDeleteName, setDeletePw]);
 
     const deleteAccount = async () => {
         setDeleting(true);
@@ -704,20 +801,21 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
     }
 
     return (
-        <div className="h-dvh w-full flex flex-col bg-surface-950/70 backdrop-blur-sm overflow-hidden">
+        <div className="surface-page h-dvh w-full flex flex-col overflow-hidden">
             <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
-                <div className="relative h-36 sm:h-44" style={{ background: banner.background }}>
+                <div className="relative h-36 sm:h-44 border-b border-white/[0.05]" style={{ background: banner.background }}>
+                    <div className="absolute inset-0 bg-black/35 pointer-events-none" />
                     <div
-                        className="absolute inset-0 opacity-[.12] mix-blend-overlay pointer-events-none"
+                        className="absolute inset-0 opacity-[.08] mix-blend-overlay pointer-events-none"
                         style={{
                             backgroundImage:
                                 'url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27120%27 height=%27120%27%3E%3Cfilter id=%27n%27%3E%3CfeTurbulence baseFrequency=%27.9%27 numOctaves=%272%27/%3E%3C/filter%3E%3Crect width=%27100%25%27 height=%27100%25%27 filter=%27url(%23n)%27/%3E%3C/svg%3E")',
                         }}
                     />
-                    <div className="absolute inset-x-0 bottom-0 h-10 bg-linear-to-t from-surface-950/55 to-transparent pointer-events-none" />
+                    <div className="absolute inset-x-0 bottom-0 h-12 bg-linear-to-t from-[#08080a] to-transparent pointer-events-none" />
 
                     <div className="absolute top-3 inset-x-3 sm:top-4 sm:inset-x-4 flex items-center justify-between z-20">
-                        <h1 className="text-sm font-bold text-white/90 backdrop-blur-md px-3 py-1.5 rounded-full bg-black/25 ring-1 ring-white/10">
+                        <h1 className="text-sm font-bold text-white/90 px-3 py-1.5 rounded-full bg-[#0d0d10]/80 ring-1 ring-white/10">
                             تنظیمات
                         </h1>
 
@@ -740,8 +838,16 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
                     <div className="relative z-10 px-4 sm:px-6">
                         <div className="flex items-end gap-3 sm:gap-4 -mt-12 sm:-mt-14">
                             <div className="relative shrink-0">
-                                <div className="rounded-full p-[5px] bg-surface-950">
-                                    <Avatar username={user.username} avatarIndex={user.avatarIndex} size="xl" status="online" />
+                                <div className="rounded-full p-[4px] bg-[#08080a] ring-1 ring-white/[0.08]">
+                                    <Avatar
+                                        username={user.username}
+                                        avatarIndex={user.avatarIndex}
+                                        avatarUrl={user.avatarUrl}
+                                        avatarThumbUrl={user.avatarThumbUrl}
+                                        size="xl"
+                                        status="online"
+                                        priority
+                                    />
                                 </div>
                             </div>
                             <div className="pb-1 flex-1 min-w-0">
@@ -752,9 +858,9 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
                             </div>
                             <button
                                 onClick={() => navigate('/profile')}
-                                className="shrink-0 mb-1 inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-medium cursor-pointer
-                           bg-surface-900/90 text-surface-100 ring-1 ring-white/15 backdrop-blur-md
-                           hover:bg-surface-800 hover:ring-white/25 active:scale-95 transition-all whitespace-nowrap"
+                                className="shrink-0 mb-1 inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-medium cursor-pointer
+                           surface-control text-surface-100
+                           active:scale-95 transition-all whitespace-nowrap"
                             >
                                 <Icon name="user" className="w-4 h-4" />
                                 <span className="hidden sm:inline">مشاهده پروفایل</span>
@@ -811,29 +917,89 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
                             </div>
                         </Section>
 
-                        <Section icon="sparkles" title="آواتار" description="شخصی‌سازی تصویر پروفایل خود">
-                            <div className="grid grid-cols-5 sm:grid-cols-10 gap-3 sm:gap-4">
+                        <Section icon="sparkles" title="آواتار" description="یک تصویر آماده انتخاب کنید یا از دستگاه خود آپلود کنید">
+                            <div className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-lg surface-control p-3">
+                                <div className="flex items-center gap-3 min-w-0 flex-1">
+                                    <div className="relative shrink-0">
+                                        <div className="rounded-full p-[3px] bg-[#0d0d10] ring-1 ring-white/[0.08]">
+                                            <Avatar
+                                                username={user.username}
+                                                avatarIndex={selectedAvatar}
+                                                avatarUrl={avatarChanged ? null : user.avatarUrl}
+                                                avatarThumbUrl={avatarChanged ? null : user.avatarThumbUrl}
+                                                size="md"
+                                            />
+                                        </div>
+                                        {avatarUploading && (
+                                            <span className="absolute inset-0 grid place-items-center rounded-full bg-black/55">
+                                                <Spinner className="w-4 h-4 text-white" />
+                                            </span>
+                                        )}
+                                    </div>
+                                    <div className="min-w-0">
+                                        <p className="text-sm font-medium text-surface-100">تصویر از دستگاه</p>
+                                        <p className="text-[11px] leading-5 text-surface-500 mt-0.5">
+                                            JPG، PNG، WebP یا AVIF — حداکثر ۵ مگابایت
+                                        </p>
+                                    </div>
+                                </div>
+                                <div className="flex items-center gap-2 shrink-0">
+                                    <input
+                                        ref={avatarInputRef}
+                                        type="file"
+                                        accept="image/*"
+                                        className="hidden"
+                                        onChange={(e) => uploadAvatarFile(e.target.files?.[0])}
+                                    />
+                                    <Button
+                                        variant="ghost"
+                                        type="button"
+                                        loading={avatarUploading}
+                                        onClick={() => avatarInputRef.current?.click()}
+                                        className="!py-2 !px-3.5 text-xs"
+                                    >
+                                        <Icon name="sparkles" className="w-4 h-4" />
+                                        بارگذاری از دستگاه
+                                    </Button>
+                                </div>
+                            </div>
+                            {avatarError && <p className="text-xs text-red-400 px-1">{avatarError}</p>}
+                            {hasUploadedAvatar && !avatarChanged && (
+                                <p className="text-[11px] text-primary-300/80 px-1">
+                                    آواتار سفارشی شما فعال است؛ با انتخاب یکی از تصاویر زیر و ذخیره، به آن برمی‌گردید.
+                                </p>
+                            )}
+
+                            <div className="grid grid-cols-5 sm:grid-cols-10 gap-2.5 sm:gap-3 pt-1">
                                 {AVATAR_IMAGES.map((img, index) => {
-                                    const isSelected = selectedAvatar === index;
+                                    const isSelected = selectedAvatar === index && (avatarChanged || !hasUploadedAvatar);
                                     return (
                                         <button
                                             key={index}
                                             type="button"
-                                            onClick={() => setSelectedAvatar(index)}
-                                            className={`relative group rounded-full p-1 transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
+                                            onClick={() => {
+                                                setSelectedAvatar(index);
+                                                setAvatarTouched(true);
+                                            }}
+                                            className={`relative group rounded-full p-1 transition-all duration-200 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
                                                 isSelected
-                                                    ? 'ring-2 ring-primary-500 scale-110 shadow-lg shadow-primary-500/30'
-                                                    : 'ring-1 ring-white/10 hover:ring-white/40 hover:scale-105'
+                                                    ? 'ring-2 ring-primary-500 scale-105 shadow-lg shadow-primary-500/25'
+                                                    : 'ring-1 ring-white/10 hover:ring-white/35 hover:scale-105'
                                             }`}
                                             aria-label={`انتخاب آواتار شماره ${index + 1}`}
+                                            aria-pressed={isSelected}
                                         >
-                                            <img 
-                                                src={img} 
-                                                alt={`Avatar ${index}`} 
+                                            <img
+                                                src={img}
+                                                alt={`Avatar ${index}`}
+                                                width={56}
+                                                height={56}
+                                                loading="lazy"
+                                                decoding="async"
                                                 className="w-full h-full rounded-full object-cover"
                                             />
                                             {isSelected && (
-                                                <div className="absolute inset-0 flex items-center justify-center bg-black/40 rounded-full backdrop-blur-[1px]">
+                                                <div className="absolute inset-0 flex items-center justify-center bg-black/40 rounded-full">
                                                     <Icon name="check" className="w-5 h-5 text-white" strokeWidth={3} />
                                                 </div>
                                             )}
@@ -841,17 +1007,103 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
                                     );
                                 })}
                             </div>
-                            
-                            {selectedAvatar !== defaultAvatarIndex && (
+
+                            {avatarChanged && (
                                 <button
                                     type="button"
-                                    onClick={() => setSelectedAvatar(defaultAvatarIndex)}
-                                    className="mt-4 text-xs text-surface-400 hover:text-primary-400 transition-colors flex items-center gap-1.5"
+                                    onClick={() => {
+                                        setSelectedAvatar(defaultAvatarIndex);
+                                        setAvatarTouched(false);
+                                    }}
+                                    className="mt-3 text-xs text-surface-400 hover:text-primary-300 transition-colors flex items-center gap-1.5 cursor-pointer"
                                 >
                                     <Icon name="sparkles" className="w-3.5 h-3.5" />
                                     بازگشت به آواتار پیشنهادی خودکار
                                 </button>
                             )}
+                        </Section>
+
+                        <Section icon="sparkles" title="پس‌زمینه چت" description="پس‌زمینه‌ی شخصی شما؛ روی همه‌ی دستگاه‌ها همگام می‌شود">
+                            <div className="space-y-4">
+                                <div>
+                                    <div className="flex items-center justify-between gap-2 mb-2 px-1">
+                                        <p className="text-xs font-medium text-surface-300">گرادیانت</p>
+                                        <span className="text-[11px] text-surface-500">
+                                            {GRADIENT_PRESETS.find((g) => g.id === appearance.backgroundGradient)?.name}
+                                        </span>
+                                    </div>
+                                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5" role="radiogroup" aria-label="گرادیانت پس‌زمینه">
+                                        {GRADIENT_PRESETS.map((g) => {
+                                            const selected = appearance.backgroundGradient === g.id;
+                                            return (
+                                                <button
+                                                    key={g.id}
+                                                    type="button"
+                                                    role="radio"
+                                                    aria-checked={selected}
+                                                    disabled={appearanceSaving}
+                                                    onClick={() => changeAppearance('backgroundGradient', g.id)}
+                                                    className={`relative overflow-hidden rounded-lg text-start cursor-pointer transition-all duration-200 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 ${
+                                                        selected
+                                                            ? 'ring-2 ring-primary-500 shadow-lg shadow-primary-500/15'
+                                                            : 'ring-1 ring-white/[0.07] hover:ring-white/20'
+                                                    }`}
+                                                >
+                                                    <span className="block h-14 w-full" style={{ background: g.css }} />
+                                                    <span className="flex items-center justify-between gap-1 px-2 py-1.5 bg-[#101013]">
+                                                        <span className="text-[10px] sm:text-[11px] font-medium text-surface-200 truncate">{g.name}</span>
+                                                        {selected && <Icon name="check" className="w-3.5 h-3.5 text-primary-400 shrink-0" />}
+                                                    </span>
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <div className="flex items-center justify-between gap-2 mb-2 px-1">
+                                        <p className="text-xs font-medium text-surface-300">الگوی SVG</p>
+                                        <span className="text-[11px] text-surface-500">
+                                            {PATTERN_PRESETS.find((p) => p.id === appearance.backgroundPattern)?.name}
+                                        </span>
+                                    </div>
+                                    <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5" role="radiogroup" aria-label="الگوی پس‌زمینه">
+                                        {PATTERN_PRESETS.map((p) => {
+                                            const selected = appearance.backgroundPattern === p.id;
+                                            return (
+                                                <button
+                                                    key={p.id}
+                                                    type="button"
+                                                    role="radio"
+                                                    aria-checked={selected}
+                                                    disabled={appearanceSaving}
+                                                    onClick={() => changeAppearance('backgroundPattern', p.id)}
+                                                    className={`relative overflow-hidden rounded-lg text-start cursor-pointer transition-all duration-200 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 ${
+                                                        selected
+                                                            ? 'ring-2 ring-primary-500 shadow-lg shadow-primary-500/15'
+                                                            : 'ring-1 ring-white/[0.07] hover:ring-white/20'
+                                                    }`}
+                                                >
+                                                    <span className="relative block h-14 w-full bg-[#0c0c10] overflow-hidden">
+                                                        <span
+                                                            aria-hidden="true"
+                                                            className="absolute inset-0 opacity-80"
+                                                            style={patternPreviewStyle(p)}
+                                                        />
+                                                    </span>
+                                                    <span className="flex items-center justify-between gap-1 px-2 py-1.5 bg-[#101013]">
+                                                        <span className="text-[10px] sm:text-[11px] font-medium text-surface-200 truncate">{p.name}</span>
+                                                        {selected && <Icon name="check" className="w-3.5 h-3.5 text-primary-400 shrink-0" />}
+                                                    </span>
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                                <p className="px-1 text-[11px] leading-5 text-surface-500">
+                                    گرادیانت و الگوی انتخاب‌شده فقط برای حساب شما اعمال می‌شود و بلافاصله در چت نمایش داده می‌شود.
+                                </p>
+                            </div>
                         </Section>
 
                         <Section icon="eye" title="حریم خصوصی" description="کنترل کنید دیگران چه چیزی از شما می‌بینند">

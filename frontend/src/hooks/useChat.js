@@ -182,6 +182,18 @@ export function useChat() {
   const [dmPartnerName, setDmPartnerName] = useState(null);
   // شناسه‌ی کاربر جاری به‌صورت state تا effectها بعد از پر شدن ref دوباره اجرا شوند
   const [sessionUserId, setSessionUserId] = useState(null);
+  // وضعیت صفحه‌بندی تاریخچه‌ی پیام‌ها
+  const [hasMore, setHasMore] = useState(false);
+  const [nextCursor, setNextCursor] = useState(null);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [olderError, setOlderError] = useState(null);
+  const [messagesLoading, setMessagesLoading] = useState(false);
+  const paginationRef = useRef({
+    room: null,
+    hasMore: false,
+    nextCursor: null,
+    loading: false,
+  });
 
   const currentRoomRef = useRef(null);
   const currentUserRef = useRef(null);
@@ -275,6 +287,8 @@ export function useChat() {
       id: m.clientId,
       username: m.data?.name || 'Unknown',
       avatarIndex: m.data?.avatarIndex ?? null,
+      avatarUrl: m.data?.avatarUrl ?? null,
+      avatarThumbUrl: m.data?.avatarThumbUrl ?? null,
     });
 
     // Defensive: ترکیب هوشمند لیست جدید با لیست قبلی برای جلوگیری از کاربران شبح
@@ -292,6 +306,8 @@ export function useChat() {
               id: m.clientId,
               username: m.data?.name || 'Unknown',
               avatarIndex: m.data?.avatarIndex ?? null,
+              avatarUrl: m.data?.avatarUrl ?? null,
+              avatarThumbUrl: m.data?.avatarThumbUrl ?? null,
             });
           }
         }
@@ -300,12 +316,16 @@ export function useChat() {
         const currentUserId = currentUserRef.current?.id;
         const currentUsername = currentUserRef.current?.username;
         const currentAvatarIndex = currentUserRef.current?.avatarIndex ?? null;
+        const currentAvatarUrl = currentUserRef.current?.avatarUrl ?? null;
+        const currentAvatarThumbUrl = currentUserRef.current?.avatarThumbUrl ?? null;
 
         if (currentUserId && !map.has(currentUserId)) {
           map.set(currentUserId, {
             id: currentUserId,
             username: currentUsername || 'شما',
             avatarIndex: currentAvatarIndex,
+            avatarUrl: currentAvatarUrl,
+            avatarThumbUrl: currentAvatarThumbUrl,
           });
         }
 
@@ -377,16 +397,19 @@ export function useChat() {
 
       const username = currentUserRef.current?.username;
       const avatarIndex = currentUserRef.current?.avatarIndex ?? null;
+      const avatarUrl = currentUserRef.current?.avatarUrl ?? null;
+      const avatarThumbUrl = currentUserRef.current?.avatarThumbUrl ?? null;
+      const presenceData = { name: username, avatarIndex, avatarUrl, avatarThumbUrl };
 
       channel
-        .presence.enter({ name: username, avatarIndex })
+        .presence.enter(presenceData)
         .catch((err) => {
           if (disposed) return;
           if (import.meta.env.DEV) console.warn('[Chat] presence.enter error:', err?.message || err);
           // retry فک فقط اگه هنوز متصلیم.
           setTimeout(() => {
             if (!disposed && isAblyConnected() && channel.state === 'attached') {
-              channel.presence.enter({ name: username, avatarIndex }).catch(() => { });
+              channel.presence.enter(presenceData).catch(() => { });
             }
           }, 2000);
         });
@@ -411,18 +434,23 @@ export function useChat() {
       if (channel.state === 'attached') loadAll();
     }, PRESENCE_SYNC_INTERVAL);
 
-    //  Watch avatarIndex برای update فوری
-    let prevAvatarIndex = currentUserRef.current?.avatarIndex;
+    //  Watch avatar changes برای update فوری
+    let prevAvatarSignature = `${currentUserRef.current?.avatarIndex ?? ''}|${currentUserRef.current?.avatarUrl ?? ''}`;
     const avatarWatchInterval = setInterval(() => {
       if (disposed) return;
       if (!isAblyConnected()) return;
       if (channel.state !== 'attached') return;
 
-      const current = currentUserRef.current?.avatarIndex;
-      if (current !== prevAvatarIndex) {
+      const current = `${currentUserRef.current?.avatarIndex ?? ''}|${currentUserRef.current?.avatarUrl ?? ''}`;
+      if (current !== prevAvatarSignature) {
         const username = currentUserRef.current?.username;
-        channel.presence.update({ name: username, avatarIndex: current }).catch(() => { });
-        prevAvatarIndex = current;
+        channel.presence.update({
+          name: username,
+          avatarIndex: currentUserRef.current?.avatarIndex ?? null,
+          avatarUrl: currentUserRef.current?.avatarUrl ?? null,
+          avatarThumbUrl: currentUserRef.current?.avatarThumbUrl ?? null,
+        }).catch(() => { });
+        prevAvatarSignature = current;
       }
     }, 5000);
 
@@ -707,7 +735,7 @@ export function useChat() {
   );
 
   const enterRoom = useCallback(
-    async ({ room, history, partnerName }) => {
+    async ({ room, history, partnerName, hasMore: roomHasMore, nextCursor: roomNextCursor }) => {
       try {
         await activateRoom(room);
       } catch (err) {
@@ -717,12 +745,32 @@ export function useChat() {
           setMessages([]);
           resetTyping();
         }
+        setMessagesLoading(false);
         return { ok: false, error: 'Failed to subscribe to room' };
       }
 
-      setMessages(history || []);
+      const initialHistory = Array.isArray(history) ? history : [];
+      setMessages((prev) => {
+        if (!prev.length) return initialHistory;
+        const ids = new Set(initialHistory.map((m) => m && m.id).filter(Boolean));
+        const extras = prev.filter(
+          (m) => m && m.id && !ids.has(m.id) && (!m.room || m.room === room)
+        );
+        return extras.length ? [...initialHistory, ...extras] : initialHistory;
+      });
       setCurrentRoom(room);
       setDmPartnerName(partnerName ?? null);
+      paginationRef.current = {
+        room,
+        hasMore: Boolean(roomHasMore),
+        nextCursor: roomNextCursor || null,
+        loading: false,
+      };
+      setHasMore(Boolean(roomHasMore));
+      setNextCursor(roomNextCursor || null);
+      setOlderError(null);
+      setLoadingOlder(false);
+      setMessagesLoading(false);
       resetTyping();
       await markRead(room);
       return { ok: true };
@@ -730,13 +778,57 @@ export function useChat() {
     [activateRoom, markRead, resetTyping]
   );
 
+  const loadOlderMessages = useCallback(async () => {
+    const room = currentRoomRef.current;
+    const state = paginationRef.current;
+    if (!room || !state.hasMore || state.loading || !state.nextCursor) return;
+    if (state.room !== room) return;
+
+    state.loading = true;
+    const seq = switchSeqRef.current;
+    setLoadingOlder(true);
+    setOlderError(null);
+    try {
+      const res = await apiRequest(
+        `/api/messages/history?room=${encodeURIComponent(room)}&before=${encodeURIComponent(state.nextCursor)}`
+      );
+      if (seq !== switchSeqRef.current || currentRoomRef.current !== room) return;
+      const page = Array.isArray(res.history) ? res.history : [];
+      if (page.length) {
+        setMessages((prev) => {
+          const existingIds = new Set(prev.map((m) => m && m.id).filter(Boolean));
+          const freshOlder = page.filter((m) => m && m.id && !existingIds.has(m.id));
+          if (!freshOlder.length) return prev;
+          return [...freshOlder, ...prev];
+        });
+      }
+      state.hasMore = Boolean(res.hasMore);
+      state.nextCursor = res.nextCursor || null;
+      setHasMore(state.hasMore);
+      setNextCursor(state.nextCursor);
+    } catch (err) {
+      if (seq === switchSeqRef.current && currentRoomRef.current === room) {
+        setOlderError(err?.message || 'خطا در دریافت پیام‌های قدیمی‌تر');
+      }
+    } finally {
+      state.loading = false;
+      if (currentRoomRef.current === room) setLoadingOlder(false);
+    }
+  }, []);
+
   const leaveCurrentRoomLocally = useCallback(() => {
     const room = currentRoomRef.current;
     if (room) teardownRoom(room);
     setAblyAuthContext({ roomName: null, callId: null });
     currentRoomRef.current = null;
+    paginationRef.current = { room: null, hasMore: false, nextCursor: null, loading: false };
     setCurrentRoom(null);
     setMessages([]);
+    setHasMore(false);
+    setNextCursor(null);
+    setLoadingOlder(false);
+    setOlderError(null);
+    setMessagesLoading(false);
     setDmPartnerName(null);
     resetTyping();
   }, [teardownRoom, resetTyping]);
@@ -896,6 +988,12 @@ export function useChat() {
 
     resetTyping();
     setMessages([]);
+    setHasMore(false);
+    setNextCursor(null);
+    setLoadingOlder(false);
+    setOlderError(null);
+    setMessagesLoading(false);
+    paginationRef.current = { room: null, hasMore: false, nextCursor: null, loading: false };
     setRooms([]);
     setCurrentRoom(null);
     setOnlineUsers([]);
@@ -942,6 +1040,8 @@ export function useChat() {
         channel.presence.update({
           name: newUser.username,
           avatarIndex: newUser.avatarIndex ?? null,
+          avatarUrl: newUser.avatarUrl ?? null,
+          avatarThumbUrl: newUser.avatarThumbUrl ?? null,
         }).catch(() => {});
       }
     } catch {
@@ -970,6 +1070,17 @@ export function useChat() {
         return { success: true };
       }
 
+      // UI گفتگو را فوراً باز می‌کنیم و تاریخچه را بعد از پاسخ سرور جایگزین می‌کنیم
+      const previousRoom = currentRoomRef.current;
+      paginationRef.current = { room: roomName, hasMore: false, nextCursor: null, loading: false };
+      setCurrentRoom(roomName);
+      setMessages([]);
+      setHasMore(false);
+      setNextCursor(null);
+      setOlderError(null);
+      setLoadingOlder(false);
+      setMessagesLoading(true);
+
       try {
         const res = await apiRequest('/api/rooms/join', {
           method: 'POST',
@@ -977,7 +1088,11 @@ export function useChat() {
         });
 
         if (seq !== switchSeqRef.current) return { success: false, stale: true };
-        if (res.error) return res;
+        if (res.error) {
+          setMessagesLoading(false);
+          setCurrentRoom(previousRoom || null);
+          return res;
+        }
 
         if (res.room && typeof res.room === 'object') {
           setRooms((prevRooms) => {
@@ -991,6 +1106,8 @@ export function useChat() {
         const result = await enterRoom({
           room: roomToEnter,
           history: res.history,
+          hasMore: res.hasMore,
+          nextCursor: res.nextCursor,
           partnerName: res.targetUser?.username ?? null,
         });
 
@@ -998,6 +1115,10 @@ export function useChat() {
         return res;
       } catch (err) {
         console.error('[Chat] Switch room error:', err);
+        if (seq === switchSeqRef.current) {
+          setMessagesLoading(false);
+          setCurrentRoom(previousRoom || null);
+        }
         return { error: err.message };
       }
     },
@@ -1030,6 +1151,8 @@ export function useChat() {
         const result = await enterRoom({
           room: roomNameToEnter,
           history: res.history,
+          hasMore: res.hasMore,
+          nextCursor: res.nextCursor,
           partnerName,
         });
 
@@ -1456,6 +1579,12 @@ export function useChat() {
 
   return {
     messages,
+    hasMore,
+    nextCursor,
+    loadingOlder,
+    olderError,
+    messagesLoading,
+    loadOlderMessages,
     onlineUsers,
     typingUsers,
     rooms,

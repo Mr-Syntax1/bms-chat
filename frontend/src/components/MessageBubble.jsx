@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import Avatar from './Avatar';
 import { useNavigate } from 'react-router-dom';
 import VoiceMessage from './VoiceMessage';
+import VideoMessage from './VideoMessage';
+import ProgressiveImage from './ProgressiveImage';
 import { useFileAccessUrl } from '../hooks/useFileAccessUrl';
 
 function formatBytes(bytes) {
@@ -25,13 +27,23 @@ function getFileIcon(fileType, fileName) {
 
 function FilePreview({ msg, isMine, onImageClick }) {
   const { url, prefetch, onError } = useFileAccessUrl(msg);
+  const ext = msg.fileName?.split('.').pop()?.toLowerCase();
   const isImage = msg.fileType?.startsWith('image/');
-  const isAudio = msg.fileType?.startsWith('audio/') || msg.fileName?.endsWith('.webm');
+  const isAudio = msg.fileType?.startsWith('audio/')
+    || (!msg.fileType && (ext === 'webm' || ext === 'mp3' || ext === 'ogg' || ext === 'm4a' || ext === 'wav'));
+  const isVideo = !isAudio && (
+    msg.fileType?.startsWith('video/')
+    || ['mp4', 'webm', 'mov', 'm4v', 'ogv'].includes(ext)
+  );
   const icon = getFileIcon(msg.fileType, msg.fileName);
   const size = msg.fileSize ? formatBytes(msg.fileSize) : '';
 
   if (isAudio) {
     return <VoiceMessage msg={msg} isMine={isMine} size={size} />;
+  }
+
+  if (isVideo) {
+    return <VideoMessage msg={msg} isMine={isMine} size={size} />;
   }
 
   if (isImage) {
@@ -40,14 +52,17 @@ function FilePreview({ msg, isMine, onImageClick }) {
         <button
           type="button"
           onClick={() => onImageClick?.({ src: url, alt: msg.fileName || 'Image' })}
-          className="block cursor-zoom-in focus:outline-none focus:ring-2 focus:ring-primary-500 rounded-xl"
+          onPointerEnter={prefetch}
+          onFocus={prefetch}
+          className="block cursor-zoom-in focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded-xl overflow-hidden"
           aria-label="مشاهده تصویر"
         >
-          <img
+          <ProgressiveImage
             src={url}
             alt={msg.fileName || 'Image'}
-            className="max-w-xs max-h-64 rounded-xl object-cover shadow-md transition-transform hover:scale-[1.02]"
-            loading="lazy"
+            intrinsic
+            className="w-[240px] sm:w-[280px] max-w-full min-h-[140px] max-h-64 rounded-xl shadow-md transition-transform hover:scale-[1.015]"
+            imgClassName="max-h-64 object-cover"
             onError={onError}
           />
         </button>
@@ -339,7 +354,14 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
               className="cursor-pointer hover:opacity-80 transition-opacity focus:outline-none"
               title={`مشاهده پروفایل ${msg.sender}`}
             >
-              <Avatar username={msg.sender} avatarIndex={msg.avatarIndex} color={msg.avatarColor} size="sm" />
+              <Avatar
+                username={msg.sender}
+                avatarIndex={msg.avatarIndex}
+                avatarUrl={msg.avatarUrl}
+                avatarThumbUrl={msg.avatarThumbUrl}
+                color={msg.avatarColor}
+                size="sm"
+              />
             </button>
           )}
         </div>

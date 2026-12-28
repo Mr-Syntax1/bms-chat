@@ -1,4 +1,197 @@
-# AI Handoff — Optimization Sprint
+# BMS Chat — UX / Performance / Visual Enhancement Project
+
+Last updated: 2026-12-29
+Status: Phases 0–6 implemented; Phase 7/8 verification documented below.
+
+## CURRENT PROJECT STATE
+
+BMS Chat now has incremental cursor-paginated chat loading, per-user background themes
+(10 gradients + 10 SVG patterns), custom uploaded avatars with server-side validation and
+resizing, progressive image loading, reworked dark Profile/Settings surfaces, and a dedicated
+modern video message player. The frontend production build passes.
+
+### Phase 0 — Baseline findings
+- Read `frontend/.claude/skills/ui-ux-pro-max/SKILL.md` (mandatory accessibility, touch,
+  performance, motion, no-emoji-icon rules). Followed throughout.
+- Existing chat history: `POST /api/rooms/join` and `POST /api/rooms/open-dm` returned the
+  last **100** messages, queried `sort({ createdAt: -1 })`, reversed to chronological order.
+  No pagination endpoint existed. MessageList scrolled to bottom on `messages.length` change
+  when `isAtBottom`; ordinary `overflow-y-auto` container.
+- Background system was already CSS-based: `body` layered radial/linear gradients and
+  `body::before` used a repeating data-URI SVG pattern; `HalloweenBackground.jsx` was a
+  40%-opacity gradient overlay with empty SVG string. Extended this exact system with CSS vars
+  instead of replacing it.
+- Avatars were 10 static `/avatars/*.webp` files selected by `avatarIndex` (hash fallback).
+  No upload support.
+- Storage is DBByte S3-compatible via presigned PUT/GET (`storageService.js`, `Upload` model,
+  `fileLifecycle.js`). Uploads were bound to rooms; avatars needed a separate temporary-prefix flow.
+- Motion/date formatting/Persian RTL conventions in `MessageList`/`MessageBubble` preserved.
+
+### Phase 1 — Fast chat entry + incremental pagination (DONE)
+- Added cursor-based history endpoint `GET /api/messages/history?room=&before=&limit=`
+  (cursor = ObjectId of oldest loaded message; `_id < before`, sorted `_id: -1`, page reversed).
+  Default page size 30, max 50. Returns `{ history, hasMore, nextCursor }`.
+- Shared formatter `backend/src/utils/messageHistory.js` used by `/join`, `/open-dm`, `/history`.
+  Preserves sender avatars, reply previews, reactions, signed file access URLs, deletion filters.
+- `/join` and `/open-dm` now return the first 30 messages + pagination metadata instead of 100.
+  Removed obsolete `Message.updateMany({ isRead: false })` write from `/join`.
+- `useChat`: added `hasMore`, `loadingOlder`, `olderError`, `messagesLoading`, `loadOlderMessages`.
+  Room switch opens the conversation UI immediately with a skeleton, then loads first batch.
+  Concurrent older requests are locked; duplicates filtered by ID; incoming new messages arriving
+  while loading are merged without loss; socket reconnects do not refetch history.
+- `MessageList`: scroll-to-top triggers older batch, preserves scroll position via `useLayoutEffect`
+  height delta, shows subtle three-dot loader, retry button on error, "ابتدای گفتگو" end marker,
+  skeleton initial state. New messages do not force scroll when user is reading older history.
+  MessageList remounts per room via `key={currentRoom}` to reset scroll/state cleanly.
+- Removed blocking full-screen room-entry overlay in `Chat.jsx`.
+
+### Phase 2 — Background gradients & SVG patterns (DONE)
+- Created `frontend/src/lib/backgroundPresets.js`:
+  - Exactly 10 named dark-friendly gradients (midnight-aurora, deep-ocean, violet-dusk,
+    forest-night, ember-glow, rose-quartz, slate-fog, northern-lights, warm-cocoa, arctic-mist).
+  - Exactly 10 original lightweight SVG patterns (cats, weather, stars, leaves, coffee, gaming,
+    music, space, geometry, everyday), 320×320 viewBox, no filters/rasters/emoji.
+  - `applyBackgroundTheme()` writes `--app-bg-gradient`, `--app-bg-pattern`,
+    `--app-bg-tile-size`, `--app-bg-pattern-opacity` on `<html>`.
+- Extended existing `index.css` body gradient and `body::before` pattern to consume those vars;
+  removed the old decorative `HalloweenBackground` overlay usage from `App.jsx` (body layers
+  are now the single source of truth).
+- Backend: `User.settings.backgroundGradient` / `backgroundPattern` with defaults; validated
+  against fixed preset ID lists in `backend/src/config/appearance.js`; `PATCH /auth/settings`
+  now supports these two string keys (booleans still validated for existing keys).
+  `serializeUser(user, {self:true})` exposes them; login/register now return the full self user
+  (including settings) so theme initializes immediately after login.
+- Settings UI: new polished "پس‌زمینه چت" section with preview cards for all 10 gradients and
+  10 patterns, selected state, live apply, server persistence, disabled while saving, error revert.
+  Preferences are per-user and sync across devices; `App.jsx` applies them on auth load/update.
+
+### Phase 3 — Custom avatar uploads (DONE)
+- Backend `sharp@^0.35.6` added to `backend/package.json` (installed + verified working).
+- New `backend/src/services/avatarService.js`: validates real image content via `sharp.metadata()`
+  (jpeg/png/webp/avif/gif/heif, min 16×16, max 40MP, max 5MB), rotates by EXIF, generates a
+  256×256 WebP avatar and 48×48 WebP thumbnail, uploads both to DBByte via new
+  `putStorageObject`/`getStorageObjectBuffer` helpers. Deletes old avatar objects on replacement.
+- New routes in `upload.js` (rate-limited):
+  - `POST /upload/avatar/presign` → temp key under `avatars/tmp/<userId>/` + Upload record.
+  - `POST /upload/avatar/complete` → validates key ownership, size, content; processes; saves
+    `avatarKey`, `avatarThumbKey`, `avatarUpdatedAt`; deletes temp raw object + old avatar.
+  - `GET /upload/avatar/:userId?variant=thumb` (auth) → 302 to short-lived signed DBByte URL,
+    private cache 5 min. Preserves access control; no storage credentials exposed to client.
+- `User` model adds `avatarKey`, `avatarThumbKey`, `avatarUpdatedAt`; `serializeUser` emits
+  `avatarUrl`/`avatarThumbUrl` endpoint paths; included in messages, room lists, DM partners,
+  search users, room members, presence data. Existing `avatarIndex` contract preserved.
+- Selecting a predefined avatar in `PATCH /auth/profile` clears/deletes custom avatar objects.
+- Settings UI: existing 10 predefined avatars preserved + "بارگذاری از دستگاه" button with
+  mobile image picker (`accept="image/*"`), upload spinner, validation/error messages, custom
+  avatar active state, and save-to-preset behavior.
+- `fileLifecycle.cleanupStaleUploads` skips deleting completed avatar objects; stale pending
+  temp avatar uploads are still cleaned up after 24h.
+
+### Phase 4 — Progressive image loading (DONE)
+- New `frontend/src/components/ProgressiveImage.jsx`: lightweight thumbnail placeholder blurred
+  and scaled, smooth opacity transition to full image, skeleton when no placeholder, error
+  callback, fixed width/height/no layout shift, lazy/eager + fetchPriority support, intrinsic mode.
+- `Avatar.jsx` now accepts `avatarUrl`/`avatarThumbUrl`, shows real 48px thumbnail as blur
+  placeholder then sharp 256px image; falls back to predefined avatar if custom fails. Preset
+  images get width/height, lazy decoding; header/profile avatars use `priority`.
+- Chat image messages use ProgressiveImage (skeleton → fade, lazy, no layout shift). Custom avatars
+  wired through header, settings, profile, messages, DM list, room members, search, presence.
+- Avatar privacy preserved: images served through authenticated signed redirects.
+
+### Phase 5 — Dark Profile/Settings redesign (DONE)
+- Added shared dark surface utilities in `index.css`: `.surface-page`, `.surface-card`,
+  `.surface-secondary`, `.surface-control`, `.surface-accent` (deep charcoal #08080a page,
+  #111114 cards, subtle borders/depth, no heavy glass/blur).
+- Updated `/profile` and `/settings`: solid dark pages, darker banner overlay + fade, calmer
+  controls, refined icon buttons, reduced radius/blur, clearer surface hierarchy, preserved
+  layout/navigation and all existing functionality.
+
+### Phase 6 — Modern video presentation (DONE)
+- New `frontend/src/components/VideoMessage.jsx`: lazy activation (no video bytes downloaded
+  until user clicks), custom poster card with gradient/pattern and large play overlay, responsive
+  16:9 card, loading state, error/retry state, native playback controls after activation,
+  custom fullscreen button, `playsInline`, metadata preload, signed URL refresh on error,
+  filename/size footer.
+- `MessageBubble.jsx` FilePreview now detects video separately (before image; fixed old audio
+  `.webm` misclassification), renders VideoMessage, keeps audio/voice, image, document, reply,
+  reactions, ownership, deletion, edit, lightbox behavior intact.
+
+### Files created
+- `backend/src/config/appearance.js`
+- `backend/src/services/avatarService.js`
+- `backend/src/utils/messageHistory.js`
+- `backend/src/utils/serializeUser.js`
+- `frontend/src/lib/backgroundPresets.js`
+- `frontend/src/lib/avatar.js`
+- `frontend/src/components/ProgressiveImage.jsx`
+- `frontend/src/components/VideoMessage.jsx`
+- `docs/AI_HANDOFF.md` (this section; old game handoff preserved below)
+
+### Files modified
+- Backend: `models/User.js`, `routes/auth.js`, `routes/rooms.js`, `routes/messages.js`,
+  `routes/upload.js`, `services/storageService.js`, `services/uploadValidator.js`,
+  `services/fileLifecycle.js`, `utils/avatarUrl.js`, `server.js`, `package.json`, `package-lock.json`.
+- Frontend: `App.jsx`, `index.css`, `hooks/useChat.js`, `components/Chat.jsx`,
+  `components/MessageList.jsx`, `components/MessageBubble.jsx`, `components/Avatar.jsx`,
+  `components/ChatHeader.jsx`, `components/RoomList.jsx`, `components/WelcomeScreen.jsx`,
+  `components/RoomInfoModal.jsx`, `components/OnlineUsersList.jsx`, `pages/Profile.jsx`,
+  `pages/Settings.jsx`.
+
+### Database / API changes
+- User fields: `settings.backgroundGradient`, `settings.backgroundPattern`, `avatarKey`,
+  `avatarThumbKey`, `avatarUpdatedAt` (all have safe defaults/null; existing users unaffected).
+- New endpoints: `GET /api/messages/history`, `POST /upload/avatar/presign`,
+  `POST /upload/avatar/complete`, `GET /upload/avatar/:userId`.
+- Changed contracts: `/api/rooms/join` and `/api/rooms/open-dm` return 30 messages + `hasMore`
+  + `nextCursor`; `/auth/login`, `/auth/register` return full serialized self user with settings.
+- No new environment variables. Reuses existing DBByte env vars; backend `sharp` dependency added.
+
+### Tests actually performed
+- Backend: `node --check` on all new/modified server modules → passed.
+- Backend: `sharp` runtime smoke test (generate PNG, read metadata) → passed.
+- Backend: imported `avatarService.js` and verified exports/load → passed.
+- Frontend: `npm run build` → passed (Vite build + PWA generation; existing chunk-size warnings).
+- Frontend: `npx eslint` on all new/modified files → 0 errors in new code; remaining warnings
+  are pre-existing (`App.jsx uiPrefs` exhaustive-deps, `useChat clearTypingByUsername`).
+- Frontend: preset validation script → 10 unique gradients, 10 unique patterns, valid data URIs,
+  no `<image>`/`<filter>`, valid 320×320 viewBox → passed.
+- Note: full `npm run lint` fails on pre-existing generated `public/draco/*`, game files and old
+  hook-rule violations; not caused by this work. Not fixed.
+
+### Known bugs / limitations / risks
+- End-to-end backend flow (MongoDB + DBByte + Ably) was NOT executed locally (no live services
+  configured in this session). Pagination/avatar endpoints are syntax-checked and reviewed, but
+  manual integration testing with real DB/storage is required.
+- Avatar image GET relies on cookie auth. On iOS Safari where third-party cookies are blocked,
+  avatars may fail to load in cross-origin deployments because `<img>` cannot send the Bearer
+  fallback token. Follow-up: serialize short-lived signed avatar URLs or add authenticated blob
+  fetch for iOS.
+- Call modals use their own internal preset-only avatar component and do not yet render uploaded
+  avatars; notification panel/dropdown also still show preset avatars only.
+- No server-side video poster generation (no ffmpeg); VideoMessage uses a designed poster card.
+- Profile/Settings preserve existing dynamic-hue banner; darkening overlay added.
+- `uiPrefs.animatedBackground` no longer controls a visual animation layer (body pattern is
+  static); setting remains for backward compatibility.
+- `GET /api/messages/history` silently ignores an invalid `before` cursor (returns latest page);
+  frontend only sends server-issued cursors.
+
+## NEXT ACTIONS
+1. Run an integration test against a real MongoDB + DBByte bucket: open DM/group, verify 30-message
+   initial page, scroll-up pagination cursor, scroll position preservation, incoming-message merge,
+   deletion filtering, and `hasMore` end state.
+2. Test avatar upload end-to-end via Settings on desktop + mobile: invalid content rejection,
+   >5MB rejection, successful resize/thumbnail, old-object deletion, selecting preset clears custom.
+3. Test background persistence: change gradient/pattern, reload, login on second device, verify
+   only that user changes and defaults apply for missing settings.
+4. Test video lazy loading/playback/fullscreen/retry with real DBByte video messages; confirm no
+   video bytes requested before play click.
+5. Optionally address the iOS avatar cookie limitation and extend custom avatars to call modals
+   and notification UI.
+6. Re-run `npm run build` and targeted `npx eslint <changed files>` after any follow-up changes.
+
+---
+
+# (Historical) AI Handoff — Optimization Sprint
 
 ## Phase 1 (no visual changes)
 

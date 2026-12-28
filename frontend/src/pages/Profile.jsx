@@ -71,7 +71,9 @@ function hexToHSL(H) {
   }
   r /= 255; g /= 255; b /= 255;
   let cmin = Math.min(r, g, b), cmax = Math.max(r, g, b), delta = cmax - cmin;
-  let h = 0, s = 0, l = 0;
+  let h;
+  let s;
+  let l;
   if (delta === 0) h = 0;
   else if (cmax === r) h = ((g - b) / delta) % 6;
   else if (cmax === g) h = (b - r) / delta + 2;
@@ -135,8 +137,8 @@ function IconButton({ icon, label, onClick, className = '' }) {
       aria-label={label}
       title={label}
       className={`grid place-items-center w-10 h-10 sm:w-9 sm:h-9 rounded-full cursor-pointer transition-all
-                  bg-black/30 text-white/85 backdrop-blur-md ring-1 ring-white/10
-                  hover:bg-black/50 hover:text-white hover:scale-105 active:scale-95
+                  bg-[#0d0d10]/85 text-white/85 ring-1 ring-white/10
+                  hover:bg-[#17171b] hover:text-white active:scale-95
                   focus-visible:outline-2 focus-visible:outline-primary-400 ${className}`}
     >
       <Icon name={icon} className="w-[18px] h-[18px]" />
@@ -146,7 +148,7 @@ function IconButton({ icon, label, onClick, className = '' }) {
 
 function Section({ title, action, children }) {
   return (
-    <section className="rounded-2xl bg-surface-900/60 ring-1 ring-white/[0.06] p-4 sm:p-5 min-w-0">
+    <section className="surface-card rounded-xl p-4 sm:p-5 min-w-0">
       <div className="flex items-center justify-between gap-2 mb-2.5 min-w-0">
         <h3 className="text-[11px] font-bold tracking-wide text-surface-400 truncate">
           {title}
@@ -160,8 +162,8 @@ function Section({ title, action, children }) {
 
 function Stat({ icon, label, value }) {
   return (
-    <div className="flex items-center gap-3 rounded-2xl bg-surface-900/60 ring-1 ring-white/[0.06] px-4 py-3 min-w-0">
-      <span className="grid place-items-center w-9 h-9 rounded-xl bg-white/5 text-primary-300 shrink-0">
+    <div className="flex items-center gap-3 surface-card rounded-xl px-4 py-3 min-w-0">
+      <span className="grid place-items-center w-9 h-9 rounded-lg bg-white/[0.04] text-primary-300 shrink-0">
         <Icon name={icon} className="w-[18px] h-[18px]" />
       </span>
       <div className="min-w-0 flex-1">
@@ -174,17 +176,17 @@ function Stat({ icon, label, value }) {
 
 function ProfileSkeleton() {
   return (
-    <div className="animate-pulse min-h-full">
-      <div className="h-36 sm:h-44 bg-surface-800" />
+    <div className="surface-page animate-pulse min-h-full">
+      <div className="h-36 sm:h-44 bg-[#101013]" />
       <div className="px-4 sm:px-6 -mt-12 sm:-mt-14 space-y-4">
-        <div className="w-24 h-24 rounded-full bg-surface-700 ring-[6px] ring-surface-950" />
-        <div className="h-6 w-40 rounded-lg bg-surface-800" />
-        <div className="h-4 w-28 rounded-lg bg-surface-800/70" />
+        <div className="w-24 h-24 rounded-full bg-[#16161a] ring-[5px] ring-[#08080a]" />
+        <div className="h-6 w-40 rounded-lg bg-[#141418]" />
+        <div className="h-4 w-28 rounded-lg bg-[#121215]" />
         <div className="flex flex-col sm:flex-row gap-3 pt-2">
-          <div className="h-16 flex-1 rounded-2xl bg-surface-800/70" />
-          <div className="h-16 flex-1 rounded-2xl bg-surface-800/70" />
+          <div className="h-16 flex-1 rounded-xl bg-[#111114]" />
+          <div className="h-16 flex-1 rounded-xl bg-[#111114]" />
         </div>
-        <div className="h-28 rounded-2xl bg-surface-800/70" />
+        <div className="h-28 rounded-xl bg-[#111114]" />
       </div>
     </div>
   );
@@ -382,17 +384,18 @@ export default function Profile({ onClose, currentUser }) {
   const idShort = profile.id ? `…${profile.id.slice(-6)}` : '—';
 
   return (
-    <div className="h-screen w-full flex flex-col bg-surface-950/70 backdrop-blur-sm overflow-hidden">
+    <div className="surface-page h-dvh w-full flex flex-col overflow-hidden">
       {/* ── ناحیه اسکرول‌پذیر ───────────────────────────────── */}
       <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
         {/* ── Banner ───────────────────────────────────────── */}
         <div
-          className="relative h-36 sm:h-44"
+          className="relative h-36 sm:h-44 border-b border-white/[0.05]"
           style={{ background: banner.background }}
         >
+          <div className="absolute inset-0 bg-black/35 pointer-events-none" />
           {/* noise overlay */}
           <div
-            className="absolute inset-0 opacity-[.12] mix-blend-overlay pointer-events-none"
+            className="absolute inset-0 opacity-[.08] mix-blend-overlay pointer-events-none"
             style={{
               backgroundImage:
                 'url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27120%27 height=%27120%27%3E%3Cfilter id=%27n%27%3E%3CfeTurbulence baseFrequency=%27.9%27 numOctaves=%272%27/%3E%3C/filter%3E%3Crect width=%27100%25%27 height=%27100%25%27 filter=%27url(%23n)%27/%3E%3C/svg%3E")',
@@ -400,7 +403,7 @@ export default function Profile({ onClose, currentUser }) {
           />
 
           {/* bottom fade */}
-          <div className="absolute inset-x-0 bottom-0 h-10 bg-linear-to-t from-surface-950/55 to-transparent pointer-events-none" />
+          <div className="absolute inset-x-0 bottom-0 h-12 bg-linear-to-t from-[#08080a] to-transparent pointer-events-none" />
 
           {/* floating actions */}
           <div className="absolute top-3 inset-x-3 sm:top-4 sm:inset-x-4 flex items-center justify-between z-20">
@@ -427,17 +430,20 @@ export default function Profile({ onClose, currentUser }) {
           <div className="flex items-end gap-3 sm:gap-4 -mt-12 sm:-mt-14">
             {/* Avatar */}
             <div className="relative shrink-0">
-              <div className="rounded-full p-[5px] bg-surface-950">
+              <div className="rounded-full p-[4px] bg-[#08080a] ring-1 ring-white/[0.08]">
                 <Avatar
                   username={profile.username}
                   avatarIndex={profile.avatarIndex}
+                  avatarUrl={profile.avatarUrl}
+                  avatarThumbUrl={profile.avatarThumbUrl}
                   size="xl"
                   status={isOnline ? 'online' : 'offline'}
+                  priority
                 />
               </div>
               <span
                 title={isOnline ? 'آنلاین' : 'آفلاین'}
-                className={`absolute bottom-2 right-2 w-5 h-5 rounded-full ring-[5px] ring-surface-950 ${isOnline ? 'bg-success-500' : 'bg-surface-500'
+                className={`absolute bottom-2 right-2 w-5 h-5 rounded-full ring-[4px] ring-[#08080a] ${isOnline ? 'bg-success-500' : 'bg-surface-500'
                   }`}
               />
             </div>
@@ -447,9 +453,9 @@ export default function Profile({ onClose, currentUser }) {
               {isMyProfile ? (
                 <button
                   onClick={() => navigate('/settings')}
-                  className="group inline-flex items-center gap-2 rounded-xl px-3.5 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-medium cursor-pointer
-                             bg-surface-900/90 text-surface-100 ring-1 ring-white/15 backdrop-blur-md
-                             hover:bg-surface-800 hover:ring-white/25 active:scale-95 transition-all whitespace-nowrap"
+                  className="group inline-flex items-center gap-2 rounded-lg px-3.5 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-medium cursor-pointer
+                             surface-control text-surface-100
+                             active:scale-95 transition-all whitespace-nowrap"
                 >
                   <Icon name="edit" className="w-4 h-4" />
                   تنظیمات پروفایل
@@ -565,9 +571,9 @@ export default function Profile({ onClose, currentUser }) {
             <button
               type="button"
               onClick={copyId}
-              className="group w-full flex items-center justify-between gap-3 rounded-2xl bg-surface-900/60
-                         ring-1 ring-white/[0.06] px-4 py-3 cursor-pointer text-start
-                         hover:ring-primary-500/30 hover:bg-surface-900/80 transition-all"
+              className="group w-full flex items-center justify-between gap-3 surface-card rounded-xl
+                         px-4 py-3 cursor-pointer text-start
+                         hover:border-primary-500/25 hover:bg-[#141418] transition-all"
               aria-label="کپی شناسه کاربری"
             >
               <span className="flex items-center gap-3 min-w-0">

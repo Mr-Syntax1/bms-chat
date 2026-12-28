@@ -1,4 +1,4 @@
-import { useEffect, useRef, useCallback, useState, useMemo } from 'react';
+import { useEffect, useLayoutEffect, useRef, useCallback, useState, useMemo } from 'react';
 import { sileo } from 'sileo';
 import MessageBubble from './MessageBubble';
 import { BUBBLE_MENU_ICONS, QUICK_REACTIONS, FULL_REACTIONS } from '../lib/bubbleMenuIcons.jsx';
@@ -58,7 +58,52 @@ function DateSeparator({ label }) {
   );
 }
 
-export default function MessageList({ messages, currentUsername, onDeleteMessage, onEditMessage, onReactToMessage, onReply, currentUserId }) {
+// نشانگر بارگذاری پیام‌های قدیمی‌تر — سبک و هماهنگ با هویت بصری BMS
+function OlderMessagesLoader({ label = 'در حال بارگذاری پیام‌های قدیمی‌تر' }) {
+  return (
+    <div className="flex items-center justify-center py-2 animate-fade-in" role="status" aria-live="polite">
+      <span className="inline-flex items-center gap-2 rounded-full border border-white/[0.06] bg-[#111114]/90 px-3 py-1.5 text-[11px] font-medium text-surface-400 shadow-sm">
+        <span className="msg-loading-dots" aria-hidden="true">
+          <span />
+          <span />
+          <span />
+        </span>
+        {label}
+      </span>
+    </div>
+  );
+}
+
+function MessageListSkeleton() {
+  return (
+    <div className="flex flex-col gap-4 py-3 animate-fade-in" aria-hidden="true">
+      {[68, 42, 76, 54, 60, 38].map((w, i) => (
+        <div key={i} className={`flex gap-2 ${i % 2 === 0 ? 'justify-start' : 'justify-end'}`}>
+          {i % 2 === 0 && <div className="h-10 w-10 shrink-0 rounded-full bg-white/[0.05] animate-pulse-soft" />}
+          <div
+            className="h-11 rounded-2xl bg-white/[0.055] animate-pulse-soft"
+            style={{ width: `${w}%`, maxWidth: '420px', animationDelay: `${i * 90}ms` }}
+          />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export default function MessageList({
+  messages,
+  currentUsername,
+  onDeleteMessage,
+  onEditMessage,
+  onReactToMessage,
+  onReply,
+  currentUserId,
+  hasMore = false,
+  loadingOlder = false,
+  olderError = null,
+  onLoadOlder,
+  loadingMessages = false,
+}) {
   const messagesEndRef = useRef(null);
   const containerRef = useRef(null);
   const [showScrollButton, setShowScrollButton] = useState(false);
@@ -219,6 +264,24 @@ export default function MessageList({ messages, currentUsername, onDeleteMessage
   }, []);
 
   const scrollRafRef = useRef(null);
+  const loadLockRef = useRef(false);
+  const pendingPrependRef = useRef(null);
+  const prevFirstIdRef = useRef(null);
+
+  const maybeLoadOlder = useCallback(() => {
+    if (!hasMore || loadingOlder || loadLockRef.current) return;
+    const el = containerRef.current;
+    if (!el) return;
+    loadLockRef.current = true;
+    pendingPrependRef.current = {
+      height: el.scrollHeight,
+      top: el.scrollTop,
+    };
+    Promise.resolve(onLoadOlder?.()).finally(() => {
+      loadLockRef.current = false;
+    });
+  }, [hasMore, loadingOlder, onLoadOlder]);
+
   const handleScroll = useCallback(() => {
     if (scrollRafRef.current) return;
     scrollRafRef.current = requestAnimationFrame(() => {
@@ -233,8 +296,33 @@ export default function MessageList({ messages, currentUsername, onDeleteMessage
         setIsFloatingVisible(false);
         if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current);
       }
+      if (pendingPrependRef.current) pendingPrependRef.current.top = el.scrollTop;
+      if (el.scrollTop < 140) maybeLoadOlder();
     });
-  }, []);
+  }, [maybeLoadOlder]);
+
+  // با رسیدن پیام‌های قدیمی‌تر، موقعیت اسکرول فعلی کاربر حفظ می‌شود
+  useLayoutEffect(() => {
+    const el = containerRef.current;
+    const firstId = messages[0]?.id ?? null;
+    if (!el) {
+      prevFirstIdRef.current = firstId;
+      return;
+    }
+    const pending = pendingPrependRef.current;
+    if (pending && firstId && prevFirstIdRef.current && firstId !== prevFirstIdRef.current) {
+      const delta = el.scrollHeight - pending.height;
+      if (delta > 0) el.scrollTop = pending.top + delta;
+      pendingPrependRef.current = null;
+    }
+    prevFirstIdRef.current = firstId;
+  }, [messages]);
+
+  useEffect(() => {
+    if (!loadingOlder && pendingPrependRef.current) {
+      pendingPrependRef.current = null;
+    }
+  }, [loadingOlder]);
 
   useEffect(() => {
     return () => {
@@ -328,7 +416,40 @@ export default function MessageList({ messages, currentUsername, onDeleteMessage
         className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 sm:p-4 space-y-3 bg-surface-900/30 scrollbar-thin lg:px-8 xl:px-12"
         style={{ WebkitOverflowScrolling: 'touch' }}
       >
-        {messagesWithSeparators.length === 0 && (
+        {loadingMessages && messages.length === 0 && <MessageListSkeleton />}
+
+        {!loadingMessages && messages.length > 0 && (
+          <div className="pt-1">
+            {loadingOlder ? (
+              <OlderMessagesLoader />
+            ) : olderError ? (
+              <div className="flex items-center justify-center py-2 animate-fade-in">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!loadLockRef.current) maybeLoadOlder();
+                  }}
+                  className="inline-flex items-center gap-2 rounded-full border border-red-500/20 bg-red-500/10 px-3 py-1.5 text-[11px] text-red-200 hover:bg-red-500/15 transition-colors cursor-pointer"
+                >
+                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h5M20 20v-5h-5M5.6 9A8 8 0 0119 12M18.4 15A8 8 0 015 12" />
+                  </svg>
+                  بارگذاری ناموفق بود — تلاش دوباره
+                </button>
+              </div>
+            ) : !hasMore ? (
+              <div className="flex items-center justify-center py-2">
+                <span className="rounded-full border border-white/[0.05] bg-white/[0.02] px-3 py-1 text-[10px] text-surface-500">
+                  ابتدای گفتگو
+                </span>
+              </div>
+            ) : (
+              <div className="h-2" aria-hidden="true" />
+            )}
+          </div>
+        )}
+
+        {!loadingMessages && messagesWithSeparators.length === 0 && (
           <div className="flex flex-col items-center justify-center h-full py-12 text-center animate-fade-in">
             <div className="relative w-20 h-20 rounded-2xl bg-linear-to-br from-primary-500/20 to-accent-500/20 flex items-center justify-center mb-6 animate-pulse-soft">
               <div className="absolute inset-0 rounded-2xl bg-linear-to-br from-primary-500/30 to-accent-500/30 blur-xl -z-10" />

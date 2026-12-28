@@ -223,7 +223,15 @@ export default function ChatHeader({
           title="پروفایل"
           aria-label="پروفایل"
         >
-          <Avatar username={user?.username} avatarIndex={user?.avatarIndex} size="sm" status="online" />
+          <Avatar
+            username={user?.username}
+            avatarIndex={user?.avatarIndex}
+            avatarUrl={user?.avatarUrl}
+            avatarThumbUrl={user?.avatarThumbUrl}
+            size="sm"
+            status="online"
+            priority
+          />
           <span className="hidden md:block text-sm font-medium text-surface-50 max-w-[8rem] truncate">
             {user?.username}
           </span>
@@ -239,7 +247,15 @@ export default function ChatHeader({
           title="پروفایل"
           aria-label="پروفایل"
         >
-          <Avatar username={user?.username} avatarIndex={user?.avatarIndex} size="xs" status="online" />
+          <Avatar
+            username={user?.username}
+            avatarIndex={user?.avatarIndex}
+            avatarUrl={user?.avatarUrl}
+            avatarThumbUrl={user?.avatarThumbUrl}
+            size="xs"
+            status="online"
+            priority
+          />
         </button>
 
         {/* خروج */}
