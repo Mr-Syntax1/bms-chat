@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useMemo, useCallback, lazy, Suspense } from 'react';
 import { authHeader } from '../lib/authToken';
+import { extractVideoThumbnailFromFile } from '../lib/videoThumbnail';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const EmojiPickerPanel = lazy(() => import('./EmojiPickerPanel'));
@@ -301,7 +302,7 @@ export default function ChatInput({ onSend, onTyping, room = null }) {
       }
     }
 
-    return { publicUrl, fileAccessUrl };
+    return { publicUrl, fileAccessUrl, key };
   };
 
   const uploadFile = async (file) => {
@@ -312,7 +313,42 @@ export default function ChatInput({ onSend, onTyping, room = null }) {
     setIsUploading(true);
     setUploadLabel(file.name);
     try {
-      const { publicUrl, fileAccessUrl } = await presignAndUpload(file, file.name, file.type);
+      const fileNameLower = String(file.name || '').toLowerCase();
+      const isVideo = file.type?.startsWith('video/')
+        || /\.(mp4|webm|mov|m4v|ogv)$/.test(fileNameLower);
+
+      // Extract the first usable frame locally while the main file uploads.
+      const thumbnailPromise = isVideo
+        ? extractVideoThumbnailFromFile(file).catch(() => null)
+        : Promise.resolve(null);
+
+      const [{ publicUrl, fileAccessUrl }, thumbnail] = await Promise.all([
+        presignAndUpload(file, file.name, file.type),
+        thumbnailPromise,
+      ]);
+
+      let thumbnailUrl = null;
+      let thumbnailAccessUrl = null;
+      let videoDuration = null;
+      if (thumbnail) {
+        if (Number.isFinite(thumbnail.duration) && thumbnail.duration > 0) {
+          videoDuration = Math.round(thumbnail.duration * 1000) / 1000;
+        }
+        if (thumbnail.blob) {
+          try {
+            const poster = await presignAndUpload(
+              thumbnail.blob,
+              `poster-${Date.now()}.jpg`,
+              thumbnail.blob.type || 'image/jpeg'
+            );
+            if (poster?.publicUrl) thumbnailUrl = poster.publicUrl;
+            if (poster?.fileAccessUrl) thumbnailAccessUrl = poster.fileAccessUrl;
+          } catch {
+            /* poster is optional; the message still sends */
+          }
+        }
+      }
+
       onSend({
         type: 'file',
         fileUrl: publicUrl,
@@ -321,6 +357,9 @@ export default function ChatInput({ onSend, onTyping, room = null }) {
         fileType: file.type,
         fileSize: file.size,
         text: file.name,
+        ...(thumbnailUrl ? { thumbnailUrl } : {}),
+        ...(thumbnailAccessUrl ? { thumbnailAccessUrl } : {}),
+        ...(videoDuration ? { videoDuration } : {}),
       });
     } catch (err) {
       showError(err.message || 'خطا در آپلود فایل');

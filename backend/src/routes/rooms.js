@@ -391,8 +391,10 @@ roomsRouter.post('/delete', authMiddleware, sanitizeStringFields(['roomName']), 
       $or: [
         { fileKey: { $nin: [null, ''] } },
         { fileUrl: { $nin: [null, ''] } },
+        { thumbnailKey: { $nin: [null, ''] } },
+        { thumbnailUrl: { $nin: [null, ''] } },
       ],
-    }).select('fileKey fileUrl').lean();
+    }).select('fileKey fileUrl thumbnailKey thumbnailUrl').lean();
 
     await Message.deleteMany({ room: roomName });
     await Room.deleteOne({ name: roomName });

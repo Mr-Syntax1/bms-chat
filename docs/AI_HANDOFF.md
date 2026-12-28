@@ -1,5 +1,324 @@
 # BMS Chat — UX / Performance / Visual Enhancement Project
 
+Last updated: 2026-12-29 (Advanced UI/UX Refinement task — phases 0–6 complete)
+Status: Previous sprint complete; NEW task all phases implemented + local verification done;
+real external integration tests (MongoDB/DBByte/Ably/browser) still pending.
+
+## NEW TASK — Advanced UI/UX Refinement & Feature Enhancement
+
+### Phase 0 — Investigation findings (DONE)
+- **Stack**: frontend is **Vite + React 19 + React Router 7 + Tailwind 4** (NOT Next.js).
+  `frontend/src/App.jsx` holds auth state (`/auth/me` on mount) and routes `/login`,
+  `/register`, `/chat`, `/profile`, `/settings`, `/invite/:code`, `/offline`.
+- **Background system**: `frontend/src/lib/backgroundPresets.js` exports 10 gradient presets
+  (ids `midnight-aurora` … `arctic-mist`) and 10 SVG pattern presets; `applyBackgroundTheme()`
+  writes `--app-bg-gradient`, `--app-bg-pattern`, `--app-bg-tile-size`,
+  `--app-bg-pattern-opacity` to `<html>`. `frontend/src/index.css` consumes these vars on
+  `body` and `body::before`. Backend validates ids in `backend/src/config/appearance.js`;
+  `User.settings.backgroundGradient/backgroundPattern` persisted via `PATCH /auth/settings`;
+  `serializeUser(user,{self:true})` returns them; `/auth/me`, login, register return them.
+  Settings UI: `frontend/src/pages/Settings.jsx` (section "پس‌زمینه چت", `changeAppearance`,
+  applies immediately + persists server-side). 10 SVG patterns `cats/weather/stars/leaves/
+  coffee/gaming/music/space/geometry/everyday` are kept.
+- **Background sync bug root cause**: `App.jsx` effect calls
+  `applyBackgroundTheme(authUser?.settings)` — when unauthenticated (login/register, after
+  logout, or before `/auth/me` resolves) this passes `undefined`, so
+  `normalizeAppearance` falls back to defaults. There is no local persistence of appearance
+  and no pre-paint application, so login/register show default theme. `/login` and `/register`
+  render against `body` background. Fix approach: cache resolved appearance in
+  `localStorage`, apply synchronously before paint (inline head script in `index.html`),
+  apply cached appearance in App at startup and when no user, update cache whenever server
+  settings arrive or Settings changes appearance, keep cache after logout.
+- **Avatar pipeline**: `Settings.jsx` `uploadAvatarFile()` currently uploads the original
+  file: `POST /upload/avatar/presign` (temp key `avatars/tmp/<userId>/…`), direct PUT to
+  DBByte signed URL, `POST /upload/avatar/complete` → `backend/src/services/avatarService.js`
+  `processAvatarBuffer()` validates with `sharp.metadata()` (jpeg/png/webp/avif/gif/heif,
+  16×16 min, 40MP, 5MB), `.rotate()`, resizes 256×256 WebP (`fit:'cover', position:'attention'`)
+  + 48×48 thumb, stores via `putStorageObject`, deletes old avatar objects. Avatar served
+  via `GET /upload/avatar/:userId?variant=thumb` (auth 302 signed DBByte URL).
+  `Upload` records created for temp key; `isValidAvatarTempKey` guards key; old objects
+  cleaned in `complete` and in `PATCH /auth/profile` when a preset avatar is chosen.
+- **ProgressiveImage**: `frontend/src/components/ProgressiveImage.jsx` (blurred placeholder,
+  skeleton, fade-in, error fallback). `Avatar.jsx` uses it with `avatarUrl`/`avatarThumbUrl`.
+- **Video pipeline**: `ChatInput.jsx` `presignAndUpload()` → `POST /upload/presign`
+  (room-bound key `uploads/<roomId>/…`, `Upload` record) → direct PUT → `POST /upload/complete`;
+  `onSend({type:'file', fileUrl, fileAccessUrl, fileName, fileType, fileSize})` →
+  `POST /api/messages/send` validates via `uploadValidator.isValidFileUrl()` (key must be in
+  `uploads/<roomId>/`, matching user/room Upload row), stores `Message` fields
+  `fileUrl/fileKey/fileName/fileType/fileSize`. `messageHistory.serializeMessageDocs()`
+  serializes history and signs via `addFileAccessUrls()` (`fileAccessUrl`). `fileLifecycle`
+  locks delete/cleanup to `Message.fileKey`. No server ffmpeg; no thumbnail field/poster.
+  **Client-side extraction at upload time + poster upload** is the best fit (no new deps,
+  no full video download at view time); existing videos can lazily extract first frame
+  when visible and cache in memory, with designed fallback.
+- **Video UI**: `frontend/src/components/VideoMessage.jsx` — lazy activation (no video
+  bytes until click), gradient/pattern poster, custom play, native controls after activation,
+  custom fullscreen, error/retry, signed URL refresh via `useFileAccessUrl`. Used by
+  `MessageBubble.jsx` `FilePreview` (video detected before image; audio webm guard).
+- **Message loading/skeletons**: `MessageList.jsx` renders `MessageListSkeleton` (6 simple
+  rows) only when `loadingMessages && messages.length===0`. `useChat.js` `switchRoom()`
+  clears messages + sets `messagesLoading=true` immediately, then `enterRoom()` sets
+  history and clears loading; seq guard prevents stale overwrite. **DM bug**:
+  `openDM()` does NOT clear messages/set `messagesLoading`/set room before awaiting
+  `/api/rooms/open-dm`, so the previous conversation remains visible (no skeleton) until
+  response. Backend DM room name is deterministic `dm_<sortedUserId1>_<sortedUserId2>`
+  (both `open-dm` and ably channel derivation rely on it). `enterRoom` merges history with
+  any socket messages arrived during loading.
+  Pagination uses `GET /api/messages/history?room=&before=&limit=` (30 default/50 max,
+  cursor ObjectId) and `MessageList` preserves scroll position via `pendingPrependRef` +
+  `useLayoutEffect`; `loadingOlder` never uses initial skeleton.
+- **Key files**: frontend `App.jsx`, `index.html`, `src/index.css`, `components/Login.jsx`,
+  `components/Register.jsx`, `components/Avatar.jsx`, `components/ProgressiveImage.jsx`,
+  `components/VideoMessage.jsx`, `components/MessageBubble.jsx`, `components/MessageList.jsx`,
+  `components/ChatInput.jsx`, `components/Chat.jsx`, `hooks/useChat.js`,
+  `hooks/useFileAccessUrl.js`, `lib/backgroundPresets.js`, `lib/fileAccess.js`,
+  `pages/Settings.jsx`; backend `config/appearance.js`, `models/User.js`,
+  `models/Message.js`, `routes/auth.js`, `routes/messages.js`, `routes/rooms.js`,
+  `routes/upload.js`, `services/avatarService.js`, `services/storageService.js`,
+  `services/uploadValidator.js`, `services/fileLifecycle.js`, `utils/messageHistory.js`,
+  `utils/serializeUser.js`.
+- **Dependencies**: backend already has `sharp`; no new dependency needed for avatars,
+  video first-frame extraction (browser `<video>`+canvas), or skeletons. Keep architecture.
+
+### Implementation plan (new task)
+- Phase 1: redesign 10 gradient presets (keep ids for backward compat) + premium Settings
+  gradient/pattern preview cards + localStorage background cache + inline pre-paint script +
+  App/Settings integration so `/login` & `/register` keep selected background without flash.
+- Phase 2: `AvatarCropEditor` modal (circular crop, drag, zoom controls/buttons, touch/pinch,
+  dimmed outside, exact crop canvas) integrated into Settings upload; backend receives exact
+  square cropped blob through existing presign/complete; Sharp uses center cover (exact).
+- Phase 3: client video first-frame thumbnail extraction at upload + optional poster fields
+  on Message (validated/signed like file), lazy fallback extraction for old videos, premium
+  VideoMessage poster/custom controls/loading/error/fullscreen/duration, cleanup updates.
+- Phase 4: Discord-style responsive message skeleton shared by rooms & DMs; DM `openDM`
+  loading lifecycle fix (immediate skeleton/clear, stale guard, error recovery); keep
+  pagination/scroll/socket behavior.
+- Phase 5: build, `node --check`, targeted ESLint, smoke tests; honest status.
+- Phase 6: update this file after each phase.
+
+### Phase 1 — Premium gradient backgrounds + login/register sync (DONE)
+- **Investigated**: background CSS vars + presets + App/Settings flow described above.
+- **Presets redesign** (`frontend/src/lib/backgroundPresets.js`): kept all 10 preset IDs
+  (backend validation + saved user data remain compatible); replaced every `css` with a
+  premium layered mesh: deep dark base + 3 harmonized radial glows + 140–155° linear base.
+  New palette: aurora indigo/cyan/magenta, ocean azure/teal, violet dusky purple/rose,
+  forest emerald/teal, ember amber/red, rose quartz pink/orchid, slate fog steel/indigo hint,
+  northern lights teal/violet/emerald, warm cocoa amber/copper, arctic mist sky/indigo.
+  All bases stay dark enough for chat contrast. 10 SVG patterns untouched.
+- **Persistence/cache**: added `BACKGROUND_CACHE_KEY='bms.background.v1'`,
+  `saveCachedAppearance()`, `loadCachedAppearance()`, `applyInitialCachedAppearance()`.
+  Cache stores normalized IDs + resolved `gradientCss`, `patternDataUri`, `tileSize`,
+  `opacity`. `index.html` head now has an inline pre-paint script applying cached vars
+  before React/CSS paint; `App.jsx` calls `applyInitialCachedAppearance()` at module load
+  and its auth effect applies server settings + caches them when authenticated, or applies
+  cached appearance when unauthenticated (login/register + after logout) instead of
+  resetting to defaults. Server settings remain source of truth for logged-in users;
+  no extra API request added.
+- **Settings UI** (`pages/Settings.jsx`): gradient cards redesigned (taller live gradient
+  preview 80/96px, hover elevation/glow, selected ring + check badge + active label state,
+  responsive 2/3/5 cols). Pattern cards redesigned to preview the SVG pattern **over the
+  currently selected gradient** (accurate combined preview), same selected/hover treatment.
+  `changeAppearance` now calls `saveCachedAppearance()` optimistically and on rollback.
+- **Modified**: `frontend/src/lib/backgroundPresets.js`, `frontend/index.html`,
+  `frontend/src/index.css` (default `:root` gradient matches new default), `frontend/src/App.jsx`,
+  `frontend/src/pages/Settings.jsx`.
+- **Verified**: `npx eslint` on backgroundPresets.js, App.jsx, Settings.jsx → 0 errors
+  (1 pre-existing exhaustive-deps warning in App.jsx). Build verification in Phase 5.
+- **Known/notes**: cache is per-device; an unauthenticated visitor with no cached selection
+  gets defaults gracefully. If a different user logs in on the same device, the previous
+  cached theme is shown on the login page until the new user's session loads (expected;
+  no username is known pre-auth). Next: Phase 2.
+
+### Phase 2 — Telegram-style avatar cropping (DONE)
+- **New** `frontend/src/components/AvatarCropEditor.jsx` (portal modal, keyed per selected
+  file so state resets cleanly):
+  - Validates image type/non-empty/5MB, decodes via `createImageBitmap(file, {imageOrientation:
+    'from-image'})` with `Image` fallback (preserves EXIF orientation), rejects <16px.
+  - Square stage with live `<canvas>` preview (DPR-aware), dimmed area outside an inscribed
+    circle via CSS `mask-image` radial-gradient + white crop ring. Crop square == stage, so
+    the bright circle is the exact final avatar crop.
+  - Pointer Events drag (mouse/touch), two-finger pinch zoom, zoom slider + buttons
+    (1×–4×), arrow reposition buttons (right/left/up/down), reset button, keyboard arrows/
+    `+`/`-`/`0`. Offsets clamped so image always covers the crop square (no empty areas).
+  - Apply renders exact crop to a 512×512 canvas (`image/webp` q0.92, fallback JPEG q0.9)
+    and passes the blob to parent; loading/decoding/applying overlays, error states, Esc/
+    backdrop cancel (disabled while busy), body scroll lock, mobile-friendly layout.
+- **Settings** (`pages/Settings.jsx`): file input now opens editor (`handleAvatarFileSelected`
+  validates type/size); `uploadCroppedAvatar(blob)` uploads the **exact cropped square** via
+  existing `POST /upload/avatar/presign` → direct PUT → `POST /upload/avatar/complete`,
+  preserving auth, temp-key guards, old-object cleanup, error toast/abort. Wired
+  `<AvatarCropEditor />` (keyed) into Settings.
+- **Backend** (`services/avatarService.js`): Sharp resize changed from `position:'attention'`
+  to `position:'centre'` so the square crop chosen client-side is not re-centered; still
+  rotates by EXIF, validates content/dimensions/size, outputs 256 WebP + 48 WebP thumb,
+  deletes old objects. No API contract change.
+- **CSS**: added `.avatar-editor-panel`/backdrop keyframes in `index.css` + reduced-motion
+  disable.
+- **Verified**: `npx eslint` on AvatarCropEditor.jsx and Settings.jsx → 0 problems;
+  `node --check backend/src/services/avatarService.js` → OK. Build/integration in Phase 5.
+- **Not yet integration-tested**: real DBByte upload + Sharp crop result in a live browser;
+  HEIC decode depends on browser support (graceful error shown). Next: Phase 3.
+
+### Phase 3 — Advanced video message experience (DONE, integration test pending)
+- **Architecture decision**: no server ffmpeg and no new dependency. New videos extract the
+  first usable frame **client-side at upload** (local File, no network) and upload it as a
+  poster image through the existing room-bound presign/complete flow alongside the video;
+  `Message` stores `thumbnailUrl`/`thumbnailKey`/`videoDuration`. Viewers never download
+  video bytes for the poster. Older videos without a poster lazily extract the first frame
+  from the signed video URL only when the card nears the viewport (best-effort; requires
+  storage CORS), cached in a bounded in-memory Map; otherwise designed fallback poster.
+- **New** `frontend/src/lib/videoThumbnail.js`: `extractVideoThumbnailFromFile(file)`,
+  `extractVideoThumbnailFromUrl(url)`, `formatVideoDuration(seconds)`. Uses muted
+  `playsInline` `<video>` + canvas, waits for metadata/data with timeouts, seeks to 0.001,
+  samples luminance and advances to 0.5s/1.5s if the first frame is nearly black, outputs
+  aspect-preserving JPEG (WebP fallback) capped 480px, returns blob/dimensions/duration.
+- **Upload** (`components/ChatInput.jsx`): `presignAndUpload` now returns `key`; for video
+  files extraction runs concurrently with main upload, then poster blob uploads via the
+  same presigned flow (`poster-<ts>.jpg`, `image/jpeg`) and `onSend` passes `thumbnailUrl`,
+  `thumbnailAccessUrl`, `videoDuration`. Poster failure is non-fatal (video still sends).
+- **Backend**: `models/Message.js` adds `thumbnailUrl`, `thumbnailKey`, `videoDuration`.
+  `routes/messages.js` `/send` validates `thumbnailUrl` with `isValidFileUrl` (must belong
+  to same user/room Upload and be `image/*`), clamps `videoDuration`, stores keys, marks
+  both uploads completed, serializes + signs `thumbnailAccessUrl` (same for `/edit`).
+  `utils/messageHistory.js` serializes `thumbnailUrl`/`videoDuration` and signs
+  `thumbnailAccessUrl` via `addFileAccessUrls(..., 'thumbnailUrl')`.
+  `services/fileLifecycle.js` now tracks both main and poster keys: `keysFromMessage`,
+  `deleteFileForMessage` deletes both unreferenced objects, `deleteFilesForMessages`,
+  reference checks consider `fileKey` + `thumbnailKey`, stale-upload cleanup keeps
+  referenced posters; `routes/rooms.js` room-delete query selects thumbnail fields too.
+- **Video UI** (`components/VideoMessage.jsx`, rewritten):
+  - Pre-play: real thumbnail image (`object-cover`, aspect ratio adapts to poster/media,
+    clamped 9:16–16:9), gradient scrim, duration badge, custom large play disc, filename/size
+    footer, poster shimmer while extracting, designed fallback if no poster.
+  - Playback: custom control bar (play/pause, seek range with progress, time, mute,
+    fullscreen, filename), center translucent play overlay when paused, loading/buffering
+    spinners, error panel with retry (signed URL refresh), fullscreenchange tracking,
+    `playsInline`/`preload="metadata"`; one active video at a time via module-level
+    registry; pauses/releases on unmount. Still lazy: no video bytes until user activates.
+- **CSS**: added poster hover scale, fallback gradient/grid, poster shimmer, custom range
+  track/thumb styles, reduced-motion disables in `index.css`.
+- **Modified/new**: `frontend/src/lib/videoThumbnail.js` (new),
+  `frontend/src/components/VideoMessage.jsx`, `frontend/src/components/ChatInput.jsx`,
+  `frontend/src/hooks/useChat.js` (optimistic temp msg carries thumbnail/videoDuration),
+  `frontend/src/index.css`, `backend/src/models/Message.js`, `backend/src/routes/messages.js`,
+  `backend/src/utils/messageHistory.js`, `backend/src/services/fileLifecycle.js`,
+  `backend/src/routes/rooms.js`.
+- **Verified**: `npx eslint` on VideoMessage.jsx + videoThumbnail.js → 0 problems;
+  `useChat.js` only pre-existing `clearTypingByUsername` warning; `ChatInput.jsx` has one
+  pre-existing `set-state-in-effect` error (recording auto-stop, untouched). Backend
+  `node --check` on Message.js, messages.js, messageHistory.js, fileLifecycle.js, rooms.js
+  → OK. Real video extraction/upload/playback + DBByte CORS for legacy poster extraction
+  NOT integration-tested here. Next: Phase 4.
+
+### Phase 4 — Discord-style message skeletons + DM loading lifecycle (DONE)
+- **New** `frontend/src/components/MessageListSkeleton.jsx`: shared by rooms and DMs.
+  - Responsive row count computed from container height (ResizeObserver on wrapper,
+    initial from window height, 5–14 rows) so it fills the chat viewport without an
+    excessive fixed count; `h-full overflow-hidden` avoids skeleton scrollbars.
+  - 12 varied templates cycled: incoming avatar + username, outgoing right-aligned bubbles,
+    same-sender consecutive bubbles (2–3 bubbles under one avatar/name), short/long text
+    lines (1–3 lines), image attachment block, file attachment row, top date-pill placeholder.
+    Bubbles use realistic paddings/heights matching real message density.
+  - `.msg-skeleton-shimmer` shimmer gradient in `index.css` with staggered animation delays;
+    `prefers-reduced-motion` disables animation and uses static fill.
+  - `MessageList.jsx` now imports this component (removed 6-row inline skeleton) and renders
+    it when `loadingMessages && messages.length === 0` inside a fade-in full-height wrapper.
+- **DM loading fix** (`hooks/useChat.js`):
+  - `openDM()` now computes the deterministic provisional DM room name
+    `dm_<sorted userIds>`, immediately detaches previous room handlers/subscription, clears
+    messages/pagination state and sets `messagesLoading=true`, so the skeleton appears
+    immediately and previous conversation messages cannot flash or leak.
+  - Same early detach/clear behavior hardened in `switchRoom()` (also resets typing and
+    DM partner name) so socket messages from the previous room cannot append to the new
+    conversation while its initial page is loading.
+  - Stale-response protection added inside `enterRoom`/`activateRoom` via a `seq`/`isStale`
+    guard checked after `refreshAblyAuth`, after `bindRoomHandlers`, and before setting
+    history/current room; stale subscriptions are torn down instead of overwriting the
+    currently selected conversation. `switchRoomRef` allows error recovery to re-open the
+    previous conversation (with the same skeleton) instead of showing a broken empty room.
+  - `enterRoom` still merges socket messages that arrive during loading; pagination path
+    (`loadOlderMessages`/`loadingOlder`/`olderError`) untouched, so scrolling up never
+    triggers the initial skeleton. Existing cursor pagination and scroll-position
+    preservation in `MessageList.jsx` are unchanged.
+- **Modified/new**: `frontend/src/components/MessageListSkeleton.jsx` (new),
+  `frontend/src/components/MessageList.jsx`, `frontend/src/hooks/useChat.js`,
+  `frontend/src/index.css`.
+- **Verified**: `npx eslint` on MessageListSkeleton.jsx + MessageList.jsx → 0 problems;
+  `useChat.js` → 0 errors (1 pre-existing `clearTypingByUsername` warning). Runtime
+  conversation-switching/DM-race behavior still needs browser smoke testing in Phase 5.
+  Next: Phase 5 verification.
+
+### Phase 5 — Integration, testing & production review (LOCAL VERIFICATION DONE)
+- **Verified successfully**:
+  - Frontend production build: `npm run build` → success (Vite 8.3.8 + PWA; pre-existing
+    chunk-size warnings only; 1204 modules; CSS 209.55 kB).
+  - Backend syntax: `node --check` on `models/Message.js`, `routes/messages.js`,
+    `utils/messageHistory.js`, `services/fileLifecycle.js`, `routes/rooms.js`,
+    `services/avatarService.js`, `routes/upload.js`, `config/appearance.js` → OK.
+  - Targeted ESLint on all new/modified frontend files except ChatInput → **0 errors**
+    (2 pre-existing warnings: App.jsx `uiPrefs` exhaustive-deps, useChat.js
+    `clearTypingByUsername`). `ChatInput.jsx` still has the **pre-existing**
+    `react-hooks/set-state-in-effect` error at the recording auto-stop effect (line 451,
+    untouched by this work); new upload code in the file has no lint issues.
+  - Background presets smoke (Node, real module): exactly 10 unique gradients/10 unique
+    patterns, every gradient has radial+linear layers and length >200, SVG data URIs valid,
+    no `<image>`/`<filter>`, invalid IDs fall back to defaults.
+  - Background cache smoke (Node with mocked localStorage/document): save→load roundtrip,
+    resolved CSS/pattern/tile/opacity fields stored, `applyBackgroundTheme` sets all 4 CSS
+    vars + dataset, malformed JSON returns null, invalid IDs normalize to defaults.
+  - Build output check: `dist/index.html` contains the `bms.background.v1` pre-paint script;
+    built CSS contains `.msg-skeleton-shimmer`, `.avatar-editor-panel`, `.video-message-range`.
+  - Video util smoke: `formatVideoDuration` (0, 65.9→1:05, NaN→0:00, 3600→60:00) OK.
+- **Implemented but NOT integration-tested** (no live MongoDB/DBByte/Ably/browser harness
+  available in this session):
+  - Avatar crop → presign → DBByte PUT → complete → Sharp 256/48 output and old-object
+    deletion; EXIF orientation in real mobile browsers; HEIC decoding (browser-dependent).
+  - Video poster extraction from real local video files, poster upload + validation +
+    signing, playback custom controls/fullscreen/mute/seek on real videos; legacy poster
+    lazy extraction depends on storage CORS (`crossOrigin='anonymous'`); if blocked, the
+    designed fallback poster is shown.
+  - Background consistency across reloads / login / register / second device; pre-paint
+    script behavior in a real browser.
+  - Public/private/DM skeleton lifecycle, rapid room/DM switching stale-response protection,
+    socket messages merged during loading, pagination scroll preservation, error recovery.
+- **Known limitations / notes**:
+  - Login/register background uses a per-device localStorage cache of the last selected
+    appearance (no user identity is known before auth); a new user on the same device sees
+    the previous cached theme until login loads their server settings.
+  - Video messages sent before this change have no `thumbnailUrl`; their poster is extracted
+    lazily from the signed video URL if storage allows CORS, otherwise fallback gradient.
+  - Video duration for legacy messages appears after metadata loads; new messages store
+    `videoDuration`.
+  - `Message.thumbnailUrl/key/videoDuration` have safe defaults/null; existing DB documents
+    are unaffected. No migration needed.
+  - No new dependencies were added.
+- **Files created (new task)**:
+  - `frontend/src/components/AvatarCropEditor.jsx`
+  - `frontend/src/components/MessageListSkeleton.jsx`
+  - `frontend/src/lib/videoThumbnail.js`
+- **Files modified (new task)**:
+  - Frontend: `index.html`, `src/App.jsx`, `src/index.css`, `src/lib/backgroundPresets.js`,
+    `src/pages/Settings.jsx`, `src/components/ChatInput.jsx`,
+    `src/components/VideoMessage.jsx`, `src/components/MessageList.jsx`,
+    `src/hooks/useChat.js`.
+  - Backend: `src/models/Message.js`, `src/routes/messages.js`, `src/routes/rooms.js`,
+    `src/services/avatarService.js`, `src/services/fileLifecycle.js`,
+    `src/utils/messageHistory.js`.
+- **Next recommended steps**:
+  1. Run a live browser + backend integration pass: avatar crop upload (desktop/mobile
+     touch), video with non-black and black first frames, verify `thumbnailAccessUrl`
+     render without downloading video, legacy video CORS behavior.
+  2. Verify background pre-paint and logout/login flow on `/login` and `/register`.
+  3. Exercise rapid room↔DM switching and socket messages during skeleton loading; confirm
+     no stale overwrite and scroll preservation on pagination.
+  4. Optional follow-ups: make storage CORS explicit for poster extraction; consider
+     persisting extracted legacy posters back to the message; add a per-user key prefix to
+     the background cache if multi-user devices need stricter isolation.
+
+---
+
+# BMS Chat — UX / Performance / Visual Enhancement Project
+
 Last updated: 2026-12-29
 Status: Phases 0–6 implemented; Phase 7/8 verification documented below.
 

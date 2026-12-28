@@ -17,14 +17,22 @@ const CLEANUP_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
 let lastCleanupAt = 0;
 
-function keyFromMessage(message) {
-  if (message?.fileKey) return message.fileKey;
-  if (message?.fileUrl) {
-    const primaryKey = extractStorageKey(message.fileUrl);
-    if (primaryKey) return primaryKey;
-    return resolveStorageLocation(message.fileUrl)?.key || null;
-  }
-  return null;
+function keyFromUrl(url) {
+  if (!url) return null;
+  const primaryKey = extractStorageKey(url);
+  if (primaryKey) return primaryKey;
+  return resolveStorageLocation(url)?.key || null;
+}
+
+function keysFromMessage(message) {
+  const keys = new Set();
+  if (message?.fileKey) keys.add(message.fileKey);
+  if (message?.thumbnailKey) keys.add(message.thumbnailKey);
+  const fileKey = keyFromUrl(message?.fileUrl);
+  if (fileKey) keys.add(fileKey);
+  const thumbKey = keyFromUrl(message?.thumbnailUrl);
+  if (thumbKey) keys.add(thumbKey);
+  return [...keys];
 }
 
 export async function canUserAccessUpload(upload, userId) {
@@ -68,12 +76,14 @@ export async function deleteFileByKey(key, { fileUrl = null } = {}) {
 export async function deleteFileIfUnreferenced({
   key,
   fileUrl = null,
+  thumbnailUrl = null,
   excludeMessageId = null,
 } = {}) {
   if (!key) return { deleted: false, skipped: true };
 
-  const or = [{ fileKey: key }];
+  const or = [{ fileKey: key }, { thumbnailKey: key }];
   if (fileUrl) or.push({ fileUrl });
+  if (thumbnailUrl) or.push({ thumbnailUrl });
   const query = {
     isDeletedForEveryone: { $ne: true },
     $or: or,
@@ -86,29 +96,39 @@ export async function deleteFileIfUnreferenced({
   if (stillReferenced) {
     return { deleted: false, skipped: true };
   }
-  return deleteFileByKey(key, { fileUrl });
+  return deleteFileByKey(key, { fileUrl: fileUrl || thumbnailUrl });
 }
 
 export async function deleteFileForMessage(message) {
-  const key = keyFromMessage(message);
-  if (!key) return { deleted: false, skipped: true };
-  return deleteFileIfUnreferenced({
-    key,
-    fileUrl: message?.fileUrl || null,
-    excludeMessageId: message?._id || null,
-  });
+  const keys = keysFromMessage(message);
+  if (!keys.length) return { deleted: false, skipped: true };
+  const results = [];
+  for (const key of keys) {
+    results.push(await deleteFileIfUnreferenced({
+      key,
+      fileUrl: message?.fileUrl || null,
+      thumbnailUrl: message?.thumbnailUrl || null,
+      excludeMessageId: message?._id || null,
+    }));
+  }
+  return results[0];
 }
 
 export async function deleteFilesForMessages(messages = []) {
   const byKey = new Map();
   for (const message of messages) {
-    const key = keyFromMessage(message);
-    if (!key) continue;
-    if (!byKey.has(key)) byKey.set(key, message.fileUrl || null);
+    for (const key of keysFromMessage(message)) {
+      if (!byKey.has(key)) {
+        byKey.set(key, {
+          fileUrl: message.fileUrl || null,
+          thumbnailUrl: message.thumbnailUrl || null,
+        });
+      }
+    }
   }
   const results = [];
-  for (const [key, fileUrl] of byKey.entries()) {
-    results.push(await deleteFileIfUnreferenced({ key, fileUrl }));
+  for (const [key, urls] of byKey.entries()) {
+    results.push(await deleteFileIfUnreferenced({ key, ...urls }));
   }
   return results;
 }
@@ -152,7 +172,7 @@ export async function cleanupStaleUploads() {
 
   for (const upload of pending) {
     const referenced = await Message.exists({
-      fileKey: upload.key,
+      $or: [{ fileKey: upload.key }, { thumbnailKey: upload.key }],
       isDeletedForEveryone: { $ne: true },
     }).catch(() => null);
     if (referenced) {
@@ -174,7 +194,7 @@ export async function cleanupStaleUploads() {
     // چرخه‌ی عمر آن‌ها در سرویس آواتار مدیریت می‌شود.
     if (upload.key.startsWith('avatars/')) continue;
     const referenced = await Message.exists({
-      fileKey: upload.key,
+      $or: [{ fileKey: upload.key }, { thumbnailKey: upload.key }],
       isDeletedForEveryone: { $ne: true },
     }).catch(() => null);
     if (referenced) continue;

@@ -93,14 +93,19 @@ function getChannelName(roomName) {
 
 messagesRouter.post('/send', sanitizeStringFields(['room']), async (req, res) => {
   try {
-    const { room, text, type, fileUrl, fileName, fileType, fileSize, replyTo } = req.body;
+    const { room, text, type, fileUrl, fileName, fileType, fileSize, replyTo, thumbnailUrl, videoDuration } = req.body;
     if (!room) return res.status(400).json({ error: 'نام اتاق الزامی است.' });
 
     const safeText = typeof text === 'string' ? text.trim() : '';
     const safeFileUrl = typeof fileUrl === 'string' && fileUrl.trim() ? fileUrl.trim() : null;
+    const safeThumbnailUrl = typeof thumbnailUrl === 'string' && thumbnailUrl.trim() ? thumbnailUrl.trim() : null;
     const safeFileName = typeof fileName === 'string' ? fileName.trim() : null;
     const safeFileType = typeof fileType === 'string' ? fileType.trim() : null;
     const safeFileSize = typeof fileSize === 'number' && fileSize > 0 ? fileSize : null;
+    const numericDuration = Number(videoDuration);
+    const safeVideoDuration = Number.isFinite(numericDuration) && numericDuration > 0 && numericDuration < 24 * 60 * 60
+      ? Math.round(numericDuration * 1000) / 1000
+      : null;
     const isFileMessage = type === 'file' && safeFileUrl;
 
     if (!safeText && !isFileMessage) return res.status(400).json({ error: 'پیام خالی است.' });
@@ -133,11 +138,22 @@ messagesRouter.post('/send', sanitizeStringFields(['room']), async (req, res) =>
       validatedFile = check;
     }
 
+    let validatedThumbnail = null;
+    if (safeThumbnailUrl) {
+      const check = await isValidFileUrl({ fileUrl: safeThumbnailUrl, userId: req.userId, room: roomDoc });
+      if (!check.valid || !String(check.mimeType || '').startsWith('image/')) {
+        return res.status(400).json({ error: 'تصویر پیش‌نمایش ویدیو معتبر نیست.' });
+      }
+      validatedThumbnail = check;
+    }
+
     const finalFileUrl = validatedFile?.publicUrl ?? null;
     const finalFileName = validatedFile?.fileName ?? safeFileName;
     const finalFileType = validatedFile?.mimeType ?? safeFileType;
     const finalFileSize = validatedFile?.fileSize ?? safeFileSize;
     const finalFileKey = validatedFile?.key ?? null;
+    const finalThumbnailUrl = validatedThumbnail?.publicUrl ?? null;
+    const finalThumbnailKey = validatedThumbnail?.key ?? null;
 
     let replied = null;
     if (safeReplyTo) {
@@ -152,11 +168,17 @@ messagesRouter.post('/send', sanitizeStringFields(['room']), async (req, res) =>
       type: isFileMessage ? 'file' : 'message', fileUrl: finalFileUrl,
       fileKey: finalFileKey,
       fileName: finalFileName, fileType: finalFileType, fileSize: finalFileSize, room,
+      thumbnailUrl: finalThumbnailUrl,
+      thumbnailKey: finalThumbnailKey,
+      videoDuration: safeVideoDuration,
       replyTo: replied ? safeReplyTo : null,
     });
 
     if (finalFileKey) {
       await markUploadCompleted(finalFileKey);
+    }
+    if (finalThumbnailKey) {
+      await markUploadCompleted(finalThumbnailKey);
     }
 
     const replyPreview = replied ? {
@@ -167,10 +189,12 @@ messagesRouter.post('/send', sanitizeStringFields(['room']), async (req, res) =>
       fileName: replied.fileName,
     } : null;
 
-    const message = await addFileAccessUrl({
+    const baseMessage = await addFileAccessUrl({
       id: saved._id.toString(), text: saved.text, sender: saved.sender,
       senderId: saved.senderId.toString(), type: saved.type, fileUrl: saved.fileUrl,
       fileName: saved.fileName, fileType: saved.fileType, fileSize: saved.fileSize,
+      thumbnailUrl: saved.thumbnailUrl || null,
+      videoDuration: saved.videoDuration ?? null,
       room, createdAt: saved.createdAt.toISOString(),
       time: new Date(saved.createdAt).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }),
       readBy: [],
@@ -180,6 +204,9 @@ messagesRouter.post('/send', sanitizeStringFields(['room']), async (req, res) =>
       replyPreview,
       reactions: [],
     });
+    const message = baseMessage.thumbnailUrl
+      ? await addFileAccessUrl(baseMessage, 'thumbnailUrl')
+      : baseMessage;
 
     const channelName = getChannelName(room);
     await ably.channels.get(channelName).publish('new-message', message);
@@ -250,14 +277,19 @@ messagesRouter.post('/edit', requireMessageAccess, async (req, res) => {
     message.text = safeText;
     await message.save();
 
-    const editedMessage = await addFileAccessUrl({
+    const baseEdited = await addFileAccessUrl({
       id: message._id.toString(), text: message.text, sender: message.sender,
       senderId: message.senderId.toString(), type: message.type, fileUrl: message.fileUrl,
       fileName: message.fileName, fileType: message.fileType, fileSize: message.fileSize,
+      thumbnailUrl: message.thumbnailUrl || null,
+      videoDuration: message.videoDuration ?? null,
       room: message.room, createdAt: message.createdAt.toISOString(),
       time: new Date(message.createdAt).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }),
       readBy: message.readBy || [],
     });
+    const editedMessage = baseEdited.thumbnailUrl
+      ? await addFileAccessUrl(baseEdited, 'thumbnailUrl')
+      : baseEdited;
 
     const channelName = getChannelName(message.room);
     await ably.channels.get(channelName).publish('message-edited', editedMessage);

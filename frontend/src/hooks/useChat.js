@@ -208,6 +208,7 @@ export function useChat() {
   const resyncRef = useRef(null);
   const disconnectRef = useRef(null);
   const closeTimerRef = useRef(null);
+  const switchRoomRef = useRef(null);
 
   // کمک‌کننده: آیا اتصال Ably سالم است؟
   const isAblyConnected = () =>
@@ -712,10 +713,11 @@ export function useChat() {
   );
 
   const activateRoom = useCallback(
-    async (room) => {
+    async (room, isStale) => {
       const prev = currentRoomRef.current;
       // توکن Ably را قبل از subscribe با دسترسی همین اتاق تازه می‌کنیم
       await refreshAblyAuth({ roomName: room });
+      if (typeof isStale === 'function' && isStale()) return false;
       if (prev && prev !== room) {
         subscribeToRoom(room);
         teardownRoom(prev);
@@ -730,16 +732,29 @@ export function useChat() {
       }
       currentRoomRef.current = room;
       await bindRoomHandlers(room);
+      if (typeof isStale === 'function' && isStale()) {
+        if (currentRoomRef.current === room) {
+          teardownRoom(room);
+          currentRoomRef.current = null;
+        }
+        return false;
+      }
+      return true;
     },
     [teardownRoom, bindRoomHandlers]
   );
 
   const enterRoom = useCallback(
-    async ({ room, history, partnerName, hasMore: roomHasMore, nextCursor: roomNextCursor }) => {
+    async ({ room, history, partnerName, hasMore: roomHasMore, nextCursor: roomNextCursor, seq = null }) => {
+      const isStale = () => seq != null && seq !== switchSeqRef.current;
+      if (isStale()) return { ok: false, stale: true };
+
+      let activated;
       try {
-        await activateRoom(room);
+        activated = await activateRoom(room, isStale);
       } catch (err) {
         if (import.meta.env.DEV) console.warn('[Chat] Subscribe room error:', err);
+        if (isStale()) return { ok: false, stale: true };
         if (!currentRoomRef.current) {
           setCurrentRoom(null);
           setMessages([]);
@@ -748,6 +763,7 @@ export function useChat() {
         setMessagesLoading(false);
         return { ok: false, error: 'Failed to subscribe to room' };
       }
+      if (!activated || isStale()) return { ok: false, stale: true };
 
       const initialHistory = Array.isArray(history) ? history : [];
       setMessages((prev) => {
@@ -1070,8 +1086,18 @@ export function useChat() {
         return { success: true };
       }
 
-      // UI گفتگو را فوراً باز می‌کنیم و تاریخچه را بعد از پاسخ سرور جایگزین می‌کنیم
+      // UI گفتگو را فوراً باز می‌کنیم و تاریخچه را بعد از پاسخ سرور جایگزین می‌کنیم.
+      // هندلرهای اتاق قبلی همان لحظه جدا می‌شوند تا پیام سوکتِ اتاق قبلی وسط
+      // اسکلت گفتگوی جدید ظاهر نشود.
       const previousRoom = currentRoomRef.current;
+      if (previousRoom) {
+        teardownRoom(previousRoom);
+        currentRoomRef.current = null;
+        setAblyAuthContext({ roomName: null, callId: null });
+      }
+      resetTyping();
+      setDmPartnerName(null);
+
       paginationRef.current = { room: roomName, hasMore: false, nextCursor: null, loading: false };
       setCurrentRoom(roomName);
       setMessages([]);
@@ -1081,6 +1107,14 @@ export function useChat() {
       setLoadingOlder(false);
       setMessagesLoading(true);
 
+      const recoverPreviousRoom = () => {
+        setMessagesLoading(false);
+        setMessages([]);
+        setCurrentRoom(previousRoom || null);
+        setDmPartnerName(null);
+        if (previousRoom) switchRoomRef.current?.(previousRoom);
+      };
+
       try {
         const res = await apiRequest('/api/rooms/join', {
           method: 'POST',
@@ -1089,8 +1123,7 @@ export function useChat() {
 
         if (seq !== switchSeqRef.current) return { success: false, stale: true };
         if (res.error) {
-          setMessagesLoading(false);
-          setCurrentRoom(previousRoom || null);
+          recoverPreviousRoom();
           return res;
         }
 
@@ -1109,25 +1142,70 @@ export function useChat() {
           hasMore: res.hasMore,
           nextCursor: res.nextCursor,
           partnerName: res.targetUser?.username ?? null,
+          seq,
         });
 
-        if (!result.ok) return { error: result.error };
+        if (!result.ok) {
+          if (result.stale) return { success: false, stale: true };
+          if (seq === switchSeqRef.current) recoverPreviousRoom();
+          return { error: result.error };
+        }
         return res;
       } catch (err) {
         console.error('[Chat] Switch room error:', err);
-        if (seq === switchSeqRef.current) {
-          setMessagesLoading(false);
-          setCurrentRoom(previousRoom || null);
-        }
+        if (seq === switchSeqRef.current) recoverPreviousRoom();
         return { error: err.message };
       }
     },
-    [enterRoom, leaveCurrentRoomLocally]
+    [enterRoom, leaveCurrentRoomLocally, resetTyping, teardownRoom]
   );
+
+  useEffect(() => {
+    switchRoomRef.current = switchRoom;
+  }, [switchRoom]);
 
   const openDM = useCallback(
     async (targetUserId, targetUsername) => {
       const seq = ++switchSeqRef.current;
+      const previousRoom = currentRoomRef.current;
+
+      // اسم اتاق DM از قبل مشخص است (dm_<sorted userIds>)؛ همان را فوراً نمایش
+      // می‌دهیم تا اسکلت گفتگوی مستقیم بلافاصله و بدون نمایش گفتگوی قبلی ظاهر شود.
+      const currentId = currentUserRef.current?.id;
+      const provisionalRoom = currentId && targetUserId
+        ? `dm_${[String(currentId), String(targetUserId)].sort().join('_')}`
+        : null;
+
+      if (previousRoom) {
+        teardownRoom(previousRoom);
+        currentRoomRef.current = null;
+        setAblyAuthContext({ roomName: null, callId: null });
+      }
+      resetTyping();
+
+      paginationRef.current = {
+        room: provisionalRoom,
+        hasMore: false,
+        nextCursor: null,
+        loading: false,
+      };
+      if (provisionalRoom) setCurrentRoom(provisionalRoom);
+      setDmPartnerName(targetUsername ?? null);
+      setMessages([]);
+      setHasMore(false);
+      setNextCursor(null);
+      setOlderError(null);
+      setLoadingOlder(false);
+      setMessagesLoading(true);
+
+      const recoverPreviousRoom = () => {
+        setMessagesLoading(false);
+        setMessages([]);
+        setCurrentRoom(previousRoom || null);
+        setDmPartnerName(null);
+        if (previousRoom) switchRoomRef.current?.(previousRoom);
+      };
+
       try {
         const res = await apiRequest('/api/rooms/open-dm', {
           method: 'POST',
@@ -1135,7 +1213,10 @@ export function useChat() {
         });
 
         if (seq !== switchSeqRef.current) return { success: false, stale: true };
-        if (res.error) return { success: false, error: res.error };
+        if (res.error) {
+          recoverPreviousRoom();
+          return { success: false, error: res.error };
+        }
 
         if (res.room && typeof res.room === 'object') {
           setRooms((prevRooms) => {
@@ -1154,16 +1235,22 @@ export function useChat() {
           hasMore: res.hasMore,
           nextCursor: res.nextCursor,
           partnerName,
+          seq,
         });
 
-        if (!result.ok) return { success: false, error: 'Failed to subscribe to DM room' };
+        if (!result.ok) {
+          if (result.stale) return { success: false, stale: true };
+          if (seq === switchSeqRef.current) recoverPreviousRoom();
+          return { success: false, error: 'Failed to subscribe to DM room' };
+        }
         return { success: true, targetUsername: res.targetUser?.username };
       } catch (err) {
         console.error('[Chat] Open DM error:', err);
+        if (seq === switchSeqRef.current) recoverPreviousRoom();
         return { success: false, error: err.message };
       }
     },
-    [enterRoom]
+    [enterRoom, resetTyping, teardownRoom]
   );
 
   const createRoom = useCallback(async (name, isPrivate = false) => {
@@ -1436,6 +1523,11 @@ export function useChat() {
           fileType: payload.fileType,
           fileSize: payload.fileSize,
         }),
+        ...(payload.thumbnailUrl && {
+          thumbnailUrl: payload.thumbnailUrl,
+          thumbnailAccessUrl: payload.thumbnailAccessUrl,
+        }),
+        ...(payload.videoDuration ? { videoDuration: payload.videoDuration } : {}),
         ...(typeof payload !== 'string' && payload.replyTo && {
           replyTo: payload.replyTo,
           replyPreview: payload.replyPreview ?? null,

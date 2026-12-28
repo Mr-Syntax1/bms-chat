@@ -39,6 +39,19 @@ const messageSchema = new mongoose.Schema({
     fileSize: {
         type: Number
     },
+    // Poster image (first usable video frame) uploaded through the same room-bound flow.
+    thumbnailUrl: {
+        type: String,
+        default: null
+    },
+    thumbnailKey: {
+        type: String,
+        default: null
+    },
+    videoDuration: {
+        type: Number,
+        default: null
+    },
 
     room: {
         type: String,

@@ -14,7 +14,12 @@ import { useChat, setChatNavigator } from './hooks/useChat';
 import ToastProvider from './providers/ToastProvider';
 import LoadingSpinner from './components/LoadingSpinner';
 import { loadUiPrefs, applyUiPrefs, subscribeUiPrefs } from './lib/uiPrefs';
-import { applyBackgroundTheme } from './lib/backgroundPresets';
+import {
+  applyBackgroundTheme,
+  applyInitialCachedAppearance,
+  loadCachedAppearance,
+  saveCachedAppearance,
+} from './lib/backgroundPresets';
 import { ensurePushSubscription } from './lib/pushNotifications';
 import { initNotificationSound } from './lib/notificationSound';
 import {
@@ -25,6 +30,8 @@ import {
 import { setSessionExpiredHandler } from './lib/session';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+
+applyInitialCachedAppearance();
 
 function NavigationBridge() {
   const navigate = useNavigate();
@@ -104,10 +111,17 @@ function App() {
     return subscribeUiPrefs(setUiPrefs);
   }, []);
 
-  // پس‌زمینه‌ی چت متعلق به کاربر است و از تنظیمات سرور اعمال می‌شود
+  // پس‌زمینه‌ی چت متعلق به کاربر است و از تنظیمات سرور اعمال می‌شود.
+  // برای بازدیدکننده‌ی بدون نشست (ورود/ثبت‌نام) آخرین پس‌زمینه‌ی ذخیره‌شده روی
+  // همین دستگاه اعمال می‌شود تا هرگز به‌طور ناخواسته به پیش‌فرض برنگردد.
   const backgroundSettings = authUser?.settings;
   useEffect(() => {
-    applyBackgroundTheme(backgroundSettings);
+    if (backgroundSettings) {
+      applyBackgroundTheme(backgroundSettings);
+      saveCachedAppearance(backgroundSettings);
+    } else {
+      applyBackgroundTheme(loadCachedAppearance());
+    }
   }, [backgroundSettings]);
 
   useEffect(() => initNotificationSound(), []);

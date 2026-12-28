@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { sileo } from 'sileo';
 import Avatar from '../components/Avatar';
+import AvatarCropEditor from '../components/AvatarCropEditor';
 import { loadUiPrefs, saveUiPrefs } from '../lib/uiPrefs';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { authHeader } from '../lib/authToken';
@@ -17,6 +18,7 @@ import {
     applyBackgroundTheme,
     normalizeAppearance,
     patternPreviewStyle,
+    saveCachedAppearance,
 } from '../lib/backgroundPresets';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -374,6 +376,7 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
     const [avatarTouched, setAvatarTouched] = useState(false);
     const [avatarUploading, setAvatarUploading] = useState(false);
     const [avatarError, setAvatarError] = useState('');
+    const [cropFile, setCropFile] = useState(null);
     const avatarInputRef = useRef(null);
     const [savingProfile, setSavingProfile] = useState(false);
     const [profileError, setProfileError] = useState('');
@@ -417,7 +420,7 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
         setProfileError('');
     };
 
-    const uploadAvatarFile = async (file) => {
+    const handleAvatarFileSelected = (file) => {
         if (!file || avatarUploading) return;
         setAvatarError('');
         if (!file.type || !file.type.startsWith('image/')) {
@@ -428,18 +431,33 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
             setAvatarError('حجم تصویر نباید بیشتر از ۵ مگابایت باشد.');
             return;
         }
+        setCropFile(file);
+    };
+
+    // تصویر برش‌خورده‌ی دقیقِ انتخاب کاربر را از همان مسیر presign/complete آپلود می‌کند.
+    const uploadCroppedAvatar = async (blob) => {
+        if (!blob || avatarUploading) return;
+        setAvatarError('');
+        const mimeType = (blob.type || 'image/webp').split(';')[0].trim().toLowerCase() || 'image/webp';
+        const ext = mimeType === 'image/png' ? 'png' : mimeType === 'image/jpeg' ? 'jpg' : 'webp';
+        const fileName = `avatar-${Date.now()}.${ext}`;
+        if (blob.size > 5 * 1024 * 1024) {
+            const err = new Error('حجم تصویر نباید بیشتر از ۵ مگابایت باشد.');
+            setAvatarError(err.message);
+            throw err;
+        }
         setAvatarUploading(true);
         let tempKey = null;
         try {
             const presign = await api('/upload/avatar/presign', {
                 method: 'POST',
-                body: { fileName: file.name, fileType: file.type, fileSize: file.size },
+                body: { fileName, fileType: mimeType, fileSize: blob.size },
             });
             tempKey = presign.key;
             const uploadRes = await fetch(presign.uploadUrl, {
                 method: 'PUT',
-                body: file,
-                headers: presign.headers || { 'Content-Type': file.type },
+                body: blob,
+                headers: presign.headers || { 'Content-Type': mimeType },
             });
             if (!uploadRes.ok) throw new Error('آپلود تصویر ناموفق بود.');
             const data = await api('/upload/avatar/complete', {
@@ -449,6 +467,7 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
             tempKey = null;
             onUserUpdate?.(data.user, data.token);
             setAvatarTouched(false);
+            setCropFile(null);
             sileo.success({ title: 'آواتار به‌روزرسانی شد', description: 'تصویر پروفایل شما ذخیره شد.', duration: 2000 });
         } catch (err) {
             if (tempKey) {
@@ -459,8 +478,10 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
                     body: JSON.stringify({ key: tempKey }),
                 }).catch(() => {});
             }
-            setAvatarError(err.message || 'آپلود تصویر ناموفق بود.');
-            sileo.error({ title: 'خطا در آپلود تصویر', description: err.message || 'دوباره تلاش کنید.' });
+            const message = err.message || 'آپلود تصویر ناموفق بود.';
+            setAvatarError(message);
+            sileo.error({ title: 'خطا در آپلود تصویر', description: message });
+            throw err;
         } finally {
             setAvatarUploading(false);
             if (avatarInputRef.current) avatarInputRef.current.value = '';
@@ -482,6 +503,7 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
         const prev = appearance;
         setAppearance(next);
         applyBackgroundTheme(next);
+        saveCachedAppearance(next);
         setAppearanceSaving(true);
         try {
             const data = await api('/auth/settings', {
@@ -499,6 +521,7 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
         } catch (err) {
             setAppearance(prev);
             applyBackgroundTheme(prev);
+            saveCachedAppearance(prev);
             sileo.error({ title: 'ذخیره نشد', description: err.message || 'دوباره تلاش کنید.' });
         } finally {
             setAppearanceSaving(false);
@@ -780,6 +803,10 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
         };
     }, [user?.username, user?.avatarIndex]);
 
+    const selectedGradientCss = GRADIENT_PRESETS.find(
+        (g) => g.id === appearance.backgroundGradient
+    )?.css || GRADIENT_PRESETS[0].css;
+
     const bioRef = useRef(null);
     useEffect(() => {
         const el = bioRef.current;
@@ -949,7 +976,11 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
                                         type="file"
                                         accept="image/*"
                                         className="hidden"
-                                        onChange={(e) => uploadAvatarFile(e.target.files?.[0])}
+                                        onChange={(e) => {
+                                            const file = e.target.files?.[0];
+                                            if (avatarInputRef.current) avatarInputRef.current.value = '';
+                                            handleAvatarFileSelected(file);
+                                        }}
                                     />
                                     <Button
                                         variant="ghost"
@@ -1032,7 +1063,7 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
                                             {GRADIENT_PRESETS.find((g) => g.id === appearance.backgroundGradient)?.name}
                                         </span>
                                     </div>
-                                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5" role="radiogroup" aria-label="گرادیانت پس‌زمینه">
+                                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5" role="radiogroup" aria-label="گرادیانت پس‌زمینه">
                                         {GRADIENT_PRESETS.map((g) => {
                                             const selected = appearance.backgroundGradient === g.id;
                                             return (
@@ -1043,16 +1074,37 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
                                                     aria-checked={selected}
                                                     disabled={appearanceSaving}
                                                     onClick={() => changeAppearance('backgroundGradient', g.id)}
-                                                    className={`relative overflow-hidden rounded-lg text-start cursor-pointer transition-all duration-200 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 ${
+                                                    className={`group relative overflow-hidden rounded-xl text-start cursor-pointer transition-all duration-200 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 ${
                                                         selected
-                                                            ? 'ring-2 ring-primary-500 shadow-lg shadow-primary-500/15'
-                                                            : 'ring-1 ring-white/[0.07] hover:ring-white/20'
+                                                            ? 'ring-2 ring-primary-400 shadow-lg shadow-primary-500/20 -translate-y-0.5'
+                                                            : 'ring-1 ring-white/[0.08] hover:ring-white/25 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/25'
                                                     }`}
                                                 >
-                                                    <span className="block h-14 w-full" style={{ background: g.css }} />
-                                                    <span className="flex items-center justify-between gap-1 px-2 py-1.5 bg-[#101013]">
-                                                        <span className="text-[10px] sm:text-[11px] font-medium text-surface-200 truncate">{g.name}</span>
-                                                        {selected && <Icon name="check" className="w-3.5 h-3.5 text-primary-400 shrink-0" />}
+                                                    <span className="relative block h-20 sm:h-24 w-full" style={{ background: g.css }}>
+                                                        <span
+                                                            aria-hidden="true"
+                                                            className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-200 bg-[radial-gradient(circle_at_50%_0%,rgba(255,255,255,0.14),transparent_60%)]"
+                                                        />
+                                                        {selected && (
+                                                            <span className="absolute top-2 end-2 grid place-items-center w-6 h-6 rounded-full bg-[#0b0b0f]/70 ring-1 ring-white/25 shadow-md backdrop-blur-sm">
+                                                                <Icon name="check" className="w-3.5 h-3.5 text-white" />
+                                                            </span>
+                                                        )}
+                                                    </span>
+                                                    <span className={`flex items-center justify-between gap-1.5 px-2.5 py-2 border-t transition-colors ${
+                                                        selected
+                                                            ? 'bg-primary-500/10 border-primary-500/25'
+                                                            : 'bg-[#0f0f12] border-white/[0.06]'
+                                                    }`}>
+                                                        <span className={`truncate text-[11px] font-medium ${selected ? 'text-primary-100' : 'text-surface-200'}`}>{g.name}</span>
+                                                        <span
+                                                            aria-hidden="true"
+                                                            className={`w-1.5 h-1.5 rounded-full shrink-0 transition-colors ${
+                                                                selected
+                                                                    ? 'bg-primary-400 shadow-[0_0_8px_rgba(129,140,248,0.9)]'
+                                                                    : 'bg-white/10'
+                                                            }`}
+                                                        />
                                                     </span>
                                                 </button>
                                             );
@@ -1067,7 +1119,7 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
                                             {PATTERN_PRESETS.find((p) => p.id === appearance.backgroundPattern)?.name}
                                         </span>
                                     </div>
-                                    <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5" role="radiogroup" aria-label="الگوی پس‌زمینه">
+                                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5" role="radiogroup" aria-label="الگوی پس‌زمینه">
                                         {PATTERN_PRESETS.map((p) => {
                                             const selected = appearance.backgroundPattern === p.id;
                                             return (
@@ -1078,22 +1130,41 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
                                                     aria-checked={selected}
                                                     disabled={appearanceSaving}
                                                     onClick={() => changeAppearance('backgroundPattern', p.id)}
-                                                    className={`relative overflow-hidden rounded-lg text-start cursor-pointer transition-all duration-200 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 ${
+                                                    className={`group relative overflow-hidden rounded-xl text-start cursor-pointer transition-all duration-200 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 ${
                                                         selected
-                                                            ? 'ring-2 ring-primary-500 shadow-lg shadow-primary-500/15'
-                                                            : 'ring-1 ring-white/[0.07] hover:ring-white/20'
+                                                            ? 'ring-2 ring-primary-400 shadow-lg shadow-primary-500/20 -translate-y-0.5'
+                                                            : 'ring-1 ring-white/[0.08] hover:ring-white/25 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/25'
                                                     }`}
                                                 >
-                                                    <span className="relative block h-14 w-full bg-[#0c0c10] overflow-hidden">
+                                                    <span
+                                                        className="relative block h-20 sm:h-24 w-full overflow-hidden"
+                                                        style={{ background: selectedGradientCss }}
+                                                    >
                                                         <span
                                                             aria-hidden="true"
-                                                            className="absolute inset-0 opacity-80"
+                                                            className="absolute inset-0 opacity-80 transition-opacity duration-200 group-hover:opacity-100"
                                                             style={patternPreviewStyle(p)}
                                                         />
+                                                        {selected && (
+                                                            <span className="absolute top-2 end-2 grid place-items-center w-6 h-6 rounded-full bg-[#0b0b0f]/70 ring-1 ring-white/25 shadow-md backdrop-blur-sm">
+                                                                <Icon name="check" className="w-3.5 h-3.5 text-white" />
+                                                            </span>
+                                                        )}
                                                     </span>
-                                                    <span className="flex items-center justify-between gap-1 px-2 py-1.5 bg-[#101013]">
-                                                        <span className="text-[10px] sm:text-[11px] font-medium text-surface-200 truncate">{p.name}</span>
-                                                        {selected && <Icon name="check" className="w-3.5 h-3.5 text-primary-400 shrink-0" />}
+                                                    <span className={`flex items-center justify-between gap-1.5 px-2.5 py-2 border-t transition-colors ${
+                                                        selected
+                                                            ? 'bg-primary-500/10 border-primary-500/25'
+                                                            : 'bg-[#0f0f12] border-white/[0.06]'
+                                                    }`}>
+                                                        <span className={`truncate text-[11px] font-medium ${selected ? 'text-primary-100' : 'text-surface-200'}`}>{p.name}</span>
+                                                        <span
+                                                            aria-hidden="true"
+                                                            className={`w-1.5 h-1.5 rounded-full shrink-0 transition-colors ${
+                                                                selected
+                                                                    ? 'bg-primary-400 shadow-[0_0_8px_rgba(129,140,248,0.9)]'
+                                                                    : 'bg-white/10'
+                                                            }`}
+                                                        />
                                                     </span>
                                                 </button>
                                             );
@@ -1349,6 +1420,18 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
                     </div>
                 </div>
             </div>
+
+            {cropFile && (
+                <AvatarCropEditor
+                    key={`${cropFile.name}-${cropFile.size}-${cropFile.lastModified}`}
+                    file={cropFile}
+                    uploading={avatarUploading}
+                    onCancel={() => {
+                        if (!avatarUploading) setCropFile(null);
+                    }}
+                    onApply={uploadCroppedAvatar}
+                />
+            )}
 
             <Modal
                 open={logoutAllOpen}

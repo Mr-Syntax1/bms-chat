@@ -46,11 +46,13 @@ export async function processAvatarBuffer(buffer, userId) {
   let thumbBuffer;
   try {
     const pipeline = sharp(buffer, { failOn: 'error', limitInputPixels: MAX_INPUT_PIXELS }).rotate();
+    // Client sends the exact square crop chosen by the user, so center-cover
+    // preserves that selection instead of re-guessing a focal point.
     [fullBuffer, thumbBuffer] = await Promise.all([
       pipeline.clone()
         .resize(AVATAR_SIZE, AVATAR_SIZE, {
           fit: 'cover',
-          position: 'attention',
+          position: 'centre',
           withoutEnlargement: true,
         })
         .webp({ quality: 82, effort: 4 })
@@ -58,7 +60,7 @@ export async function processAvatarBuffer(buffer, userId) {
       pipeline.clone()
         .resize(AVATAR_THUMB_SIZE, AVATAR_THUMB_SIZE, {
           fit: 'cover',
-          position: 'attention',
+          position: 'centre',
           withoutEnlargement: true,
         })
         .webp({ quality: 45, effort: 3 })

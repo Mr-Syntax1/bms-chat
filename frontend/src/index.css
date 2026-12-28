@@ -1833,10 +1833,10 @@ body {
    =========================================================================== */
 :root {
   --app-bg-gradient:
-    radial-gradient(circle at 20% 20%, rgba(99, 102, 241, 0.22) 0%, transparent 45%),
-    radial-gradient(circle at 80% 10%, rgba(217, 70, 239, 0.20) 0%, transparent 45%),
-    radial-gradient(circle at 50% 90%, rgba(6, 182, 212, 0.18) 0%, transparent 50%),
-    linear-gradient(135deg, #0a0a1a 0%, #0f0f23 50%, #1a0b2e 100%);
+    radial-gradient(60% 55% at 18% 18%, rgba(124, 92, 255, 0.32) 0%, transparent 62%),
+    radial-gradient(55% 50% at 82% 12%, rgba(217, 70, 239, 0.22) 0%, transparent 60%),
+    radial-gradient(70% 65% at 55% 95%, rgba(34, 211, 238, 0.16) 0%, transparent 65%),
+    linear-gradient(140deg, #070a1a 0%, #0d1028 48%, #1b1236 100%);
   --app-bg-pattern: none;
   --app-bg-tile-size: 300px;
   --app-bg-pattern-opacity: 0.15;
@@ -2035,5 +2035,150 @@ body::before {
 @media (prefers-reduced-motion: reduce) {
   .video-message-card:hover .video-message-play {
     transform: none;
+  }
+}
+/* ===========================================================================
+   Phase 2 - Avatar crop editor
+   =========================================================================== */
+@keyframes avatar-editor-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes avatar-editor-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.avatar-editor-panel {
+  animation: avatar-editor-panel-in 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.avatar-editor-backdrop {
+  animation: avatar-editor-backdrop-in 200ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .avatar-editor-panel,
+  .avatar-editor-backdrop {
+    animation: none;
+  }
+}
+
+/* ===========================================================================
+   Phase 3 - premium video message poster, fallback and custom controls
+   =========================================================================== */
+.video-message-poster {
+  transition: transform 260ms ease;
+}
+
+.video-message-card:hover .video-message-poster {
+  transform: scale(1.025);
+}
+
+.video-message-fallback {
+  background:
+    radial-gradient(70% 60% at 24% 24%, rgba(99, 102, 241, 0.28), transparent 62%),
+    radial-gradient(60% 55% at 82% 78%, rgba(217, 70, 239, 0.18), transparent 60%),
+    linear-gradient(145deg, #0c0d16 0%, #151329 55%, #1d1733 100%);
+}
+
+.video-message-fallback-grid {
+  opacity: 0.08;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.9) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+.video-message-poster-skeleton {
+  background: linear-gradient(110deg, rgba(255, 255, 255, 0.03) 20%, rgba(255, 255, 255, 0.10) 40%, rgba(255, 255, 255, 0.03) 60%);
+  background-size: 200% 100%;
+  animation: shimmer 1.8s linear infinite;
+}
+
+.video-message-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 16px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.video-message-range:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.video-message-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: linear-gradient(to right, #fff var(--video-progress, 0%), rgba(255, 255, 255, 0.28) var(--video-progress, 0%));
+}
+
+.video-message-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  margin-top: -4px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+
+.video-message-range::-moz-range-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.video-message-range::-moz-range-progress {
+  height: 4px;
+  border-radius: 9999px;
+  background: #fff;
+}
+
+.video-message-range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .video-message-card:hover .video-message-poster {
+    transform: none;
+  }
+
+  .video-message-poster-skeleton {
+    animation: none;
+  }
+}
+
+/* ===========================================================================
+   Phase 4 - Discord-style message loading skeletons
+   =========================================================================== */
+.msg-skeleton-shimmer {
+  background: linear-gradient(
+    100deg,
+    rgba(255, 255, 255, 0.035) 20%,
+    rgba(255, 255, 255, 0.09) 40%,
+    rgba(255, 255, 255, 0.035) 60%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .msg-skeleton-shimmer {
+    animation: none;
+    background: rgba(255, 255, 255, 0.05);
   }
 }

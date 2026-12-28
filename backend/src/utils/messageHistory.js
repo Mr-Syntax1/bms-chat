@@ -40,6 +40,8 @@ export async function serializeMessageDocs(history = [], roomName) {
       fileName: m.fileName,
       fileType: m.fileType,
       fileSize: m.fileSize,
+      thumbnailUrl: m.thumbnailUrl || null,
+      videoDuration: m.videoDuration ?? null,
       createdAt: m.createdAt,
       time: new Date(m.createdAt).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }),
       readBy: m.readBy || [],
@@ -63,7 +65,8 @@ export async function serializeMessageDocs(history = [], roomName) {
     };
   });
 
-  return addFileAccessUrls(formattedHistory);
+  const withFileUrls = await addFileAccessUrls(formattedHistory, 'fileUrl');
+  return addFileAccessUrls(withFileUrls, 'thumbnailUrl');
 }
 
 /**

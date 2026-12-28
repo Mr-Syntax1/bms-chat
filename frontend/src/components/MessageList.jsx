@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useCallback, useState, useMemo } from 'react';
 import { sileo } from 'sileo';
 import MessageBubble from './MessageBubble';
+import MessageListSkeleton from './MessageListSkeleton';
 import { BUBBLE_MENU_ICONS, QUICK_REACTIONS, FULL_REACTIONS } from '../lib/bubbleMenuIcons.jsx';
 import ContextMenu from './ContextMenu';
 import { animateWillChange, clearWillChange } from '../lib/willChange';
@@ -70,22 +71,6 @@ function OlderMessagesLoader({ label = 'در حال بارگذاری پیام‌
         </span>
         {label}
       </span>
-    </div>
-  );
-}
-
-function MessageListSkeleton() {
-  return (
-    <div className="flex flex-col gap-4 py-3 animate-fade-in" aria-hidden="true">
-      {[68, 42, 76, 54, 60, 38].map((w, i) => (
-        <div key={i} className={`flex gap-2 ${i % 2 === 0 ? 'justify-start' : 'justify-end'}`}>
-          {i % 2 === 0 && <div className="h-10 w-10 shrink-0 rounded-full bg-white/[0.05] animate-pulse-soft" />}
-          <div
-            className="h-11 rounded-2xl bg-white/[0.055] animate-pulse-soft"
-            style={{ width: `${w}%`, maxWidth: '420px', animationDelay: `${i * 90}ms` }}
-          />
-        </div>
-      ))}
     </div>
   );
 }
@@ -416,7 +401,11 @@ export default function MessageList({
         className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 sm:p-4 space-y-3 bg-surface-900/30 scrollbar-thin lg:px-8 xl:px-12"
         style={{ WebkitOverflowScrolling: 'touch' }}
       >
-        {loadingMessages && messages.length === 0 && <MessageListSkeleton />}
+        {loadingMessages && messages.length === 0 && (
+          <div className="h-full animate-fade-in">
+            <MessageListSkeleton />
+          </div>
+        )}
 
         {!loadingMessages && messages.length > 0 && (
           <div className="pt-1">

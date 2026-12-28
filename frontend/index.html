@@ -17,6 +17,26 @@
         <meta name="twitter:description" content="با دوستان خود در اتاق‌های عمومی و خصوصی چت کنید.">
         <meta name="twitter:image" content="/NeonPurpleBMSCosmicWelcomeBanner.webp">
         <title>BMS Chat — چت امن و سریع</title>
+        <!-- Apply cached user background before first paint to avoid a default-theme flash -->
+        <script>
+      (function () {
+        try {
+          var raw = localStorage.getItem('bms.background.v1');
+          if (!raw) return;
+          var data = JSON.parse(raw);
+          if (!data || typeof data !== 'object') return;
+          var root = document.documentElement;
+          if (data.gradientCss) root.style.setProperty('--app-bg-gradient', data.gradientCss);
+          if (data.patternDataUri) root.style.setProperty('--app-bg-pattern', data.patternDataUri);
+          if (data.tileSize) root.style.setProperty('--app-bg-tile-size', data.tileSize);
+          if (data.opacity != null) root.style.setProperty('--app-bg-pattern-opacity', String(data.opacity));
+          if (data.backgroundGradient) root.dataset.bgGradient = data.backgroundGradient;
+          if (data.backgroundPattern) root.dataset.bgPattern = data.backgroundPattern;
+        } catch (_) {
+          /* ignore unavailable storage or malformed cache */
+        }
+      })();
+        </script>
         <!-- Preload font -->
         <link
             rel="preload"
