@@ -1,15 +1,14 @@
 import { Upload } from '../models/Upload.js';
+import {
+  getStorageBaseUrl,
+  extractStorageKey,
+} from './storageService.js';
 
 /**
  * آدرس پایه‌ی عمومی فایل‌ها؛ دقیقاً همان چیزی که presign به کلاینت می‌دهد.
- * مثال: https://s3.example.com/bucket-name
+ * مثال: https://s3.dbbyte.com/bucket-name
  */
-export function getStorageBaseUrl() {
-  const endpoint = String(process.env.S3_ENDPOINT || '').replace(/\/+$/, '');
-  const bucket = String(process.env.S3_BUCKET_NAME || '').replace(/^\/+|\/+$/g, '');
-  if (!endpoint || !bucket) return '';
-  return `${endpoint}/${bucket}`;
-}
+export { getStorageBaseUrl };
 
 /**
  * بررسی می‌کند fileUrl واقعاً از presign همین سرور آمده باشد:
@@ -35,8 +34,8 @@ export async function isValidFileUrl({ fileUrl, userId, room }) {
     return { valid: false, error: 'لینک فایل باید از ذخیره‌سازی این سرور باشد' };
   }
 
-  const key = fileUrl.slice(base.length + 1);
-  if (!key || key.includes('..') || key.includes('\\') || key.includes('\0')) {
+  const key = extractStorageKey(fileUrl, base);
+  if (!key) {
     return { valid: false, error: 'مسیر فایل نامعتبر است' };
   }
 

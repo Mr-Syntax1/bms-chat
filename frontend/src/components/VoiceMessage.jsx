@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { useFileAccessUrl } from '../hooks/useFileAccessUrl';
 
 const BAR_COUNT = 34;
 const SPEEDS = [1, 1.5, 2];
@@ -88,6 +89,7 @@ export default function VoiceMessage({ msg, isMine, size }) {
   const [duration, setDuration] = useState(msg.duration || 0);
   const [speedIndex, setSpeedIndex] = useState(0);
   const [dragProgress, setDragProgress] = useState(null);
+  const { url: audioUrl, onError: onAudioError } = useFileAccessUrl(msg);
 
   const bars = useMemo(() => generateBars(msg.fileUrl || msg.id || 'voice', BAR_COUNT), [msg.fileUrl, msg.id]);
 
@@ -241,7 +243,7 @@ export default function VoiceMessage({ msg, isMine, size }) {
     >
       <audio
         ref={audioRef}
-        src={msg.fileUrl}
+        src={audioUrl}
         preload="metadata"
         onLoadStart={() => setLoading(true)}
         onLoadedMetadata={handleLoadedMetadata}
@@ -265,9 +267,15 @@ export default function VoiceMessage({ msg, isMine, size }) {
           if (audioRef.current) audioRef.current.currentTime = 0;
         }}
         onError={() => {
-          setError(true);
-          setLoading(false);
-          setPlaying(false);
+          if (error) return;
+          setLoading(true);
+          onAudioError().then((recovered) => {
+            if (!recovered) {
+              setError(true);
+              setLoading(false);
+              setPlaying(false);
+            }
+          });
         }}
       />
 

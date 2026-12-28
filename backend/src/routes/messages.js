@@ -9,6 +9,11 @@ import { avatarUrlForIndex, resolveAvatarIndex } from '../utils/avatarUrl.js';
 import { auth, requireMessageAccess, requireRoomAdmin, requireRoomMember } from '../middleware/auth.js';
 import { sanitizeStringFields } from '../middleware/sanitize.js';
 import { isValidFileUrl } from '../services/uploadValidator.js';
+import {
+  addFileAccessUrl,
+  deleteFileForMessage,
+  markUploadCompleted,
+} from '../services/fileLifecycle.js';
 
 export const messagesRouter = express.Router();
 
@@ -124,6 +129,10 @@ messagesRouter.post('/send', sanitizeStringFields(['room']), async (req, res) =>
       replyTo: replied ? safeReplyTo : null,
     });
 
+    if (finalFileKey) {
+      await markUploadCompleted(finalFileKey);
+    }
+
     const replyPreview = replied ? {
       id: replied._id.toString(),
       text: replied.text,
@@ -132,7 +141,7 @@ messagesRouter.post('/send', sanitizeStringFields(['room']), async (req, res) =>
       fileName: replied.fileName,
     } : null;
 
-    const message = {
+    const message = await addFileAccessUrl({
       id: saved._id.toString(), text: saved.text, sender: saved.sender,
       senderId: saved.senderId.toString(), type: saved.type, fileUrl: saved.fileUrl,
       fileName: saved.fileName, fileType: saved.fileType, fileSize: saved.fileSize,
@@ -143,7 +152,7 @@ messagesRouter.post('/send', sanitizeStringFields(['room']), async (req, res) =>
       replyTo: saved.replyTo || null,
       replyPreview,
       reactions: [],
-    };
+    });
 
     const channelName = getChannelName(room);
     await ably.channels.get(channelName).publish('new-message', message);
@@ -214,14 +223,14 @@ messagesRouter.post('/edit', requireMessageAccess, async (req, res) => {
     message.text = safeText;
     await message.save();
 
-    const editedMessage = {
+    const editedMessage = await addFileAccessUrl({
       id: message._id.toString(), text: message.text, sender: message.sender,
       senderId: message.senderId.toString(), type: message.type, fileUrl: message.fileUrl,
       fileName: message.fileName, fileType: message.fileType, fileSize: message.fileSize,
       room: message.room, createdAt: message.createdAt.toISOString(),
       time: new Date(message.createdAt).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }),
       readBy: message.readBy || [],
-    };
+    });
 
     const channelName = getChannelName(message.room);
     await ably.channels.get(channelName).publish('message-edited', editedMessage);
@@ -245,6 +254,8 @@ messagesRouter.post('/delete', requireMessageAccess, async (req, res) => {
       message.isDeletedForEveryone = true;
       message.deletedAt = new Date();
       await message.save();
+
+      await deleteFileForMessage(message);
 
       const channelName = getChannelName(message.room);
       await ably.channels.get(channelName).publish('message-deleted', { messageId, deleteForEveryone: true });

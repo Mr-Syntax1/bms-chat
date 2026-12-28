@@ -1308,6 +1308,7 @@ export function useChat() {
         type: payload.type || 'text',
         ...(payload.fileUrl && {
           fileUrl: payload.fileUrl,
+          fileAccessUrl: payload.fileAccessUrl,
           fileName: payload.fileName,
           fileType: payload.fileType,
           fileSize: payload.fileSize,

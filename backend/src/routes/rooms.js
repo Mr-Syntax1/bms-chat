@@ -12,6 +12,10 @@ import {
   getInviteError,
 } from '../utils/invite.js';
 import { getMemberId, memberFilter } from '../utils/roomMembers.js';
+import {
+  addFileAccessUrls,
+  deleteFilesForMessages,
+} from '../services/fileLifecycle.js';
 
 export const roomsRouter = express.Router();
 
@@ -381,7 +385,8 @@ roomsRouter.post('/join', authMiddleware, sanitizeStringFields(['roomName']), as
       role: room.memberRole(req.userId),
     };
 
-    res.json({ success: true, room: formattedRoom, history: formattedHistory });
+    const historyWithAccess = await addFileAccessUrls(formattedHistory);
+    res.json({ success: true, room: formattedRoom, history: historyWithAccess });
   } catch (err) {
     console.error('Join room error:', err);
     res.status(500).json({ error: 'خطای سرور' });
@@ -423,8 +428,17 @@ roomsRouter.post('/delete', authMiddleware, sanitizeStringFields(['roomName']), 
       return res.status(403).json({ error: 'فقط سازنده می‌تواند اتاق را حذف کند.' });
     }
 
+    const fileMessages = await Message.find({
+      room: roomName,
+      $or: [
+        { fileKey: { $nin: [null, ''] } },
+        { fileUrl: { $nin: [null, ''] } },
+      ],
+    }).select('fileKey fileUrl').lean();
+
     await Message.deleteMany({ room: roomName });
     await Room.deleteOne({ name: roomName });
+    await deleteFilesForMessages(fileMessages);
     res.json({ success: true });
   } catch (err) {
     console.error('Delete room error:', err);
@@ -899,10 +913,11 @@ roomsRouter.post('/open-dm', authMiddleware, async (req, res) => {
       avatarIndex: targetAvatarIndex,
     };
 
+    const historyWithAccess = await addFileAccessUrls(formattedHistory);
     res.json({
       success: true,
       room: formattedRoom,
-      history: formattedHistory,
+      history: historyWithAccess,
       targetUser: { id: targetDbId, username: targetUsername, avatarIndex: targetAvatarIndex, isOnline: false },
     });
   } catch (err) {

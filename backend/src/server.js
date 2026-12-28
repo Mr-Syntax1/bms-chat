@@ -31,6 +31,7 @@ import { livekitRouter } from './routes/livekit.js';
 import { turnCredentialsRouter } from './routes/turnCredentials.js';
 import { placementsRouter } from './routes/placements.js';
 import { pushRouter } from './routes/push.js';
+import { startUploadCleanupScheduler } from './services/fileLifecycle.js';
 
 
 dotenv.config();
@@ -83,6 +84,7 @@ app.use('/api/push/subscribe', pushLimiter);
 app.use('/api/calls/game', gameActionLimiter);
 app.use('/api/placements', gameActionLimiter);
 app.use('/upload/presign', uploadLimiter);
+app.use('/upload/abort', uploadLimiter);
 
 app.use('/auth', authRouter);
 app.use('/upload', uploadRouter);
@@ -114,6 +116,11 @@ async function start() {
     await migrateLegacyRoomMembers();
   } catch (err) {
     console.error('[Migration] Room members migration failed:', err.message);
+  }
+  try {
+    startUploadCleanupScheduler();
+  } catch (err) {
+    console.error('[Storage] cleanup scheduler failed:', err.message);
   }
   const PORT = process.env.PORT || 3000;
   app.listen(PORT, '0.0.0.0', () => {

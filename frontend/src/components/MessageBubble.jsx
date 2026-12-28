@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import Avatar from './Avatar';
 import { useNavigate } from 'react-router-dom';
 import VoiceMessage from './VoiceMessage';
+import { useFileAccessUrl } from '../hooks/useFileAccessUrl';
 
 function formatBytes(bytes) {
   if (bytes === 0) return '0 Bytes';
@@ -23,6 +24,7 @@ function getFileIcon(fileType, fileName) {
 }
 
 function FilePreview({ msg, isMine, onImageClick }) {
+  const { url, prefetch, onError } = useFileAccessUrl(msg);
   const isImage = msg.fileType?.startsWith('image/');
   const isAudio = msg.fileType?.startsWith('audio/') || msg.fileName?.endsWith('.webm');
   const icon = getFileIcon(msg.fileType, msg.fileName);
@@ -37,15 +39,16 @@ function FilePreview({ msg, isMine, onImageClick }) {
       <div className="block">
         <button
           type="button"
-          onClick={() => onImageClick?.({ src: msg.fileUrl, alt: msg.fileName || 'Image' })}
+          onClick={() => onImageClick?.({ src: url, alt: msg.fileName || 'Image' })}
           className="block cursor-zoom-in focus:outline-none focus:ring-2 focus:ring-primary-500 rounded-xl"
           aria-label="مشاهده تصویر"
         >
           <img
-            src={msg.fileUrl}
+            src={url}
             alt={msg.fileName || 'Image'}
             className="max-w-xs max-h-64 rounded-xl object-cover shadow-md transition-transform hover:scale-[1.02]"
             loading="lazy"
+            onError={onError}
           />
         </button>
         <div className="flex items-center gap-2 mt-2 px-1 text-xs opacity-70">
@@ -72,9 +75,11 @@ function FilePreview({ msg, isMine, onImageClick }) {
 
   return (
     <a
-      href={msg.fileUrl}
+      href={url}
       target="_blank"
       rel="noopener noreferrer"
+      onPointerEnter={prefetch}
+      onFocus={prefetch}
       className={`flex items-center gap-3 p-3 rounded-xl border ${isMine
         ? 'border-primary-800 bg-primary-900/30 text-white'
         : 'border-surface-700 bg-surface-800 text-surface-50'

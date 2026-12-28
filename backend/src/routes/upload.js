@@ -2,10 +2,19 @@ import express from 'express';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import mongoose from 'mongoose';
-import { PutObjectCommand } from '@aws-sdk/client-s3';
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import { s3Client, BUCKET_NAME } from '../config/s3.js';
-import { getStorageBaseUrl } from '../services/uploadValidator.js';
+import {
+  isStorageConfigured,
+  buildStorageUrl,
+  createUploadUrl,
+  createDownloadUrl,
+  extractStorageKey,
+  headStorageObject,
+} from '../services/storageService.js';
+import {
+  canUserAccessUpload,
+  deleteFileIfUnreferenced,
+  maybeCleanupStaleUploads,
+} from '../services/fileLifecycle.js';
 import { auth } from '../middleware/auth.js';
 import { Room } from '../models/Room.js';
 import { Upload } from '../models/Upload.js';
@@ -21,12 +30,12 @@ const MB = 1024 * 1024;
 const ALLOWED_MIME_TYPES = new Set([
   // تصویر
   'image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif',
-  'image/heic', 'image/heif',
+  'image/avif', 'image/svg+xml',
   // ویدیو
   'video/mp4', 'video/webm', 'video/quicktime',
   // صدا
   'audio/mpeg', 'audio/ogg', 'audio/wav', 'audio/webm', 'audio/mp4',
-  'audio/x-m4a', 'audio/m4a', 'audio/aac',
+  'audio/x-m4a', 'audio/m4a', 'audio/aac', 'audio/opus', 'audio/flac',
   // سند
   'application/pdf',
   'application/msword',
@@ -54,8 +63,8 @@ const MIME_EXT = {
   'image/png': 'png',
   'image/webp': 'webp',
   'image/gif': 'gif',
-  'image/heic': 'heic',
-  'image/heif': 'heif',
+  'image/avif': 'avif',
+  'image/svg+xml': 'svg',
   'video/mp4': 'mp4',
   'video/webm': 'webm',
   'video/quicktime': 'mov',
@@ -67,6 +76,8 @@ const MIME_EXT = {
   'audio/x-m4a': 'm4a',
   'audio/m4a': 'm4a',
   'audio/aac': 'aac',
+  'audio/opus': 'opus',
+  'audio/flac': 'flac',
   'application/pdf': 'pdf',
   'application/msword': 'doc',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
@@ -141,10 +152,11 @@ uploadRouter.post('/presign', auth, async (req, res) => {
       return res.status(403).json({ error: 'عضو این اتاق نیستید.' });
     }
 
-    const storageBase = getStorageBaseUrl();
-    if (!storageBase) {
+    if (!isStorageConfigured()) {
       return res.status(503).json({ error: 'ذخیره‌سازی فایل پیکربندی نشده است.' });
     }
+
+    maybeCleanupStaleUploads();
 
     // ۳) سهمیه‌ی کاربر
     const startOfDay = new Date();
@@ -168,18 +180,11 @@ uploadRouter.post('/presign', auth, async (req, res) => {
     const unique = crypto.randomBytes(8).toString('hex');
     const key = `uploads/${room._id.toString()}/${userId}_${Date.now()}_${unique}.${ext}`;
 
-    const command = new PutObjectCommand({
-      Bucket: BUCKET_NAME,
-      Key: key,
-      ContentType: mime,
-      ContentLength: size,
-    });
-
-    const uploadUrl = await getSignedUrl(s3Client, command, {
-      expiresIn: 600,
-      signableHeaders: new Set(['content-type', 'content-length']),
-    });
-    const publicUrl = `${storageBase}/${key}`;
+    const [{ uploadUrl, headers }, { url: fileAccessUrl }] = await Promise.all([
+      createUploadUrl({ key, mimeType: mime, fileSize: size }),
+      createDownloadUrl({ key }),
+    ]);
+    const publicUrl = buildStorageUrl(key);
 
     await Upload.create({
       userId,
@@ -197,7 +202,9 @@ uploadRouter.post('/presign', auth, async (req, res) => {
     return res.json({
       uploadUrl,
       presignUrl: uploadUrl,
+      headers,
       publicUrl,
+      fileAccessUrl,
       key,
     });
   } catch (err) {
@@ -216,17 +223,108 @@ uploadRouter.post('/complete', auth, async (req, res) => {
     if (typeof key !== 'string' || !key.trim()) {
       return res.status(400).json({ error: 'key الزامی است.' });
     }
+    const trimmedKey = key.trim();
 
-    const upload = await Upload.findOne({ key: key.trim(), userId: req.userId });
+    const upload = await Upload.findOne({ key: trimmedKey, userId: req.userId });
     if (!upload) return res.status(404).json({ error: 'آپلود پیدا نشد.' });
+
+    if (!isStorageConfigured()) {
+      return res.status(503).json({ error: 'ذخیره‌سازی فایل پیکربندی نشده است.' });
+    }
+
+    const head = await headStorageObject(trimmedKey);
+    if (!head) {
+      return res.status(404).json({ error: 'فایل در ذخیره‌سازی پیدا نشد.' });
+    }
+    if (
+      upload.fileSize != null
+      && head.contentLength != null
+      && Number(head.contentLength) !== Number(upload.fileSize)
+    ) {
+      return res.status(400).json({ error: 'حجم فایل آپلودشده با درخواست هم‌خوانی ندارد.' });
+    }
 
     upload.status = 'completed';
     upload.completedAt = new Date();
     await upload.save();
 
-    return res.json({ success: true });
+    const { url: fileAccessUrl } = await createDownloadUrl({ key: trimmedKey });
+    return res.json({ success: true, fileAccessUrl });
   } catch (err) {
     console.error('[Upload] complete error:', err);
     return res.status(500).json({ error: 'خطای سرور' });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// POST /upload/abort
+// body: { key }
+// Best-effort cleanup when the browser's direct PUT fails.
+// ---------------------------------------------------------------------------
+uploadRouter.post('/abort', auth, async (req, res) => {
+  try {
+    const { key } = req.body || {};
+    if (typeof key !== 'string' || !key.trim()) {
+      return res.status(400).json({ error: 'key الزامی است.' });
+    }
+
+    const upload = await Upload.findOne({ key: key.trim(), userId: req.userId }).lean();
+    if (!upload) return res.status(404).json({ error: 'آپلود پیدا نشد.' });
+
+    const result = await deleteFileIfUnreferenced({
+      key: upload.key,
+      fileUrl: null,
+    });
+    if (result.skipped) {
+      return res.status(409).json({ error: 'این فایل به پیامی متصل شده و قابل حذف نیست.' });
+    }
+    if (!result.deleted) {
+      return res.status(502).json({ error: 'حذف فایل ناموفق بود. بعداً دوباره تلاش می‌شود.' });
+    }
+
+    return res.json({ success: true });
+  } catch (err) {
+    console.error('[Upload] abort error:', err);
+    return res.status(500).json({ error: 'خطای سرور' });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// POST /upload/download-url
+// body: { fileUrl | key }
+// Returns a short-lived signed GET URL after authorization.
+// ---------------------------------------------------------------------------
+uploadRouter.post('/download-url', auth, async (req, res) => {
+  try {
+    const { fileUrl, key: rawKey } = req.body || {};
+    let key = typeof rawKey === 'string' ? rawKey.trim() : '';
+    if (!key && typeof fileUrl === 'string') {
+      key = extractStorageKey(fileUrl) || '';
+    }
+    if (!key) {
+      return res.status(400).json({ error: 'لینک یا کلید فایل نامعتبر است.' });
+    }
+
+    if (!isStorageConfigured()) {
+      return res.status(503).json({ error: 'ذخیره‌سازی فایل پیکربندی نشده است.' });
+    }
+
+    const upload = await Upload.findOne({ key }).lean();
+    if (!upload) return res.status(404).json({ error: 'فایل پیدا نشد.' });
+
+    const allowed = await canUserAccessUpload(upload, req.userId);
+    if (!allowed) {
+      return res.status(403).json({ error: 'شما به این فایل دسترسی ندارید.' });
+    }
+
+    const { url, expiresIn } = await createDownloadUrl({ key });
+    return res.json({
+      url,
+      expiresIn,
+      expiresAt: new Date(Date.now() + expiresIn * 1000).toISOString(),
+    });
+  } catch (err) {
+    console.error('[Upload] download-url error:', err);
+    return res.status(500).json({ error: 'خطا در ساخت لینک دانلود' });
   }
 });

@@ -248,27 +248,60 @@ export default function ChatInput({ onSend, onTyping, room = null }) {
       );
     }
     if (!presignRes.ok) throw new Error('خطا در ارتباط با سرور');
-    const { uploadUrl, headers, publicUrl, key } = await presignRes.json();
+    const {
+      uploadUrl,
+      headers,
+      publicUrl,
+      fileAccessUrl: initialFileAccessUrl,
+      key,
+    } = await presignRes.json();
     if (!uploadUrl) throw new Error('لینک آپلود دریافت نشد');
 
-    const uploadRes = await fetch(uploadUrl, {
-      method: 'PUT',
-      body: blobOrFile,
-      headers: headers || { 'Content-Type': mimeType },
-    });
-    if (!uploadRes.ok) throw new Error('آپلود ناموفق بود');
-
-    // ثبت تکمیل آپلود (best-effort؛ اگر شکست بخورد پیام‌رسانی متوقف نمی‌شود)
-    if (key) {
-      fetch(`${API_URL}/upload/complete`, {
+    const abortUpload = () => {
+      if (!key) return;
+      fetch(`${API_URL}/upload/abort`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...authHeader() },
         credentials: 'include',
         body: JSON.stringify({ key }),
       }).catch(() => {});
+    };
+
+    let uploadRes;
+    try {
+      uploadRes = await fetch(uploadUrl, {
+        method: 'PUT',
+        body: blobOrFile,
+        headers: headers || { 'Content-Type': mimeType },
+      });
+    } catch {
+      abortUpload();
+      throw new Error('آپلود ناموفق بود');
+    }
+    if (!uploadRes.ok) {
+      abortUpload();
+      throw new Error('آپلود ناموفق بود');
     }
 
-    return publicUrl;
+    let fileAccessUrl = initialFileAccessUrl || null;
+    if (key) {
+      try {
+        const completeRes = await fetch(`${API_URL}/upload/complete`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...authHeader() },
+          credentials: 'include',
+          body: JSON.stringify({ key }),
+        });
+        if (completeRes.ok) {
+          const data = await completeRes.json().catch(() => ({}));
+          if (data?.fileAccessUrl) fileAccessUrl = data.fileAccessUrl;
+        }
+      } catch {
+        /* best-effort completion; message send still validates the pending record */
+      }
+    }
+
+    return { publicUrl, fileAccessUrl };
   };
 
   const uploadFile = async (file) => {
@@ -279,10 +312,11 @@ export default function ChatInput({ onSend, onTyping, room = null }) {
     setIsUploading(true);
     setUploadLabel(file.name);
     try {
-      const publicUrl = await presignAndUpload(file, file.name, file.type);
+      const { publicUrl, fileAccessUrl } = await presignAndUpload(file, file.name, file.type);
       onSend({
         type: 'file',
         fileUrl: publicUrl,
+        fileAccessUrl,
         fileName: file.name,
         fileType: file.type,
         fileSize: file.size,
@@ -385,10 +419,11 @@ export default function ChatInput({ onSend, onTyping, room = null }) {
       const baseType = type.split(';')[0];
       const ext = baseType.includes('mp4') ? 'm4a' : baseType.includes('ogg') ? 'ogg' : 'webm';
       const fileName = `voice-${Date.now()}.${ext}`;
-      const publicUrl = await presignAndUpload(blob, fileName, baseType);
+      const { publicUrl, fileAccessUrl } = await presignAndUpload(blob, fileName, baseType);
       onSend({
         type: 'file',
         fileUrl: publicUrl,
+        fileAccessUrl,
         fileName,
         fileType: baseType,
         fileSize: blob.size,
