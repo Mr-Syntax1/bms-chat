@@ -3,6 +3,11 @@ import {
   GetObjectCommand,
   HeadObjectCommand,
   DeleteObjectCommand,
+  CreateMultipartUploadCommand,
+  UploadPartCommand,
+  ListPartsCommand,
+  CompleteMultipartUploadCommand,
+  AbortMultipartUploadCommand,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import {
@@ -126,6 +131,83 @@ export async function signFileUrls(fileUrls = []) {
     }
   }));
   return new Map(entries);
+}
+
+export async function createMultipartUpload({ key, contentType }) {
+  if (!isValidStorageKey(key)) throw new Error('Invalid storage key');
+  const result = await getS3Client().send(new CreateMultipartUploadCommand({
+    Bucket: getBucketName(),
+    Key: key,
+    ContentType: contentType,
+  }));
+  if (!result.UploadId) throw new Error('Multipart upload id missing');
+  return { uploadId: result.UploadId };
+}
+
+export async function createPartUploadUrl({ key, uploadId, partNumber }) {
+  if (!isValidStorageKey(key)) throw new Error('Invalid storage key');
+  if (!uploadId) throw new Error('Multipart upload id missing');
+  const command = new UploadPartCommand({
+    Bucket: getBucketName(),
+    Key: key,
+    UploadId: uploadId,
+    PartNumber: partNumber,
+  });
+  const url = await getSignedUrl(getS3Client(), command, {
+    expiresIn: UPLOAD_URL_TTL_SECONDS,
+  });
+  return { url, expiresIn: UPLOAD_URL_TTL_SECONDS };
+}
+
+export async function listMultipartParts({ key, uploadId }) {
+  if (!isValidStorageKey(key)) throw new Error('Invalid storage key');
+  if (!uploadId) throw new Error('Multipart upload id missing');
+  const parts = [];
+  let marker;
+  let guard = 0;
+  do {
+    const result = await getS3Client().send(new ListPartsCommand({
+      Bucket: getBucketName(),
+      Key: key,
+      UploadId: uploadId,
+      PartNumberMarker: marker,
+      MaxParts: 1000,
+    }));
+    parts.push(...(result.Parts || []));
+    marker = result.IsTruncated ? result.NextPartNumberMarker : undefined;
+    guard += 1;
+  } while (marker != null && guard < 100);
+  return parts;
+}
+
+export async function completeMultipartUpload({ key, uploadId, parts }) {
+  if (!isValidStorageKey(key)) throw new Error('Invalid storage key');
+  if (!uploadId) throw new Error('Multipart upload id missing');
+  return getS3Client().send(new CompleteMultipartUploadCommand({
+    Bucket: getBucketName(),
+    Key: key,
+    UploadId: uploadId,
+    MultipartUpload: { Parts: parts },
+  }));
+}
+
+export async function abortMultipartUpload({ key, uploadId }) {
+  if (!key || !uploadId) return { aborted: false, skipped: true };
+  if (!isValidStorageKey(key)) throw new Error('Invalid storage key');
+  try {
+    await getS3Client().send(new AbortMultipartUploadCommand({
+      Bucket: getBucketName(),
+      Key: key,
+      UploadId: uploadId,
+    }));
+    return { aborted: true };
+  } catch (err) {
+    const status = err?.$metadata?.httpStatusCode;
+    if (err?.name === 'NoSuchUpload' || err?.name === 'NotFound' || status === 404) {
+      return { aborted: false, missing: true };
+    }
+    throw err;
+  }
 }
 
 export async function putStorageObject({ key, body, contentType }) {

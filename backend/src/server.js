@@ -86,6 +86,8 @@ app.use('/api/placements', gameActionLimiter);
 app.use('/upload/avatar/presign', uploadLimiter);
 app.use('/upload/avatar/complete', uploadLimiter);
 app.use('/upload/presign', uploadLimiter);
+app.use('/upload/multipart/create', uploadLimiter);
+app.use('/upload/multipart/complete', uploadLimiter);
 app.use('/upload/abort', uploadLimiter);
 
 app.use('/auth', authRouter);

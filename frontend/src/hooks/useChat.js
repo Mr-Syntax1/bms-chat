@@ -1075,6 +1075,25 @@ export function useChat() {
     };
   }, []);
 
+  // پیام‌های مدیا پس از پایان آپلود (حتی وقتی در اتاق بوده یا برگشته) بدون
+  // وابستگی به پاسخ optimistic مستقیم در لیست قرار می‌گیرند.
+  useEffect(() => {
+    const onMediaMessageSent = (event) => {
+      const { room, message } = event.detail || {};
+      if (!room || !message) return;
+      if (room !== currentRoomRef.current) return;
+      setMessages((prev) => {
+        if (prev.some((m) => m.id === message.id)) return prev;
+        const next = [...prev, message];
+        return next.length > MAX_MESSAGES ? next.slice(-MAX_MESSAGES) : next;
+      });
+      const senderKey = message.senderId ?? message.userId;
+      if (senderKey != null) clearTypingUser(String(senderKey));
+    };
+    window.addEventListener('bms:message-sent', onMediaMessageSent);
+    return () => window.removeEventListener('bms:message-sent', onMediaMessageSent);
+  }, [clearTypingUser]);
+
   // -------------------------------------------------------------------------
   // اتاق‌ها
   // -------------------------------------------------------------------------

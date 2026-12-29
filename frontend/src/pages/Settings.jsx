@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { sileo } from 'sileo';
-import Avatar from '../components/Avatar';
+import { AvatarWithPreview } from '../components/Avatar';
 import AvatarCropEditor from '../components/AvatarCropEditor';
+import { AVATAR_IMAGES, getAvatarIndex } from '../lib/avatar';
 import { loadUiPrefs, saveUiPrefs } from '../lib/uiPrefs';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { authHeader } from '../lib/authToken';
@@ -25,58 +26,6 @@ const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
 const BIO_MAX = 200;
 const USERNAME_RE = /^\S{3,24}$/;
-
-const AVATAR_IMAGES = [
-    '/avatars/red.webp',
-    '/avatars/orange.webp',
-    '/avatars/yellow.webp',
-    '/avatars/green.webp',
-    '/avatars/teal.webp',
-    '/avatars/blue.webp',
-    '/avatars/indigo.webp',
-    '/avatars/purple.webp',
-    '/avatars/pink.webp',
-    '/avatars/slate.webp',
-];
-
-const AVATAR_COLORS = [
-    '#ef4444', '#f97316', '#eab308', '#22c55e', '#14b8a6',
-    '#3b82f6', '#6366f1', '#a855f7', '#ec4899', '#64748b',
-];
-
-function getAvatarIndex(username) {
-    if (!username) return 5; 
-    let hash = 0;
-    for (let i = 0; i < username.length; i++) {
-        hash = username.charCodeAt(i) + ((hash << 5) - hash);
-    }
-    return Math.abs(hash) % AVATAR_COLORS.length;
-}
-
-function hexToHSL(H) {
-    let r = 0, g = 0, b = 0;
-    if (H.length === 4) {
-        r = "0x" + H[1] + H[1]; g = "0x" + H[2] + H[2]; b = "0x" + H[3] + H[3];
-    } else if (H.length === 7) {
-        r = "0x" + H[1] + H[2]; g = "0x" + H[3] + H[4]; b = "0x" + H[5] + H[6];
-    }
-    r /= 255; g /= 255; b /= 255;
-    let cmin = Math.min(r,g,b), cmax = Math.max(r,g,b), delta = cmax - cmin;
-    let h;
-    let s;
-    let l;
-    if (delta === 0) h = 0;
-    else if (cmax === r) h = ((g - b) / delta) % 6;
-    else if (cmax === g) h = (b - r) / delta + 2;
-    else h = (r - g) / delta + 4;
-    h = Math.round(h * 60);
-    if (h < 0) h += 360;
-    l = (cmax + cmin) / 2;
-    s = delta === 0 ? 0 : delta / (1 - Math.abs(2 * l - 1));
-    s = +(s * 100).toFixed(1);
-    l = +(l * 100).toFixed(1);
-    return { h, s, l };
-}
 
 async function api(path, { method = 'GET', body } = {}) {
     const token = getApiToken();
@@ -789,20 +738,6 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
         }
     };
 
-    const banner = useMemo(() => {
-        const currentIndex = user?.avatarIndex !== undefined && user?.avatarIndex !== null ? user.avatarIndex : getAvatarIndex(user?.username);
-        const baseHex = AVATAR_COLORS[currentIndex];
-        const { h, s, l } = hexToHSL(baseHex);
-
-        return {
-            background: `
-                radial-gradient(120% 140% at 15% 0%, hsla(${h}, ${s}%, ${Math.min(l + 20, 90)}%, 0.85), transparent 60%),
-                radial-gradient(100% 120% at 100% 100%, hsla(${h}, ${s}%, ${Math.max(l - 10, 20)}%, 0.75), transparent 55%),
-                linear-gradient(135deg, hsl(${h}, ${s}%, ${Math.max(l - 30, 15)}%), hsl(${h}, ${s}%, ${Math.max(l - 45, 10)}%))
-            `,
-        };
-    }, [user?.username, user?.avatarIndex]);
-
     const selectedGradientCss = GRADIENT_PRESETS.find(
         (g) => g.id === appearance.backgroundGradient
     )?.css || GRADIENT_PRESETS[0].css;
@@ -830,7 +765,7 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
     return (
         <div className="surface-page h-dvh w-full flex flex-col overflow-hidden">
             <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
-                <div className="relative h-36 sm:h-44 border-b border-white/[0.05]" style={{ background: banner.background }}>
+                <div className="profile-header-banner relative h-36 sm:h-44 border-b border-white/[0.05]">
                     <div className="absolute inset-0 bg-black/35 pointer-events-none" />
                     <div
                         className="absolute inset-0 opacity-[.08] mix-blend-overlay pointer-events-none"
@@ -839,7 +774,7 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
                                 'url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27120%27 height=%27120%27%3E%3Cfilter id=%27n%27%3E%3CfeTurbulence baseFrequency=%27.9%27 numOctaves=%272%27/%3E%3C/filter%3E%3Crect width=%27100%25%27 height=%27100%25%27 filter=%27url(%23n)%27/%3E%3C/svg%3E")',
                         }}
                     />
-                    <div className="absolute inset-x-0 bottom-0 h-12 bg-linear-to-t from-[#08080a] to-transparent pointer-events-none" />
+                    <div className="absolute inset-x-0 bottom-0 h-12 bg-linear-to-t from-[#0a0c14] to-transparent pointer-events-none" />
 
                     <div className="absolute top-3 inset-x-3 sm:top-4 sm:inset-x-4 flex items-center justify-between z-20">
                         <h1 className="text-sm font-bold text-white/90 px-3 py-1.5 rounded-full bg-[#0d0d10]/80 ring-1 ring-white/10">
@@ -863,25 +798,24 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
 
                 <div className="mx-auto w-full max-w-3xl">
                     <div className="relative z-10 px-4 sm:px-6">
-                        <div className="flex items-end gap-3 sm:gap-4 -mt-12 sm:-mt-14">
+                        <div className="flex items-end gap-3 sm:gap-4 -mt-14 sm:-mt-16">
                             <div className="relative shrink-0">
-                                <div className="rounded-full p-[4px] bg-[#08080a] ring-1 ring-white/[0.08]">
-                                    <Avatar
-                                        username={user.username}
-                                        avatarIndex={user.avatarIndex}
-                                        avatarUrl={user.avatarUrl}
-                                        avatarThumbUrl={user.avatarThumbUrl}
-                                        size="xl"
-                                        status="online"
-                                        priority
-                                    />
-                                </div>
+                                    <div className="rounded-full p-[3px] bg-[#0a0c14]">
+                                        <AvatarWithPreview
+                                            username={user.username}
+                                            avatarIndex={user.avatarIndex}
+                                            avatarUrl={user.avatarUrl}
+                                            avatarThumbUrl={user.avatarThumbUrl}
+                                            size="2xl"
+                                            status="online"
+                                            priority
+                                            initialZoom={1.7}
+                                            label="مشاهده تصویر پروفایل من"
+                                        />
+                                    </div>
                             </div>
                             <div className="pb-1 flex-1 min-w-0">
                                 <p className="text-xl sm:text-2xl font-extrabold tracking-tight text-surface-50 truncate">{user.username}</p>
-                                <p dir="ltr" className="text-xs font-mono text-surface-500 mt-0.5 text-left truncate">
-                                    {user.email || 'بدون ایمیل'}
-                                </p>
                             </div>
                             <button
                                 onClick={() => navigate('/profile')}
@@ -947,16 +881,18 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
                         <Section icon="sparkles" title="آواتار" description="یک تصویر آماده انتخاب کنید یا از دستگاه خود آپلود کنید">
                             <div className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-lg surface-control p-3">
                                 <div className="flex items-center gap-3 min-w-0 flex-1">
-                                    <div className="relative shrink-0">
-                                        <div className="rounded-full p-[3px] bg-[#0d0d10] ring-1 ring-white/[0.08]">
-                                            <Avatar
-                                                username={user.username}
-                                                avatarIndex={selectedAvatar}
-                                                avatarUrl={avatarChanged ? null : user.avatarUrl}
-                                                avatarThumbUrl={avatarChanged ? null : user.avatarThumbUrl}
-                                                size="md"
-                                            />
-                                        </div>
+                                    <div className="relative shrink-0">              
+                                            <div className="rounded-full p-[2px] bg-[#0a0c14]">
+                                                <AvatarWithPreview
+                                                    username={user.username}
+                                                    avatarIndex={selectedAvatar}
+                                                    avatarUrl={avatarChanged ? null : user.avatarUrl}
+                                                    avatarThumbUrl={avatarChanged ? null : user.avatarThumbUrl}
+                                                    size="lg"
+                                                    initialZoom={1.7}
+                                                    label="مشاهده تصویر آواتار انتخاب‌شده"
+                                                />
+                                            </div>
                                         {avatarUploading && (
                                             <span className="absolute inset-0 grid place-items-center rounded-full bg-black/55">
                                                 <Spinner className="w-4 h-4 text-white" />

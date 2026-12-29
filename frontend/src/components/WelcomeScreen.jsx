@@ -36,12 +36,6 @@ export default function WelcomeScreen({ user, rooms, onSelectRoom, onCreateRoom 
   return (
     <div className="flex-1 flex flex-col items-center justify-center p-8 text-center relative overflow-hidden">
 
-      {/* دکوراسیون پس‌زمینه */}
-      <div className="absolute inset-0 pointer-events-none">
-        <div className="absolute top-1/4 left-1/4 w-64 h-64 bg-primary-500/10 rounded-full blur-3xl animate-blob" />
-        <div className="absolute bottom-1/4 right-1/4 w-64 h-64 bg-accent-500/10 rounded-full blur-3xl animate-blob animation-delay-2000" />
-      </div>
-
       <div className="relative z-10 max-w-md">
 
         {/* لوگوی درخشان */}

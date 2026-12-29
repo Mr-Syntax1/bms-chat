@@ -1,35 +1,15 @@
 import { useState } from 'react';
 import ProgressiveImage from './ProgressiveImage';
-import { resolveAvatarSrc } from '../lib/avatar';
+import ImageLightbox from './ImageLightbox';
+import {
+  AVATAR_COLORS,
+  AVATAR_IMAGES,
+  resolveAvatarSrc,
+  getAvatarIndex,
+  resolveAvatarDisplaySrc,
+} from '../lib/avatar';
 
-const AVATAR_COLORS = [
-  '#ef4444', '#f97316', '#eab308', '#22c55e', '#14b8a6',
-  '#3b82f6', '#6366f1', '#a855f7', '#ec4899', '#64748b',
-];
-
-const AVATAR_IMAGES = [
-  '/avatars/red.webp',
-  '/avatars/orange.webp',
-  '/avatars/yellow.webp',
-  '/avatars/green.webp',
-  '/avatars/teal.webp',
-  '/avatars/blue.webp',
-  '/avatars/indigo.webp',
-  '/avatars/purple.webp',
-  '/avatars/pink.webp',
-  '/avatars/slate.webp',
-];
-
-const AVATAR_PIXELS = { xs: 32, sm: 40, md: 56, lg: 64, xl: 96 };
-
-function getAvatarIndex(username) {
-  if (!username) return 5;
-  let hash = 0;
-  for (let i = 0; i < username.length; i++) {
-    hash = username.charCodeAt(i) + ((hash << 5) - hash);
-  }
-  return Math.abs(hash) % AVATAR_COLORS.length;
-}
+const AVATAR_PIXELS = { xs: 32, sm: 40, md: 56, lg: 64, xl: 96, '2xl': 112, '3xl': 128 };
 
 export default function Avatar({
   username,
@@ -49,6 +29,8 @@ export default function Avatar({
     md: 'w-14 h-14',
     lg: 'w-16 h-16',
     xl: 'w-24 h-24',
+    '2xl': 'w-28 h-28',
+    '3xl': 'w-32 h-32',
   };
 
   const statusSizes = {
@@ -57,6 +39,8 @@ export default function Avatar({
     md: 'w-3.5 h-3.5',
     lg: 'w-4 h-4',
     xl: 'w-5 h-5',
+    '2xl': 'w-6 h-6',
+    '3xl': 'w-7 h-7',
   };
 
   // منطق هوشمند انتخاب ایندکس 
@@ -145,5 +129,79 @@ export default function Avatar({
         />
       )}
     </div>
+  );
+}
+
+export function AvatarWithPreview({
+  username,
+  avatarIndex,
+  avatarUrl,
+  avatarThumbUrl,
+  color,
+  size = 'xl',
+  status,
+  priority = false,
+  initialZoom = 1.25,
+  label,
+  className = '',
+}) {
+  const [open, setOpen] = useState(false);
+  const src = resolveAvatarDisplaySrc({ avatarUrl, avatarIndex, username });
+  const ariaLabel = label || `?????? ????? ??????? ${username || ''}`;
+
+  const openLightbox = () => setOpen(true);
+
+  return (
+    <span className={`relative inline-flex ${className}`}>
+      <span
+        role="button"
+        tabIndex={0}
+        onClick={(event) => {
+          event.stopPropagation();
+          openLightbox();
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            event.stopPropagation();
+            openLightbox();
+          }
+        }}
+        aria-label={ariaLabel}
+        title={ariaLabel}
+        className="group relative inline-flex cursor-zoom-in rounded-full bg-surface-900/80 p-1 ring-1 ring-white/10 shadow-lg shadow-black/25 outline-none transition-colors duration-200 hover:ring-white/25 focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a0c14]"
+      >
+        <Avatar
+          username={username}
+          avatarIndex={avatarIndex}
+          avatarUrl={avatarUrl}
+          avatarThumbUrl={avatarThumbUrl}
+          color={color}
+          size={size}
+          status={status}
+          priority={priority}
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-0.5 right-0.5 grid h-6 w-6 place-items-center rounded-full bg-surface-900/95 text-white/90 ring-1 ring-white/20 shadow-md transition-colors duration-200 group-hover:bg-black group-hover:text-white"
+        >
+          <svg className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+            <circle cx="11" cy="11" r="7" />
+            <path strokeLinecap="round" d="M20 20l-3.5-3.5M11 8v6M8 11h6" />
+          </svg>
+        </span>
+      </span>
+
+      {open && (
+        <ImageLightbox
+          src={src}
+          alt={`?????? ${username || ''}`}
+          downloadName={`${username || 'avatar'}-avatar.webp`}
+          initialZoom={initialZoom}
+          withCredentials={Boolean(avatarUrl)}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </span>
   );
 }

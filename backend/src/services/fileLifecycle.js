@@ -7,6 +7,7 @@ import {
   extractStorageKey,
   resolveStorageLocation,
   signFileUrls,
+  abortMultipartUpload,
 } from './storageService.js';
 
 const PENDING_UPLOAD_TTL_MS = 24 * 60 * 60 * 1000;
@@ -178,6 +179,17 @@ export async function cleanupStaleUploads() {
     if (referenced) {
       await markUploadCompleted(upload.key);
       continue;
+    }
+    if (upload.multipartUploadId) {
+      await abortMultipartUpload({
+        key: upload.key,
+        uploadId: upload.multipartUploadId,
+      }).catch((err) => {
+        console.warn('[Storage] abort multipart cleanup failed:', {
+          key: upload.key,
+          message: err?.message,
+        });
+      });
     }
     await deleteFileByKey(upload.key);
   }

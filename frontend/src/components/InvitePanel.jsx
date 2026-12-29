@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useNavigate } from 'react-router-dom';
 import { sileo } from 'sileo';
+import Avatar from './Avatar';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import {
   CopyIcon,
@@ -14,9 +16,9 @@ import {
 } from './icons';
 
 const EXPIRY_OPTIONS = [
-  { value: '24h', label: '۲۴ ساعت' },
-  { value: '7d', label: '۷ روز' },
-  { value: '30d', label: '۳۰ روز' },
+  { value: '24h', label: '۱ روزه' },
+  { value: '7d', label: '۷ روزه' },
+  { value: '30d', label: '۳۰ روزه' },
   { value: 'never', label: 'بدون انقضا' },
 ];
 
@@ -27,7 +29,12 @@ const MAX_USES_OPTIONS = [
   { value: 0, label: 'نامحدود' },
 ];
 
-const selectClass = 'w-full bg-surface-900/60 border border-white/10 text-surface-100 rounded-xl px-4 py-3 text-[16px] focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none cursor-pointer';
+const selectClass =
+  'h-11 w-full rounded-xl surface-control px-3.5 text-[16px] text-surface-100 outline-none transition focus:border-primary-500/60 focus:ring-2 focus:ring-primary-500/20 cursor-pointer disabled:opacity-50';
+
+function Spinner() {
+  return <span className="inline-block h-4 w-4 rounded-full border-2 border-current border-t-transparent animate-spin opacity-80" />;
+}
 
 function formatExpiry(value) {
   if (!value) return 'بدون انقضا';
@@ -49,29 +56,31 @@ function formatJoined(value) {
   return date.toLocaleDateString('fa-IR', { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
+function copyText(text) {
+  if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(text);
+  const el = document.createElement('textarea');
+  el.value = text;
+  el.setAttribute('readonly', '');
+  el.style.position = 'absolute';
+  el.style.left = '-9999px';
+  document.body.appendChild(el);
+  el.select();
+  document.execCommand('copy');
+  document.body.removeChild(el);
+  return Promise.resolve();
+}
+
 function CopyButton({ text, className = '' }) {
   const [copied, setCopied] = useState(false);
 
   const handleCopy = useCallback(async () => {
     try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(text);
-      } else {
-        const el = document.createElement('textarea');
-        el.value = text;
-        el.setAttribute('readonly', '');
-        el.style.position = 'absolute';
-        el.style.left = '-9999px';
-        document.body.appendChild(el);
-        el.select();
-        document.execCommand('copy');
-        document.body.removeChild(el);
-      }
+      await copyText(text);
       setCopied(true);
-      sileo.success({ title: 'کپی شد', description: 'لینک دعوت در کلیپ‌بورد کپی شد.' });
+      sileo.success({ title: 'کپی شد', description: 'لینک دعوت در کلیپ‌بورد قرار گرفت.' });
       setTimeout(() => setCopied(false), 1800);
     } catch {
-      sileo.error({ title: 'خطا', description: 'کپی لینک ممکن نشد.' });
+      sileo.error({ title: 'خطا', description: 'کپی لینک انجام نشد.' });
     }
   }, [text]);
 
@@ -79,16 +88,32 @@ function CopyButton({ text, className = '' }) {
     <button
       type="button"
       onClick={handleCopy}
-      className={`inline-flex items-center justify-center gap-2 font-medium rounded-xl transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 ${
+      className={`inline-flex h-11 items-center justify-center gap-2 rounded-xl px-4 text-xs font-semibold transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 ${
         copied
-          ? 'bg-success-500/15 text-success-500 ring-1 ring-inset ring-success-500/30'
-          : 'bg-primary-600 hover:bg-primary-700 text-white shadow-glow-primary'
+          ? 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/25'
+          : 'bg-primary-600 text-white hover:bg-primary-500'
       } ${className}`}
       aria-label="کپی لینک دعوت"
     >
-      {copied ? <CheckCircleIcon className="w-5 h-5" /> : <CopyIcon className="w-5 h-5" />}
+      {copied ? <CheckCircleIcon className="h-4 w-4" /> : <CopyIcon className="h-4 w-4" />}
       <span>{copied ? 'کپی شد' : 'کپی لینک'}</span>
     </button>
+  );
+}
+
+function SectionHeader({ icon, title, description }) {
+  return (
+    <div className="flex items-start gap-2.5">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary-500/10 text-primary-300 ring-1 ring-primary-500/15">
+        {icon}
+      </span>
+      <div className="min-w-0">
+        <h3 className="text-sm font-semibold text-surface-100">{title}</h3>
+        {description && (
+          <p className="mt-0.5 text-[11px] leading-5 text-surface-500">{description}</p>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -102,6 +127,7 @@ export default function InvitePanel({
   onInviteUser,
   onGetInviteInfo,
 }) {
+  const navigate = useNavigate();
   const [invite, setInvite] = useState(null);
   const [members, setMembers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -151,7 +177,6 @@ export default function InvitePanel({
     return () => { cancelled = true; };
   }, [roomName, onGetMembers, applyServerInvite]);
 
-  // وضعیت لینک دعوت را از سرور می‌گیریم تا پس از رفرش هم باقی بماند
   useEffect(() => {
     let cancelled = false;
     if (!roomName || !onGetInviteInfo) return undefined;
@@ -228,15 +253,14 @@ export default function InvitePanel({
     setBusy(false);
   }, [onInviteUser, roomName, username]);
 
-  const inviteUrl = invite?.url
-    || (invite?.code ? `${origin}/invite/${invite.code}` : '');
+  const inviteUrl = invite?.url || (invite?.code ? `${origin}/invite/${invite.code}` : '');
   const hasActiveInvite = Boolean(invite && (invite.expiresAt || invite.maxUses > 0 || invite.uses > 0));
 
   if (typeof document === 'undefined') return null;
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-fade-in"
+      className="fixed inset-0 z-[100] flex items-end justify-center bg-black/70 backdrop-blur-md sm:items-center sm:p-4 animate-fade-in"
       role="dialog"
       aria-modal="true"
       aria-label="مدیریت دعوت"
@@ -245,209 +269,258 @@ export default function InvitePanel({
       <div
         ref={trapRef}
         dir="rtl"
-        className="glass-panel-strong rounded-3xl p-6 sm:p-8 max-w-2xl w-[90vw] max-h-[90vh] overflow-y-auto scrollbar-thin cozy-pop-in relative"
+        className="surface-card relative flex h-[100dvh] max-h-[100dvh] w-full flex-col overflow-hidden rounded-none sm:h-auto sm:max-h-[88dvh] sm:max-w-2xl sm:rounded-3xl animate-slide-up"
         onClick={(e) => e.stopPropagation()}
       >
-        <button
-          type="button"
-          onClick={() => onClose?.()}
-          className="absolute top-4 start-4 p-2 rounded-xl text-surface-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-          aria-label="بستن"
-        >
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
-
-        {/* هدر */}
-        <div className="flex items-center gap-3 mb-6 ps-10">
-          <span className="w-12 h-12 rounded-2xl bg-linear-to-br from-primary-500/25 to-accent-500/25 flex items-center justify-center text-primary-300 shrink-0">
-            {isPrivate ? <LockIcon className="w-6 h-6" /> : <UsersIcon className="w-6 h-6" />}
-          </span>
-          <div className="min-w-0">
-            <h2 className="text-lg font-bold text-surface-50">مدیریت دعوت</h2>
-            <p className="text-sm text-surface-400 truncate">#{roomName}</p>
-          </div>
+        <div className="flex shrink-0 justify-center pb-1 pt-3 sm:hidden">
+          <span className="h-1.5 w-10 rounded-full bg-white/15" aria-hidden="true" />
         </div>
 
-        {!isPrivate && (
-          <div className="flex items-center gap-2 text-sm text-primary-200 bg-primary-500/10 border border-primary-500/20 rounded-xl px-4 py-3 mb-5">
-            <UsersIcon className="w-4 h-4 shrink-0" />
-            <span>این اتاق عمومی است و همه می‌توانند آن را ببینند. لینک دعوت همچنان قابل استفاده است.</span>
+        <header className="flex shrink-0 items-center gap-3 border-b border-white/[0.06] px-4 py-3.5 sm:px-6 sm:py-5">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-primary-500/10 text-primary-300 ring-1 ring-primary-500/20">
+            {isPrivate ? <LockIcon className="h-5 w-5" /> : <UsersIcon className="h-5 w-5" />}
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate text-base font-bold text-surface-50 sm:text-lg">مدیریت دعوت</h2>
+            <p className="mt-0.5 truncate text-[11px] text-surface-500 sm:text-xs">#{roomName}</p>
           </div>
-        )}
-
-        {error && (
-          <div className="flex items-center gap-2 text-sm text-red-300 bg-red-500/10 border border-red-500/20 rounded-xl px-4 py-3 mb-5">
-            <AlertTriangleIcon className="w-4 h-4 shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
-
-        {/* بخش ۱: لینک دعوت */}
-        <section className="space-y-3 mb-6">
-          <label className="block text-sm font-medium text-surface-300">لینک دعوت</label>
-          {inviteUrl ? (
-            <>
-              <div className="flex items-center gap-2 bg-surface-900/60 border border-white/10 rounded-xl px-4 py-3">
-                <input
-                  type="text"
-                  readOnly
-                  value={inviteUrl}
-                  dir="ltr"
-                  className="flex-1 min-w-0 bg-transparent text-[16px] text-surface-200 outline-none truncate"
-                  aria-label="لینک دعوت فعلی"
-                  onFocus={(e) => e.target.select()}
-                />
-              </div>
-              <CopyButton text={inviteUrl} className="w-full px-6 py-3 text-base" />
-            </>
-          ) : hasActiveInvite ? (
-            <div className="text-sm text-surface-400 bg-surface-900/40 border border-dashed border-white/10 rounded-xl px-4 py-4 space-y-1.5">
-              <p>لینک دعوتی فعال است، اما کد آن فقط هنگام ساخت نمایش داده می‌شود.</p>
-              <p className="text-xs text-surface-500">برای دریافت لینک جدید، «ساخت مجدد» را بزنید.</p>
-            </div>
-          ) : (
-            <p className="text-sm text-surface-500 bg-surface-900/40 border border-dashed border-white/10 rounded-xl px-4 py-4">
-              هنوز لینک دعوتی ساخته نشده است.
-            </p>
-          )}
-
-          {(inviteUrl || hasActiveInvite) && (
-            <div className="flex flex-wrap items-center gap-2 text-xs text-surface-400">
-              <span className="inline-flex items-center gap-1.5 bg-surface-900/50 border border-white/10 rounded-xl px-3 py-2">
-                <ClockIcon className="w-4 h-4" />
-                {formatExpiry(invite?.expiresAt)}
-              </span>
-              <span className="inline-flex items-center gap-1.5 bg-surface-900/50 border border-white/10 rounded-xl px-3 py-2">
-                <UsersIcon className="w-4 h-4" />
-                {invite?.maxUses > 0 ? `${invite.uses || 0} از ${invite.maxUses}` : 'نامحدود'}
-              </span>
-            </div>
-          )}
-        </section>
-
-        {/* بخش ۲: تنظیمات */}
-        <section className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
-          <div>
-            <label htmlFor="invite-expiry" className="block text-xs text-surface-400 mb-1.5">انقضا</label>
-            <select
-              id="invite-expiry"
-              value={expiresIn}
-              onChange={(e) => setExpiresIn(e.target.value)}
-              className={selectClass}
-            >
-              {EXPIRY_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>{o.label}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label htmlFor="invite-max-uses" className="block text-xs text-surface-400 mb-1.5">حداکثر استفاده</label>
-            <select
-              id="invite-max-uses"
-              value={maxUses}
-              onChange={(e) => setMaxUses(Number(e.target.value))}
-              className={selectClass}
-            >
-              {MAX_USES_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>{o.label}</option>
-              ))}
-            </select>
-          </div>
-        </section>
-
-        {/* بخش ۳: دکمه‌ها */}
-        <section className="flex flex-col sm:flex-row gap-3 mb-6">
           <button
             type="button"
-            onClick={handleGenerate}
-            disabled={busy}
-            className="btn-primary flex-1 inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3 text-base disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+            onClick={() => onClose?.()}
+            aria-label="بستن"
+            title="بستن (Esc)"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-surface-400 transition-colors hover:bg-white/[0.06] hover:text-surface-50 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
           >
-            <RefreshIcon className="w-5 h-5" />
-            {inviteUrl || hasActiveInvite ? 'ساخت مجدد' : 'ساخت لینک'}
+            <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
           </button>
-          {(inviteUrl || hasActiveInvite) && (
-            <button
-              type="button"
-              onClick={handleRevoke}
-              disabled={busy}
-              className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3 text-base font-medium bg-error-500/10 hover:bg-error-500/20 text-error-500 border border-error-500/20 transition-colors disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
-            >
-              <XCircleIcon className="w-5 h-5" />
-              غیرفعال‌سازی
-            </button>
-          )}
-        </section>
+        </header>
 
-        <div className="border-t border-white/10 mb-6" />
-
-        {/* بخش ۴: دعوت با نام کاربری */}
-        <section className="mb-6">
-          <form onSubmit={handleInviteUser} className="space-y-2">
-            <label htmlFor="invite-username" className="block text-sm font-medium text-surface-300">دعوت با نام کاربری</label>
-            <div className="flex flex-col sm:flex-row gap-2">
-              <input
-                id="invite-username"
-                type="text"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                placeholder="نام کاربری..."
-                className="input-sm flex-1 rounded-xl px-4 py-3 bg-surface-900/60 border border-white/10 text-surface-100 text-[16px] focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none"
-                disabled={busy}
-                autoComplete="off"
-              />
-              <button
-                type="submit"
-                disabled={busy || !username.trim()}
-                className="shrink-0 rounded-xl px-6 py-3 text-base font-medium bg-surface-800 hover:bg-surface-700 text-surface-100 border border-white/10 transition-colors disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-              >
-                دعوت
-              </button>
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 scrollbar-thin sm:px-6 sm:py-5">
+          {!isPrivate && (
+            <div className="flex items-start gap-2 rounded-xl border border-sky-500/20 bg-sky-500/10 px-4 py-3 text-xs leading-6 text-sky-100">
+              <UsersIcon className="mt-0.5 h-4 w-4 shrink-0 text-sky-300" />
+              <span>
+                این اتاق عمومی است و لینک دعوت برای دعوت دوستان به آن کاربرد دارد؛ لینک جدید لینک قبلی را غیرفعال می‌کند.
+              </span>
             </div>
-          </form>
-        </section>
+          )}
 
-        {/* بخش ۵: اعضا — فقط برای اتاق خصوصی */}
-        {isPrivate && (
-          <>
-            <div className="border-t border-white/10 mb-6" />
-            <section className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-surface-300">اعضا ({members.length})</span>
+          {error && (
+            <div className="flex items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-300" role="alert">
+              <AlertTriangleIcon className="h-4 w-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <section className="surface-control space-y-3 rounded-2xl p-4">
+            <SectionHeader
+              icon={<UsersIcon className="h-[18px] w-[18px]" />}
+              title="لینک دعوت"
+              description="لینک را کپی کنید و برای دوستانتان بفرستید."
+            />
+
+            {inviteUrl ? (
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 rounded-xl border border-white/[0.07] bg-surface-950/50 p-1.5">
+                  <input
+                    type="text"
+                    readOnly
+                    value={inviteUrl}
+                    dir="ltr"
+                    className="min-w-0 flex-1 truncate bg-transparent px-2 font-mono text-[11px] text-surface-300 outline-none"
+                    aria-label="لینک دعوت فعلی"
+                    onFocus={(e) => e.target.select()}
+                  />
+                  <CopyButton text={inviteUrl} />
+                </div>
+                {(invite?.expiresAt || invite?.maxUses > 0 || invite?.uses > 0) && (
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-surface-400">
+                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-white/[0.04] px-2.5 py-1.5 ring-1 ring-white/[0.05]">
+                      <ClockIcon className="h-3.5 w-3.5" />
+                      {formatExpiry(invite?.expiresAt)}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-white/[0.04] px-2.5 py-1.5 ring-1 ring-white/[0.05]">
+                      <UsersIcon className="h-3.5 w-3.5" />
+                      {invite?.maxUses > 0 ? `${invite.uses || 0} از ${invite.maxUses}` : 'نامحدود'}
+                    </span>
+                  </div>
+                )}
+              </div>
+            ) : hasActiveInvite ? (
+              <div className="rounded-xl border border-dashed border-amber-500/25 bg-amber-500/[0.06] px-4 py-3 text-xs leading-6 text-amber-100/90">
+                <p>لینک دعوت فعلی منقضی یا غیرفعال است. برای ساخت لینک تازه از بخش پایین استفاده کنید.</p>
+                <p className="mt-1 text-[11px] text-amber-200/60">
+                  ساخته‌شدن لینک جدید، لینک قبلی را غیرفعال می‌کند.
+                </p>
+              </div>
+            ) : (
+              <p className="rounded-xl border border-dashed border-white/10 bg-white/[0.02] px-4 py-3 text-xs leading-6 text-surface-500">
+                هنوز لینک دعوتی ساخته نشده است.
+              </p>
+            )}
+          </section>
+
+          <section className="surface-control space-y-3 rounded-2xl p-4">
+            <SectionHeader
+              icon={<ClockIcon className="h-[18px] w-[18px]" />}
+              title="تنظیمات لینک جدید"
+              description="مدت اعتبار و ظرفیت استفاده را مشخص کنید."
+            />
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="min-w-0">
+                <label htmlFor="invite-expiry" className="mb-1.5 block text-[11px] font-medium text-surface-400">
+                  مدت اعتبار
+                </label>
+                <select
+                  id="invite-expiry"
+                  value={expiresIn}
+                  onChange={(e) => setExpiresIn(e.target.value)}
+                  className={selectClass}
+                  disabled={busy}
+                >
+                  {EXPIRY_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>{o.label}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="min-w-0">
+                <label htmlFor="invite-max-uses" className="mb-1.5 block text-[11px] font-medium text-surface-400">
+                  حداکثر استفاده
+                </label>
+                <select
+                  id="invite-max-uses"
+                  value={maxUses}
+                  onChange={(e) => setMaxUses(Number(e.target.value))}
+                  className={selectClass}
+                  disabled={busy}
+                >
+                  {MAX_USES_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>{o.label}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <button
+                type="button"
+                onClick={handleGenerate}
+                disabled={busy}
+                className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-primary-600 px-4 text-xs font-semibold text-white transition-colors hover:bg-primary-500 cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+              >
+                {busy ? <Spinner /> : <RefreshIcon className="h-4 w-4" />}
+                {inviteUrl || hasActiveInvite ? 'ساخت لینک جدید' : 'ساخت لینک دعوت'}
+              </button>
+              {(inviteUrl || hasActiveInvite) && (
+                <button
+                  type="button"
+                  onClick={handleRevoke}
+                  disabled={busy}
+                  className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-red-500/20 bg-red-500/10 px-4 text-xs font-semibold text-red-300 transition-colors hover:bg-red-500/20 cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
+                >
+                  <XCircleIcon className="h-4 w-4" />
+                  غیرفعال‌سازی لینک
+                </button>
+              )}
+            </div>
+          </section>
+
+          <section className="surface-control space-y-3 rounded-2xl p-4">
+            <SectionHeader
+              icon={<UsersIcon className="h-[18px] w-[18px]" />}
+              title="دعوت مستقیم کاربر"
+              description="نام کاربری را وارد کنید تا مستقیم به اتاق اضافه شود."
+            />
+            <form onSubmit={handleInviteUser} className="space-y-2">
+              <label htmlFor="invite-username" className="sr-only">نام کاربری</label>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <input
+                  id="invite-username"
+                  type="text"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder="نام کاربری…"
+                  dir="rtl"
+                  className="h-11 min-w-0 flex-1 rounded-xl surface-control px-3.5 text-[16px] text-surface-100 placeholder:text-surface-600 outline-none transition focus:border-primary-500/60 focus:ring-2 focus:ring-primary-500/20 disabled:opacity-50"
+                  disabled={busy}
+                  autoComplete="off"
+                />
+                <button
+                  type="submit"
+                  disabled={busy || !username.trim()}
+                  className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-white/[0.06] px-5 text-xs font-semibold text-surface-100 ring-1 ring-white/10 transition-colors hover:bg-white/[0.10] cursor-pointer disabled:opacity-40 disabled:pointer-events-none focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+                >
+                  {busy && <Spinner />}
+                  دعوت
+                </button>
+              </div>
+            </form>
+          </section>
+
+          {isPrivate && (
+            <section className="surface-control space-y-2.5 rounded-2xl p-4">
+              <div className="flex items-center justify-between gap-2">
+                <SectionHeader
+                  icon={<UsersIcon className="h-[18px] w-[18px]" />}
+                  title={`اعضا (${members.length})`}
+                  description="فهرست اعضای فعلی اتاق خصوصی"
+                />
                 <button
                   type="button"
                   onClick={loadMembers}
-                  className="text-xs text-primary-300 hover:text-primary-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 rounded"
+                  disabled={loading}
+                  className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-surface-400 transition-colors hover:bg-white/[0.06] hover:text-surface-100 cursor-pointer disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+                  aria-label="بارگذاری مجدد اعضا"
+                  title="بارگذاری مجدد اعضا"
                 >
-                  به‌روزرسانی
+                  <RefreshIcon className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
                 </button>
               </div>
+
               {loading ? (
-                <p className="text-sm text-surface-500">در حال بارگذاری...</p>
+                <div className="space-y-2 animate-pulse" role="status" aria-label="در حال بارگذاری اعضا">
+                  <div className="h-14 rounded-xl bg-white/[0.04]" />
+                  <div className="h-14 rounded-xl bg-white/[0.04]" />
+                  <div className="h-14 rounded-xl bg-white/[0.04]" />
+                </div>
               ) : members.length === 0 ? (
-                <p className="text-sm text-surface-500">عضوی یافت نشد.</p>
+                <p className="rounded-xl border border-dashed border-white/10 bg-white/[0.02] px-4 py-3 text-xs text-surface-500">
+                  عضوی یافت نشد.
+                </p>
               ) : (
-                <ul className="space-y-2 max-h-64 overflow-y-auto scrollbar-thin">
+                <ul className="max-h-64 space-y-2 overflow-y-auto pe-1 scrollbar-thin">
                   {members.map((m) => (
-                    <li
-                      key={m.userId}
-                      className="flex items-center justify-between gap-3 bg-surface-900/50 border border-white/5 rounded-xl px-4 py-3"
-                    >
-                      <div className="min-w-0">
-                        <span className="block text-sm text-surface-100 truncate">{m.username}</span>
-                        {m.joinedAt && (
-                          <span className="block text-[11px] text-surface-500 mt-0.5">
-                            عضویت از {formatJoined(m.joinedAt)}
-                          </span>
-                        )}
-                      </div>
+                    <li key={m.userId} className="flex items-center gap-2 rounded-xl bg-white/[0.03] p-1.5 ring-1 ring-white/[0.04]">
+                      <button
+                        type="button"
+                        onClick={() => m.username && navigate(`/profile/${encodeURIComponent(m.username)}`)}
+                        disabled={!m.username}
+                        className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-1.5 text-start transition-colors hover:bg-white/[0.04] cursor-pointer disabled:cursor-default focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+                        aria-label={`مشاهده پروفایل ${m.username || ''}`}
+                      >
+                        <Avatar
+                          username={m.username}
+                          avatarIndex={m.avatarIndex}
+                          avatarUrl={m.avatarUrl}
+                          avatarThumbUrl={m.avatarThumbUrl}
+                          size="xs"
+                        />
+                        <span className="min-w-0">
+                          <span className="block truncate text-sm text-surface-100">{m.username || 'کاربر'}</span>
+                          {m.joinedAt && (
+                            <span className="mt-0.5 block text-[10px] text-surface-500">
+                              عضو از {formatJoined(m.joinedAt)}
+                            </span>
+                          )}
+                        </span>
+                      </button>
                       <span
-                        className={`shrink-0 text-[11px] px-2.5 py-1 rounded-lg font-medium ${m.role === 'admin'
-                          ? 'bg-primary-500/15 text-primary-300 ring-1 ring-inset ring-primary-500/30'
-                          : 'bg-surface-800 text-surface-400 ring-1 ring-inset ring-white/5'
-                          }`}
+                        className={`shrink-0 rounded-lg px-2 py-1 text-[10px] font-medium ${
+                          m.role === 'admin'
+                            ? 'bg-primary-500/15 text-primary-300 ring-1 ring-inset ring-primary-500/25'
+                            : 'bg-surface-800 text-surface-400 ring-1 ring-inset ring-white/5'
+                        }`}
                       >
                         {m.role === 'admin' ? 'مدیر' : 'عضو'}
                       </span>
@@ -456,8 +529,8 @@ export default function InvitePanel({
                 </ul>
               )}
             </section>
-          </>
-        )}
+          )}
+        </div>
       </div>
     </div>,
     document.body,

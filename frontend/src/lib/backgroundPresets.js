@@ -2,107 +2,107 @@
 
 export const DEFAULT_GRADIENT_ID = 'midnight-aurora';
 export const DEFAULT_PATTERN_ID = 'stars';
-export const BACKGROUND_CACHE_KEY = 'bms.background.v1';
+export const BACKGROUND_CACHE_KEY = 'bms.background.v2';
 
 export const GRADIENT_PRESETS = [
   {
     id: 'midnight-aurora',
     name: 'شفق نیمه‌شب',
     css: `
-      radial-gradient(60% 55% at 18% 18%, rgba(124, 92, 255, 0.32) 0%, transparent 62%),
-      radial-gradient(55% 50% at 82% 12%, rgba(217, 70, 239, 0.22) 0%, transparent 60%),
-      radial-gradient(70% 65% at 55% 95%, rgba(34, 211, 238, 0.16) 0%, transparent 65%),
-      linear-gradient(140deg, #070a1a 0%, #0d1028 48%, #1b1236 100%)
+      radial-gradient(80% 60% at 12% 10%, rgba(56, 189, 248, 0.30) 0%, transparent 60%),
+      radial-gradient(70% 60% at 88% 8%, rgba(168, 85, 247, 0.34) 0%, transparent 62%),
+      radial-gradient(80% 65% at 50% 105%, rgba(236, 72, 153, 0.20) 0%, transparent 65%),
+      linear-gradient(160deg, #0b1238 0%, #17124a 38%, #2a1460 68%, #3b1765 100%)
     `,
   },
   {
     id: 'deep-ocean',
     name: 'اقیانوس عمیق',
     css: `
-      radial-gradient(65% 60% at 15% 20%, rgba(56, 189, 248, 0.26) 0%, transparent 62%),
-      radial-gradient(60% 55% at 85% 20%, rgba(45, 212, 191, 0.20) 0%, transparent 60%),
-      radial-gradient(75% 70% at 50% 100%, rgba(37, 99, 235, 0.22) 0%, transparent 65%),
-      linear-gradient(150deg, #03101c 0%, #06202f 50%, #082a3a 100%)
+      radial-gradient(75% 60% at 18% 15%, rgba(34, 211, 238, 0.28) 0%, transparent 60%),
+      radial-gradient(70% 60% at 85% 25%, rgba(59, 130, 246, 0.26) 0%, transparent 60%),
+      radial-gradient(80% 70% at 50% 100%, rgba(20, 184, 166, 0.22) 0%, transparent 65%),
+      linear-gradient(155deg, #04162b 0%, #07304a 45%, #0a4a5c 100%)
     `,
   },
   {
     id: 'violet-dusk',
     name: 'غروب بنفش',
     css: `
-      radial-gradient(60% 55% at 78% 15%, rgba(192, 132, 252, 0.28) 0%, transparent 62%),
-      radial-gradient(55% 50% at 18% 78%, rgba(244, 114, 182, 0.18) 0%, transparent 60%),
-      radial-gradient(60% 55% at 50% 100%, rgba(99, 102, 241, 0.20) 0%, transparent 65%),
-      linear-gradient(145deg, #100a20 0%, #1b1136 52%, #24143f 100%)
+      radial-gradient(75% 60% at 80% 12%, rgba(244, 114, 182, 0.30) 0%, transparent 60%),
+      radial-gradient(70% 60% at 15% 82%, rgba(139, 92, 246, 0.30) 0%, transparent 62%),
+      radial-gradient(70% 60% at 55% 100%, rgba(251, 146, 60, 0.12) 0%, transparent 65%),
+      linear-gradient(150deg, #1d0b2e 0%, #34124a 48%, #4a1a54 100%)
     `,
   },
   {
     id: 'forest-night',
     name: 'جنگل شب',
     css: `
-      radial-gradient(60% 55% at 20% 22%, rgba(52, 211, 153, 0.22) 0%, transparent 62%),
-      radial-gradient(55% 50% at 82% 70%, rgba(45, 212, 191, 0.16) 0%, transparent 60%),
-      radial-gradient(60% 55% at 50% 100%, rgba(22, 163, 74, 0.18) 0%, transparent 65%),
-      linear-gradient(150deg, #04130f 0%, #082019 52%, #0b2a20 100%)
+      radial-gradient(70% 55% at 18% 22%, rgba(52, 211, 153, 0.26) 0%, transparent 62%),
+      radial-gradient(70% 55% at 85% 75%, rgba(45, 212, 191, 0.22) 0%, transparent 62%),
+      radial-gradient(70% 60% at 50% 100%, rgba(132, 204, 22, 0.14) 0%, transparent 65%),
+      linear-gradient(155deg, #051d18 0%, #0a3329 45%, #0e4434 100%)
     `,
   },
   {
     id: 'ember-glow',
     name: 'درخشش زغال',
     css: `
-      radial-gradient(60% 55% at 78% 18%, rgba(251, 146, 60, 0.26) 0%, transparent 62%),
-      radial-gradient(55% 50% at 18% 78%, rgba(239, 68, 68, 0.18) 0%, transparent 60%),
-      radial-gradient(55% 50% at 55% 100%, rgba(245, 158, 11, 0.16) 0%, transparent 65%),
-      linear-gradient(145deg, #180d08 0%, #24140d 52%, #2e1810 100%)
+      radial-gradient(75% 60% at 80% 18%, rgba(251, 146, 60, 0.34) 0%, transparent 62%),
+      radial-gradient(65% 55% at 15% 78%, rgba(239, 68, 68, 0.24) 0%, transparent 60%),
+      radial-gradient(70% 60% at 55% 100%, rgba(245, 158, 11, 0.22) 0%, transparent 65%),
+      linear-gradient(150deg, #240d0a 0%, #3d1710 45%, #51200f 100%)
     `,
   },
   {
     id: 'rose-quartz',
     name: 'کوارتز صورتی',
     css: `
-      radial-gradient(60% 55% at 22% 20%, rgba(244, 114, 182, 0.24) 0%, transparent 62%),
-      radial-gradient(55% 50% at 80% 72%, rgba(168, 85, 247, 0.20) 0%, transparent 60%),
-      radial-gradient(55% 50% at 50% 100%, rgba(251, 113, 133, 0.14) 0%, transparent 65%),
-      linear-gradient(145deg, #1a0b16 0%, #261222 52%, #2e1528 100%)
+      radial-gradient(75% 60% at 22% 18%, rgba(251, 113, 133, 0.30) 0%, transparent 62%),
+      radial-gradient(70% 60% at 82% 72%, rgba(192, 132, 252, 0.26) 0%, transparent 60%),
+      radial-gradient(70% 60% at 50% 100%, rgba(253, 186, 116, 0.12) 0%, transparent 65%),
+      linear-gradient(150deg, #260f22 0%, #3e1736 48%, #4a1c42 100%)
     `,
   },
   {
     id: 'slate-fog',
     name: 'مه سنگی',
     css: `
-      radial-gradient(65% 60% at 28% 12%, rgba(148, 163, 184, 0.20) 0%, transparent 62%),
-      radial-gradient(60% 55% at 84% 82%, rgba(100, 116, 139, 0.18) 0%, transparent 60%),
-      radial-gradient(55% 50% at 50% 100%, rgba(99, 102, 241, 0.10) 0%, transparent 65%),
-      linear-gradient(155deg, #080b10 0%, #11161e 52%, #18202b 100%)
+      radial-gradient(75% 60% at 25% 12%, rgba(125, 211, 252, 0.16) 0%, transparent 62%),
+      radial-gradient(70% 60% at 85% 82%, rgba(100, 116, 139, 0.30) 0%, transparent 62%),
+      radial-gradient(70% 60% at 50% 100%, rgba(99, 102, 241, 0.12) 0%, transparent 65%),
+      linear-gradient(155deg, #0c1018 0%, #1a2330 48%, #263345 100%)
     `,
   },
   {
     id: 'northern-lights',
     name: 'شفق قطبی',
     css: `
-      radial-gradient(60% 55% at 16% 22%, rgba(45, 212, 191, 0.24) 0%, transparent 62%),
-      radial-gradient(55% 50% at 78% 14%, rgba(139, 92, 246, 0.22) 0%, transparent 60%),
-      radial-gradient(60% 55% at 55% 92%, rgba(52, 211, 153, 0.16) 0%, transparent 65%),
-      linear-gradient(155deg, #03121a 0%, #071e26 50%, #0b2428 100%)
+      radial-gradient(75% 60% at 12% 20%, rgba(45, 212, 191, 0.32) 0%, transparent 62%),
+      radial-gradient(70% 60% at 82% 12%, rgba(139, 92, 246, 0.30) 0%, transparent 62%),
+      radial-gradient(75% 60% at 55% 95%, rgba(52, 211, 153, 0.22) 0%, transparent 65%),
+      linear-gradient(155deg, #041c22 0%, #072e36 45%, #0c3a3a 100%)
     `,
   },
   {
     id: 'warm-cocoa',
     name: 'کاکائوی گرم',
     css: `
-      radial-gradient(60% 55% at 72% 18%, rgba(217, 119, 6, 0.24) 0%, transparent 62%),
-      radial-gradient(55% 50% at 18% 82%, rgba(180, 83, 9, 0.20) 0%, transparent 60%),
-      radial-gradient(55% 50% at 50% 100%, rgba(120, 53, 15, 0.22) 0%, transparent 65%),
-      linear-gradient(145deg, #150e09 0%, #21160f 52%, #2b1c13 100%)
+      radial-gradient(75% 60% at 75% 18%, rgba(245, 158, 11, 0.28) 0%, transparent 62%),
+      radial-gradient(65% 55% at 15% 82%, rgba(180, 83, 9, 0.26) 0%, transparent 60%),
+      radial-gradient(65% 55% at 50% 100%, rgba(190, 24, 93, 0.12) 0%, transparent 65%),
+      linear-gradient(150deg, #1e120c 0%, #33200f 48%, #442a14 100%)
     `,
   },
   {
     id: 'arctic-mist',
     name: 'مه قطبی',
     css: `
-      radial-gradient(60% 55% at 24% 16%, rgba(125, 211, 252, 0.22) 0%, transparent 62%),
-      radial-gradient(55% 50% at 82% 78%, rgba(129, 140, 248, 0.18) 0%, transparent 60%),
-      radial-gradient(55% 50% at 50% 100%, rgba(56, 189, 248, 0.14) 0%, transparent 65%),
-      linear-gradient(150deg, #06101a 0%, #0c1d2c 52%, #12293c 100%)
+      radial-gradient(75% 60% at 22% 16%, rgba(125, 211, 252, 0.28) 0%, transparent 62%),
+      radial-gradient(70% 60% at 82% 78%, rgba(129, 140, 248, 0.26) 0%, transparent 60%),
+      radial-gradient(70% 60% at 50% 100%, rgba(56, 189, 248, 0.20) 0%, transparent 65%),
+      linear-gradient(155deg, #081826 0%, #0f2d44 48%, #163d5a 100%)
     `,
   },
 ];

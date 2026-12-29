@@ -4,6 +4,148 @@ Last updated: 2026-12-29 (Advanced UI/UX Refinement task — phases 0–6 comple
 Status: Previous sprint complete; NEW task all phases implemented + local verification done;
 real external integration tests (MongoDB/DBByte/Ably/browser) still pending.
 
+## Follow-up fixes (requested after Phase 5 review)
+- **Skeletons**: rewrote `frontend/src/components/MessageListSkeleton.jsx` to use horizontal,
+  realistic message-shaped placeholders with explicit pixel widths (previous percentage
+  widths inside an auto-width flex column collapsed into vertical/narrow blocks). Now
+  includes: text bubbles (short/medium/long lines), same-sender consecutive groups,
+  image messages, video cards with play disc, voice messages (play circle + waveform row +
+  meta row), file/document cards, incoming/outgoing alignment, root `dir="ltr"` to match
+  MessageBubble layout, height-based group fill, shimmer + reduced-motion support.
+- **DM skeleton visibility**: `frontend/src/components/Chat.jsx` `handleOpenDM` no longer
+  wraps `openDM` in an async `startTransition` (which could delay intermediate state); it
+  closes the mobile sidebar and calls `openDM` directly so the provisional DM room,
+  cleared messages and `messagesLoading=true` render the skeleton immediately. DM path in
+  `useChat.openDM` already shares the same skeleton component as channels.
+- **Welcome/chat background balls removed**: deleted the two blurred `animate-blob` pink/blue
+  circles from `frontend/src/components/WelcomeScreen.jsx`.
+- **New gradient collection + cache invalidation**: replaced all 10 gradients again with
+  richer, brighter, cleaner modern mesh/aurora palettes (indigo/cyan/magenta aurora, ocean,
+  violet dusk, forest, ember, rose quartz, slate, northern lights, warm cocoa, arctic).
+  Bumped background cache key from `bms.background.v1` to `bms.background.v2` in
+  `backgroundPresets.js` and `index.html` pre-paint script (old cached resolved CSS was
+  overriding new presets on reload), and updated `:root` default CSS gradient in `index.css`.
+- **Verified**: targeted `npx eslint` on MessageListSkeleton.jsx, Chat.jsx, WelcomeScreen.jsx,
+  backgroundPresets.js → 0 problems; `npm run build` → success; preset smoke test → 10
+  gradients/10 patterns, cache key v2; built dist contains v2 script/CSS.
+
+## Follow-up fixes #2 (profile/settings background, video modal, optimistic resumable uploads)
+- **Profile/Settings background**: `.surface-page` in `index.css` now uses a dedicated soft
+  modern dark gradient (deep ink `#0a0c14` + subtle indigo/sky/violet radial glows, fixed
+  attachment) instead of flat black; banner bottom fades in `Profile.jsx` and `Settings.jsx`
+  updated to `#0a0c14` to blend with it.
+- **Video lightbox (Telegram-style)**:
+  - New `frontend/src/components/VideoLightbox.jsx` rendered via portal on card click:
+    dark `bg-black/90` blurred backdrop, centered large `<video>` (`object-contain`),
+    top bar with filename + 44px close, bottom custom controls (progress range with
+    progress fill, play/pause 48px, mute, elapsed/total time, playback speed cycle
+    `1×/1.25×/1.5×/2×`, fullscreen), center play overlay when paused, loading/buffering
+    spinners, error/retry (signed URL refresh), keyboard shortcuts (Esc, Space/K, M, F,
+    Left/Right seek), body scroll lock, fullscreen state tracking, single active video,
+    cleanup on close. Backdrop click closes.
+  - `VideoMessage.jsx` rewritten to a poster card only (no inline playback): click opens
+    the lightbox; keeps lazy poster extraction/cache/fallback, duration badge, adaptive
+    aspect ratio, prefetch, signed URL refresh on player error.
+- **Optimistic media uploads (image/video/voice/file)**:
+  - New `frontend/src/stores/uploadStore.js` (zustand global queue) and
+    `frontend/src/lib/uploadManager.js` (survives room navigation/Chat unmount; listens
+    to online/offline; XHR progress; multipart S3 resume; poster upload; final message
+    send via `/api/messages/send`; dispatches `bms:message-sent` event).
+  - New `frontend/src/components/UploadingMessage.jsx` rendered by `PendingUploads.jsx`
+    inside `MessageList` for the current room: real local preview immediately (image blob
+    URL, video first-frame extracted from local file via existing `videoThumbnail`, voice
+    bubble with working local audio + waveform, file card), corner circular progress ring
+    with real percentage (amber while paused), linear progress bar, status text
+    (`در حال ارسال…`, `اتصال قطع شد`, `اتصال برقرار شد — برای ادامه…`, `در حال ارسال پیام…`),
+    `ادامه` button (enabled when online) and `لغو ارسال` button; reduced-motion-safe,
+    accessible labels, 44px touch targets.
+  - `ChatInput.jsx` no longer shows the old top "در حال بارگذاری" banner and no longer
+    awaits uploads; it enqueues tasks immediately for files/paste/drop and recorded voice.
+    Old presign logic removed from ChatInput.
+  - `useChat.js` listens to `bms:message-sent` and appends the server message when the
+    room is active (deduped with Ably echo); pending tasks render per room via store so
+    navigating away/back keeps showing them and uploads continue. App logout/session-expiry
+    cancels/aborts all uploads and aborts server multipart uploads.
+  - Backend resumable multipart support: `storageService.js` adds `createMultipartUpload`,
+    `createPartUploadUrl`, `listMultipartParts`, `completeMultipartUpload`,
+    `abortMultipartUpload`; `Upload` model adds `multipartUploadId/PartSize/TotalParts`;
+    `routes/upload.js` refactors shared `prepareRoomUpload` and adds
+    `POST /upload/multipart/create`, `/multipart/part-url`, `/multipart/complete`
+    (server lists parts so no browser ETag CORS dependency; idempotent complete; verifies
+    all parts present). `abort` and `fileLifecycle` cleanup abort in-progress multipart
+    uploads; server rate limits multipart create/complete. Client falls back to single
+    PUT with XHR progress if storage rejects multipart (405/500/501/502).
+  - **Resume behavior**: completed multipart parts are preserved across offline pause and
+    resumed from the next part; current part / single-PUT retries keep the displayed
+    percentage floor so the UI continues from the paused percent (true byte-level resume
+    for multi-part files >5MB; single-part files retry remaining request while preserving
+    the shown percentage). Progress shown is computed from real XHR upload bytes.
+- **Files created**: `frontend/src/stores/uploadStore.js`,
+  `frontend/src/lib/uploadManager.js`, `frontend/src/components/UploadingMessage.jsx`,
+  `frontend/src/components/PendingUploads.jsx`, `frontend/src/components/VideoLightbox.jsx`.
+- **Files modified**: `frontend/src/components/VideoMessage.jsx`,
+  `frontend/src/components/ChatInput.jsx`, `frontend/src/components/MessageList.jsx`,
+  `frontend/src/hooks/useChat.js`, `frontend/src/App.jsx`, `frontend/src/index.css`,
+  `frontend/src/pages/Profile.jsx`, `frontend/src/pages/Settings.jsx`,
+  `backend/src/services/storageService.js`, `backend/src/models/Upload.js`,
+  `backend/src/routes/upload.js`, `backend/src/services/fileLifecycle.js`,
+  `backend/src/server.js`.
+- **Verified**: `npx eslint` on all new/modified files → 0 problems in new code (only
+  pre-existing errors/warnings: ChatInput recording auto-stop `set-state-in-effect`,
+  App `uiPrefs` warning, useChat `clearTypingByUsername` warning); `npm run build` →
+  success; backend `node --check` on all modified modules → OK.
+- **Not integration-tested**: real browser upload from local files with DBByte S3
+  multipart support (fallback single PUT exists), actual offline pause/resume, leaving
+  room while uploading and returning, video lightbox playback/fullscreen/speed, and
+  profile/settings gradient rendering. Full page reload loses in-memory upload queue
+  (not persisted to IndexedDB) — only SPA navigation is covered. Verify multipart
+  Create/UploadPart/Complete/Abort against the real DBByte bucket.
+
+## Follow-up fixes #3 (multipart 404 fix, avatar lightbox, fixed header, upload size labels)
+- **404 on `/upload/multipart/create` root cause**: production backend at `suga.run` was
+  an older deployment that did not have the newly added route; the frontend called the new
+  path unconditionally and only fell back on 405/500/501/502, so a 404 failed the upload.
+  Fix: no new path is called anymore. `uploadManager.createUploadSession()` now calls the
+  existing `/upload/presign` with an extra `multipart: true` flag. New backends
+  (`routes/upload.js` `/presign`) branch into `startMultipartRoomUpload()` and return
+  `multipart:true, uploadId, partSize, totalParts`; older backends ignore the extra field
+  and return the normal single-PUT presign, which the client uses with XHR progress. New
+  `/multipart/create` route kept for compatibility but unused by the client. Backend must
+  still be redeployed to `suga.run` to enable true multipart resume; until then single-PUT
+  fallback works with no 404.
+- **Avatar display + lightbox**: shared `frontend/src/components/ImageLightbox.jsx`
+  (portal, dark blurred backdrop, zoom buttons/percent, wheel/pinch, drag, double-click
+  reset, keyboard Esc/+/−/0, download with optional credentials for avatar endpoints,
+  body scroll lock iOS-safe, 44px toolbar buttons). Extracted from MessageBubble (now
+  uses shared component, lightbox download behavior preserved). `Avatar.jsx` refactored to
+  import shared avatar constants/helpers from `lib/avatar.js` (added
+  `resolveAvatarDisplaySrc`), added `2xl` (112px) / `3xl` (128px) sizes and named export
+  `AvatarWithPreview`: clickable avatar with cursor-zoom-in, hover/focus zoom overlay,
+  gradient ring integration, opens ImageLightbox with default `initialZoom=1.35`.
+  Wired in `Profile.jsx` (profile avatar, size `2xl`) and `Settings.jsx` (header avatar
+  `2xl`, selected-avatar preview `lg`), both custom and preset avatars supported.
+- **Fixed profile/settings header**: removed avatar-dependent `banner` HSL gradient
+  (`hexToHSL`, `AVATAR_COLORS`/banner useMemo) from both pages; added fixed
+  `.profile-header-banner` CSS (indigo/sky/violet soft mesh over ink) and replaced the
+  accent badge style in Profile with fixed primary tokens. Banner no longer changes with
+  avatar selection.
+- **Upload progress like Telegram**: `UploadingMessage.jsx` now shows bytes progress
+  (`X KB/MB از Y KB/MB`) on the top-left and circular percent badge on the top-right for
+  image/video previews; voice and file cards get a top row with the same size label on the
+  left and percent ring on the right. Real `uploadedBytes`/`fileSize` are used; formats
+  adapt B/KB/MB. `ProgressRing` became positionable via `className`; removed duplicate
+  inline percent text.
+- **Files modified**: `frontend/src/lib/uploadManager.js`,
+  `frontend/src/components/UploadingMessage.jsx`, `frontend/src/components/ImageLightbox.jsx`
+  (new), `frontend/src/components/MessageBubble.jsx`, `frontend/src/components/Avatar.jsx`,
+  `frontend/src/lib/avatar.js`, `frontend/src/pages/Profile.jsx`,
+  `frontend/src/pages/Settings.jsx`, `frontend/src/index.css`,
+  `backend/src/routes/upload.js`.
+- **Verified**: ESLint on all touched files → 0 problems; frontend `npm run build` →
+  success; backend `node --check` on upload routes/server → OK. Not integration-tested:
+  real multipart against DBByte after redeploy, avatar endpoint download in lightbox on
+  cross-origin, touch zoom/fullscreen on devices.
+
 ## NEW TASK — Advanced UI/UX Refinement & Feature Enhancement
 
 ### Phase 0 — Investigation findings (DONE)

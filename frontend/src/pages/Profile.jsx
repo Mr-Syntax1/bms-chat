@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import Avatar from '../components/Avatar';
+import { AvatarWithPreview } from '../components/Avatar';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { authHeader } from '../lib/authToken';
 import { sileo } from "sileo";
@@ -44,48 +44,6 @@ const relativeFromNow = (dateString) => {
   }
   return 'همین الان';
 };
-
-// ----------------------------
-// هماهنگ‌سازی رنگ آواتار و بنر (جایگزین هوشمند hashHue)
-// ----------------------------
-const AVATAR_COLORS = [
-  '#ef4444', '#f97316', '#eab308', '#22c55e', '#14b8a6',
-  '#3b82f6', '#6366f1', '#a855f7', '#ec4899', '#64748b',
-];
-
-function getAvatarIndex(username) {
-  if (!username) return 5;
-  let hash = 0;
-  for (let i = 0; i < username.length; i++) {
-    hash = username.charCodeAt(i) + ((hash << 5) - hash);
-  }
-  return Math.abs(hash) % AVATAR_COLORS.length;
-}
-
-function hexToHSL(H) {
-  let r = 0, g = 0, b = 0;
-  if (H.length === 4) {
-    r = "0x" + H[1] + H[1]; g = "0x" + H[2] + H[2]; b = "0x" + H[3] + H[3];
-  } else if (H.length === 7) {
-    r = "0x" + H[1] + H[2]; g = "0x" + H[3] + H[4]; b = "0x" + H[5] + H[6];
-  }
-  r /= 255; g /= 255; b /= 255;
-  let cmin = Math.min(r, g, b), cmax = Math.max(r, g, b), delta = cmax - cmin;
-  let h;
-  let s;
-  let l;
-  if (delta === 0) h = 0;
-  else if (cmax === r) h = ((g - b) / delta) % 6;
-  else if (cmax === g) h = (b - r) / delta + 2;
-  else h = (r - g) / delta + 4;
-  h = Math.round(h * 60);
-  if (h < 0) h += 360;
-  l = (cmax + cmin) / 2;
-  s = delta === 0 ? 0 : delta / (1 - Math.abs(2 * l - 1));
-  s = +(s * 100).toFixed(1);
-  l = +(l * 100).toFixed(1);
-  return { h, s, l };
-}
 
 // ----------------------------
 // Icons
@@ -294,32 +252,6 @@ export default function Profile({ onClose, currentUser }) {
     }
   };
 
-  const banner = useMemo(() => {
-    // ۱. اولویت با avatarIndex دستی کاربر، fallback به username hash
-    const colorIndex = (profile?.avatarIndex !== undefined && profile?.avatarIndex !== null)
-      ? profile.avatarIndex
-      : getAvatarIndex(profile?.username);
-    const baseHex = AVATAR_COLORS[colorIndex];
-
-    // ۲. تبدیل به HSL برای کنترل نور و اشباع
-    const { h, s, l } = hexToHSL(baseHex);
-
-    // ۳. ساخت گرادینت مدرن و عمیق بر اساس همان Hue (h)
-    return {
-      background: `
-        /* لایه‌ی درخشش بالایی (روشن‌تر) */
-        radial-gradient(120% 140% at 15% 0%, hsla(${h}, ${s}%, ${Math.min(l + 20, 90)}%, 0.85), transparent 60%),
-        /* لایه‌ی درخشش پایینی (کمی تیره‌تر) */
-        radial-gradient(100% 120% at 100% 100%, hsla(${h}, ${s}%, ${Math.max(l - 10, 20)}%, 0.75), transparent 55%),
-        /* لایه‌ی پایه‌ی تیره برای هماهنگی با تم دارک */
-        linear-gradient(135deg, hsl(${h}, ${s}%, ${Math.max(l - 30, 15)}%), hsl(${h}, ${s}%, ${Math.max(l - 45, 10)}%))
-      `,
-      // رنگ تاکیدی برای بج "شما" (روشن‌تر و زنده‌تر)
-      accent: `hsl(${h}, ${s}%, ${Math.min(l + 25, 90)}%)`,
-      hex: baseHex
-    };
-  }, [profile?.username, profile?.avatarIndex]);
-
   if (loading) return <ProfileSkeleton />;
 
   if (error) {
@@ -388,10 +320,7 @@ export default function Profile({ onClose, currentUser }) {
       {/* ── ناحیه اسکرول‌پذیر ───────────────────────────────── */}
       <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
         {/* ── Banner ───────────────────────────────────────── */}
-        <div
-          className="relative h-36 sm:h-44 border-b border-white/[0.05]"
-          style={{ background: banner.background }}
-        >
+        <div className="profile-header-banner relative h-36 sm:h-44 border-b border-white/[0.05]">
           <div className="absolute inset-0 bg-black/35 pointer-events-none" />
           {/* noise overlay */}
           <div
@@ -403,7 +332,7 @@ export default function Profile({ onClose, currentUser }) {
           />
 
           {/* bottom fade */}
-          <div className="absolute inset-x-0 bottom-0 h-12 bg-linear-to-t from-[#08080a] to-transparent pointer-events-none" />
+          <div className="absolute inset-x-0 bottom-0 h-12 bg-linear-to-t from-[#0a0c14] to-transparent pointer-events-none" />
 
           {/* floating actions */}
           <div className="absolute top-3 inset-x-3 sm:top-4 sm:inset-x-4 flex items-center justify-between z-20">
@@ -427,24 +356,19 @@ export default function Profile({ onClose, currentUser }) {
 
         {/* ── Identity ─────────────────────────────────────── */}
         <div className="relative z-10 px-4 sm:px-6">
-          <div className="flex items-end gap-3 sm:gap-4 -mt-12 sm:-mt-14">
+          <div className="flex items-end gap-3 sm:gap-4 -mt-10 sm:-mt-14">
             {/* Avatar */}
             <div className="relative shrink-0">
-              <div className="rounded-full p-[4px] bg-[#08080a] ring-1 ring-white/[0.08]">
-                <Avatar
-                  username={profile.username}
-                  avatarIndex={profile.avatarIndex}
-                  avatarUrl={profile.avatarUrl}
-                  avatarThumbUrl={profile.avatarThumbUrl}
-                  size="xl"
-                  status={isOnline ? 'online' : 'offline'}
-                  priority
-                />
-              </div>
-              <span
-                title={isOnline ? 'آنلاین' : 'آفلاین'}
-                className={`absolute bottom-2 right-2 w-5 h-5 rounded-full ring-[4px] ring-[#08080a] ${isOnline ? 'bg-success-500' : 'bg-surface-500'
-                  }`}
+              <AvatarWithPreview
+                username={profile.username}
+                avatarIndex={profile.avatarIndex}
+                avatarUrl={profile.avatarUrl}
+                avatarThumbUrl={profile.avatarThumbUrl}
+                size="2xl"
+                status={isOnline ? 'online' : 'offline'}
+                priority
+                initialZoom={1.7}
+                label={`مشاهده تصویر پروفایل ${profile.username}`}
               />
             </div>
 
@@ -505,10 +429,7 @@ export default function Profile({ onClose, currentUser }) {
                 {profile.username}
               </h1>
               {isMyProfile && (
-                <span
-                  className="rounded-md px-1.5 py-0.5 text-[10px] font-bold shrink-0"
-                  style={{ color: banner.accent, background: 'rgb(255 255 255 / .06)' }}
-                >
+                <span className="rounded-md bg-primary-500/15 px-1.5 py-0.5 text-[10px] font-bold text-primary-300 ring-1 ring-primary-500/25 shrink-0">
                   شما
                 </span>
               )}

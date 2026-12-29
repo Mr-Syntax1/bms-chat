@@ -19,6 +19,7 @@ export default function ChatHeader({
   onOpenGame,
   onBrowseCampsites,
   onOpenRoomInfo,
+  isDesktop = true,
 }) {
 
   const handleProfileClick = () => {
@@ -79,6 +80,15 @@ export default function ChatHeader({
                 onClick={() => onOpenRoomInfo?.(roomName)}
                 className="truncate max-w-full text-start hover:text-primary-300 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 rounded"
                 title="اطلاعات اتاق"
+              >
+                {displayTitle}
+              </button>
+            ) : resolvedDmName ? (
+              <button
+                type="button"
+                onClick={() => onOpenProfile?.(resolvedDmName)}
+                className="truncate max-w-full text-start hover:text-primary-300 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 rounded"
+                title={`مشاهده پروفایل ${resolvedDmName}`}
               >
                 {displayTitle}
               </button>
@@ -186,7 +196,7 @@ export default function ChatHeader({
         )}
 
         {/* کمپ آتش (بازی سه‌بعدی) */}
-        {isGroupRoom && (
+        {isDesktop && isGroupRoom && (
           <button
             type="button"
             onClick={() => onOpenGame?.(roomName)}
@@ -202,7 +212,7 @@ export default function ChatHeader({
         )}
 
         {/* مرور کمپ‌های فعال */}
-        {!roomName && (
+        {isDesktop && !roomName && (
           <button
             type="button"
             onClick={() => onBrowseCampsites?.()}

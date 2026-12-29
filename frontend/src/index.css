@@ -1792,12 +1792,12 @@ body {
 }
 
 .speaking {
-  animation: speak-pulse 1s ease-in-out infinite;
+  animation: speak-pulse 1.5s ease-in-out infinite;
 }
 
 .speaking-dot {
   background-color: #23a559 !important;
-  animation: speak-pulse-dot 1s ease-in-out infinite;
+  animation: speak-pulse-dot 1.5s ease-in-out infinite;
 }
 
 @keyframes speak-pulse-dot {
@@ -1833,10 +1833,10 @@ body {
    =========================================================================== */
 :root {
   --app-bg-gradient:
-    radial-gradient(60% 55% at 18% 18%, rgba(124, 92, 255, 0.32) 0%, transparent 62%),
-    radial-gradient(55% 50% at 82% 12%, rgba(217, 70, 239, 0.22) 0%, transparent 60%),
-    radial-gradient(70% 65% at 55% 95%, rgba(34, 211, 238, 0.16) 0%, transparent 65%),
-    linear-gradient(140deg, #070a1a 0%, #0d1028 48%, #1b1236 100%);
+    radial-gradient(80% 60% at 12% 10%, rgba(56, 189, 248, 0.30) 0%, transparent 60%),
+    radial-gradient(70% 60% at 88% 8%, rgba(168, 85, 247, 0.34) 0%, transparent 62%),
+    radial-gradient(80% 65% at 50% 105%, rgba(236, 72, 153, 0.20) 0%, transparent 65%),
+    linear-gradient(160deg, #0b1238 0%, #17124a 38%, #2a1460 68%, #3b1765 100%);
   --app-bg-pattern: none;
   --app-bg-tile-size: 300px;
   --app-bg-pattern-opacity: 0.15;
@@ -1920,8 +1920,22 @@ body::before {
    Phase 5 — sophisticated dark surfaces shared by /profile and /settings
    =========================================================================== */
 .surface-page {
-  background-color: #08080a;
-  background-image: linear-gradient(180deg, #0b0b0e 0%, #08080a 55%, #070708 100%);
+  background-color: #0a0c14;
+  background-image:
+    radial-gradient(1100px 620px at 12% -12%, rgb(99 102 241 / 0.20), transparent 62%),
+    radial-gradient(900px 520px at 100% 6%, rgb(56 189 248 / 0.10), transparent 60%),
+    radial-gradient(900px 600px at 60% 110%, rgb(168 85 247 / 0.10), transparent 65%),
+    linear-gradient(180deg, #0d101b 0%, #0a0c14 55%, #090b12 100%);
+  background-attachment: fixed;
+}
+
+.profile-header-banner {
+  background-color: #0d1020;
+  background-image:
+    radial-gradient(95% 150% at 12% 0%, rgb(99 102 241 / 0.58) 0%, transparent 62%),
+    radial-gradient(70% 130% at 88% 18%, rgb(56 189 248 / 0.30) 0%, transparent 62%),
+    radial-gradient(80% 130% at 100% 100%, rgb(168 85 247 / 0.26) 0%, transparent 65%),
+    linear-gradient(135deg, #11152a 0%, #0e1a2e 55%, #151233 100%);
 }
 
 .surface-card {
@@ -2181,4 +2195,55 @@ body::before {
     animation: none;
     background: rgba(255, 255, 255, 0.05);
   }
+}
+
+/* Video player volume slider */
+.video-volume-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 44px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.video-volume-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    to right,
+    #fff var(--volume-progress, 100%),
+    rgba(255, 255, 255, 0.25) var(--volume-progress, 100%)
+  );
+}
+
+.video-volume-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  margin-top: -4px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+
+.video-volume-range::-moz-range-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.video-volume-range::-moz-range-progress {
+  height: 4px;
+  border-radius: 9999px;
+  background: #fff;
+}
+
+.video-volume-range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
 }

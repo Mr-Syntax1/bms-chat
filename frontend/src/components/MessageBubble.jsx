@@ -1,6 +1,6 @@
-import { memo, useState, useRef, useCallback, useEffect } from 'react';
-import { createPortal } from 'react-dom';
+import { memo, useState, useRef, useCallback } from 'react';
 import Avatar from './Avatar';
+import ImageLightbox from './ImageLightbox';
 import { useNavigate } from 'react-router-dom';
 import VoiceMessage from './VoiceMessage';
 import VideoMessage from './VideoMessage';
@@ -147,69 +147,7 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
   const bubbleRef = useRef(null);
   const editInputRef = useRef(null);
 
-  const [lightboxSrc, setLightboxSrc] = useState(null);
-  const [lightboxAlt, setLightboxAlt] = useState('');
-  const lightboxRef = useRef(null);
-
-  const [zoom, setZoom] = useState(1);
-  const [position, setPosition] = useState({ x: 0, y: 0 });
-  const [isDragging, setIsDragging] = useState(false);
-  const dragStart = useRef({ x: 0, y: 0 });
-  const initialPinch = useRef(0);
-  const initialZoom = useRef(1);
-
-  // Esc + keyboard zoom (بدون Fullscreen API)
-  useEffect(() => {
-    if (!lightboxSrc) return;
-    const handleKey = (e) => {
-      if (e.key === 'Escape') setLightboxSrc(null);
-      if (e.key === '+' || e.key === '=') setZoom(z => Math.min(z + 0.25, 5));
-      if (e.key === '-') setZoom(z => Math.max(z - 0.25, 0.25));
-      if (e.key === '0') { setZoom(1); setPosition({ x: 0, y: 0 }); }
-    };
-    document.addEventListener('keydown', handleKey);
-    const prev = {
-      overflow: document.body.style.overflow,
-      position: document.body.style.position,
-      top: document.body.style.top,
-      width: document.body.style.width,
-    };
-    // قفل اسکرول بدنه (مخصوص iOS Safari)
-    const scrollY = window.scrollY;
-    document.body.style.overflow = 'hidden';
-    document.body.style.position = 'fixed';
-    document.body.style.top = `-${scrollY}px`;
-    document.body.style.width = '100%';
-    return () => {
-      document.removeEventListener('keydown', handleKey);
-      document.body.style.overflow = prev.overflow;
-      document.body.style.position = prev.position;
-      document.body.style.top = prev.top;
-      document.body.style.width = prev.width;
-      window.scrollTo(0, scrollY);
-    };
-  }, [lightboxSrc]);
-
-  // Wheel zoom با passive:false (برای preventDefault صحیح)
-  useEffect(() => {
-    if (!lightboxSrc) return;
-    const el = lightboxRef.current;
-    if (!el) return;
-    const onWheel = (e) => {
-      e.preventDefault();
-      setZoom(z => Math.max(0.25, Math.min(5, z + (e.deltaY > 0 ? -0.1 : 0.1))));
-    };
-    // touchmove باید native و non-passive باشد تا preventDefault اثر کند (iOS)
-    const onTouchMoveNative = (e) => {
-      if (e.touches.length >= 2) e.preventDefault();
-    };
-    el.addEventListener('wheel', onWheel, { passive: false });
-    el.addEventListener('touchmove', onTouchMoveNative, { passive: false });
-    return () => {
-      el.removeEventListener('wheel', onWheel);
-      el.removeEventListener('touchmove', onTouchMoveNative);
-    };
-  }, [lightboxSrc]);
+  const [lightbox, setLightbox] = useState(null);
 
   const [prevEditSignal, setPrevEditSignal] = useState(editSignal);
   if (editSignal !== prevEditSignal) {
@@ -249,79 +187,9 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
     onOpenContextMenu?.(msg.id, x, y, anchor);
   }, [isSystem, isMine, msg.id, onOpenContextMenu]);
 
-  const handleImageClick = ({ src, alt }) => {
-    setLightboxSrc(src);
-    setLightboxAlt(alt);
-    setZoom(1);
-    setPosition({ x: 0, y: 0 });
-  };
-
-  const handleDownload = async () => {
-    if (!lightboxSrc) return;
-    try {
-      const res = await fetch(lightboxSrc);
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = lightboxAlt || 'image';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    } catch {
-      window.open(lightboxSrc, '_blank');
-    }
-  };
-
-  const handleZoomIn = () => setZoom(z => Math.min(z + 0.25, 5));
-  const handleZoomOut = () => setZoom(z => Math.max(z - 0.25, 0.25));
-  const handleReset = () => { setZoom(1); setPosition({ x: 0, y: 0 }); };
-
-  // Drag با mouse (desktop)
-  const onMouseDown = (e) => {
-    if (zoom <= 1) return;
-    setIsDragging(true);
-    dragStart.current = { x: e.clientX - position.x, y: e.clientY - position.y };
-  };
-  const onMouseMove = (e) => {
-    if (!isDragging) return;
-    setPosition({ x: e.clientX - dragStart.current.x, y: e.clientY - dragStart.current.y });
-  };
-  const onMouseUp = () => setIsDragging(false);
-
-  // Drag + pinch با touch (موبایل)
-  const onTouchStart = (e) => {
-    if (e.touches.length === 2) {
-      initialPinch.current = Math.hypot(
-        e.touches[0].clientX - e.touches[1].clientX,
-        e.touches[0].clientY - e.touches[1].clientY
-      );
-      initialZoom.current = zoom;
-      return;
-    }
-    if (zoom <= 1 || e.touches.length !== 1) return;
-    setIsDragging(true);
-    dragStart.current = { x: e.touches[0].clientX - position.x, y: e.touches[0].clientY - position.y };
-  };
-  const onTouchMove = (e) => {
-    e.preventDefault();
-    if (e.touches.length === 2) {
-      if (!initialPinch.current) return;
-      const dist = Math.hypot(
-        e.touches[0].clientX - e.touches[1].clientX,
-        e.touches[0].clientY - e.touches[1].clientY
-      );
-      setZoom(Math.max(0.25, Math.min(5, initialZoom.current * (dist / initialPinch.current))));
-      return;
-    }
-    if (!isDragging || e.touches.length !== 1) return;
-    setPosition({ x: e.touches[0].clientX - dragStart.current.x, y: e.touches[0].clientY - dragStart.current.y });
-  };
-  const onTouchEnd = () => {
-    setIsDragging(false);
-    initialPinch.current = 0;
-  };
+  const handleImageClick = useCallback(({ src, alt }) => {
+    setLightbox({ src, alt });
+  }, []);
 
   if (isSystem) {
     return (
@@ -493,105 +361,14 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
         )}
       </div>
 
-      {/*  Lightbox شیشه‌ای — با Portal به body رندر می‌شود تا از containment
-          ردیف‌های پیام (content-visibility) و transform والد آزاد بماند و
-          واقعاً کل viewport را بپوشاند. */}
-      {lightboxSrc && createPortal(
-        <>
-          <div
-            ref={lightboxRef}
-            className="fixed inset-0 z-[9999] bg-black/40 backdrop-blur-xl flex items-center justify-center animate-fade-in"
-            style={{ touchAction: 'none' }}
-            onClick={(e) => { if (e.target === e.currentTarget) setLightboxSrc(null); }}
-            onMouseDown={onMouseDown}
-            onMouseMove={onMouseMove}
-            onMouseUp={onMouseUp}
-            onMouseLeave={onMouseUp}
-            onTouchStart={onTouchStart}
-            onTouchMove={onTouchMove}
-            onTouchEnd={onTouchEnd}
-          >
-            <img
-              src={lightboxSrc}
-              alt={lightboxAlt}
-              className="max-w-[92vw] max-h-[78vh] object-contain rounded-2xl shadow-2xl select-none"
-              style={{
-                transform: `translate(${position.x}px, ${position.y}px) scale(${zoom})`,
-                transition: isDragging ? 'none' : 'transform 0.2s ease-out',
-                cursor: zoom > 1 ? (isDragging ? 'grabbing' : 'grab') : 'zoom-in',
-                touchAction: 'none',
-                WebkitUserSelect: 'none',
-                WebkitTouchCallout: 'none',
-                userSelect: 'none',
-              }}
-              onClick={(e) => e.stopPropagation()}
-              onDoubleClick={(e) => { e.stopPropagation(); handleReset(); }}
-              draggable={false}
-            />
-          </div>
-
-          {/* Toolbar — خواهرِ container، با fixed پایینِ قطعی viewport */}
-          <div
-            className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[10000] flex items-center gap-0.5 bg-black/60 backdrop-blur-md border border-white/10 rounded-2xl px-1.5 py-1.5 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              onClick={handleZoomOut}
-              style={{ touchAction: 'manipulation' }}
-              className="cursor-pointer p-2.5 text-white/80 hover:text-white hover:bg-white/10 rounded-xl transition-all"
-              title="کوچک‌نمایی (-)"
-            >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M5 12h14" />
-              </svg>
-            </button>
-
-            <button
-              onClick={handleReset}
-              style={{ touchAction: 'manipulation' }}
-              className="cursor-pointer px-3 py-1.5 text-xs font-medium text-white/70 hover:text-white hover:bg-white/10 rounded-lg transition-all min-w-[56px]"
-              title="بازنشانی (0)"
-            >
-              {Math.round(zoom * 100)}%
-            </button>
-
-            <button
-              onClick={handleZoomIn}
-              style={{ touchAction: 'manipulation' }}
-              className="cursor-pointer p-2.5 text-white/80 hover:text-white hover:bg-white/10 rounded-xl transition-all"
-              title="بزرگ‌نمایی (+)"
-            >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 5v14M5 12h14" />
-              </svg>
-            </button>
-
-            <div className="w-px h-6 bg-white/15 mx-1" />
-
-            <button
-              onClick={handleDownload}
-              style={{ touchAction: 'manipulation' }}
-              className="cursor-pointer p-2.5 text-white/80 hover:text-white hover:bg-white/10 rounded-xl transition-all"
-              title="دانلود"
-            >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-              </svg>
-            </button>
-
-            <button
-              onClick={() => setLightboxSrc(null)}
-              style={{ touchAction: 'manipulation' }}
-              className="cursor-pointer p-2.5 text-white/80 hover:text-red-400 hover:bg-red-500/10 rounded-xl transition-all"
-              title="بستن (Esc)"
-            >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-          </div>
-        </>,
-        document.body
+      {lightbox && (
+        <ImageLightbox
+          src={lightbox.src}
+          alt={lightbox.alt}
+          downloadName={lightbox.alt}
+          initialZoom={1}
+          onClose={() => setLightbox(null)}
+        />
       )}
     </div>
   );

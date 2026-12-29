@@ -28,6 +28,7 @@ import {
   clearAuthToken,
 } from './lib/authToken';
 import { setSessionExpiredHandler } from './lib/session';
+import { cancelAllUploads } from './lib/uploadManager';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -100,6 +101,7 @@ function App() {
   // وقتی نشست منقضی/باطل می‌شود، state محلی و Ably کاملاً پاک شوند.
   useEffect(() => {
     setSessionExpiredHandler(() => {
+      try { cancelAllUploads(); } catch { /* ignore */ }
       try { chatLogout(); } catch { /* ignore */ }
       setAuthUser(null);
     });
@@ -219,6 +221,7 @@ function App() {
 
   const handleLogout = async () => {
     const token = getApiToken();
+    try { cancelAllUploads(); } catch { /* ignore */ }
 
     try {
       await fetch(`${API_URL}/auth/logout`, {

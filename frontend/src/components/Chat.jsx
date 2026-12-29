@@ -18,6 +18,7 @@ import GroupCallModal from './GroupCallModal';
 import GroupCallBanner from './GroupCallBanner';
 import GameCallBanner from './GameCallBanner';
 import { usePageMeta } from '../hooks/usePageMeta';
+import { useDeviceType } from '../hooks/useDeviceType';
 const GameOverlay = lazy(() => import('../game/GameOverlay'));
 const CampsiteBrowser = lazy(() => import('../game/ui/CampsiteBrowser'));
 import GameErrorBoundary from '../game/GameErrorBoundary';
@@ -68,6 +69,7 @@ export default function Chat({ chat, user, onLogout }) {
   } = chat;
 
   const [isPending, startTransition] = useTransition();
+  const { isDesktop } = useDeviceType();
   const navigate = useNavigate();
   const [sidebar, setSidebar] = useState(null);
   const [groupCallExpanded, setGroupCallExpanded] = useState(true);
@@ -171,10 +173,10 @@ export default function Chat({ chat, user, onLogout }) {
         closeSidebar();
         return;
       }
-      startTransition(async () => {
-        const res = await openDM(targetUserId, targetUsername);
-        if (res?.success) closeSidebar();
-      });
+      // اجرای مستقیم (نه داخل ترنزیشن async) تا اسکلت لودینگ DM همان لحظه نمایش داده شود
+      closeSidebar();
+      const res = await openDM(targetUserId, targetUsername);
+      if (res?.success) closeSidebar();
     },
     [openDM, closeSidebar, rooms, currentRoom]
   );
@@ -330,9 +332,9 @@ export default function Chat({ chat, user, onLogout }) {
 
   // باز کردن کمپ آتش برای اتاق جاری
   const handleOpenGame = useCallback(() => {
-    if (!currentRoom) return;
+    if (!isDesktop || !currentRoom) return;
     setGameRoomId(currentRoom);
-  }, [currentRoom]);
+  }, [currentRoom, isDesktop]);
 
   const handleCloseGame = useCallback(() => setGameRoomId(null), []);
 
@@ -349,7 +351,7 @@ export default function Chat({ chat, user, onLogout }) {
 
   // ورود به یک کمپ از مرورگر: اتاق چت عوض می‌شود و بازی همان اتاق باز می‌شود
   const handleJoinCampsite = useCallback((roomId) => {
-    if (!roomId) return;
+    if (!isDesktop || !roomId) return;
     setCampsitesOpen(false);
     if (roomId !== currentRoom) {
       startTransition(() => {
@@ -357,7 +359,7 @@ export default function Chat({ chat, user, onLogout }) {
       });
     }
     setGameRoomId(roomId);
-  }, [switchRoom, currentRoom]);
+  }, [switchRoom, currentRoom, isDesktop]);
 
   return (
     // 🔑 قانون ۱: ارتفاع دقیق داینامیک + جلوگیری مطلق از اسکرول کل صفحه
@@ -384,6 +386,7 @@ export default function Chat({ chat, user, onLogout }) {
           onOpenGame={handleOpenGame}
           onBrowseCampsites={() => setCampsitesOpen(true)}
           onOpenRoomInfo={(name) => { if (name) setRoomInfoName(name); }}
+          isDesktop={isDesktop}
         />
       </div>
 
@@ -405,11 +408,13 @@ export default function Chat({ chat, user, onLogout }) {
           />
 
           {/* بنر «X نفر در حال بازی» — از حضور بازی همان اتاق تغذیه می‌شود */}
-          <GameCallBanner
-            roomName={currentRoom}
-            currentUserId={user?.id}
-            onJoinGame={handleOpenGame}
-          />
+          {isDesktop && (
+            <GameCallBanner
+              roomName={currentRoom}
+              currentUserId={user?.id}
+              onJoinGame={handleOpenGame}
+            />
+          )}
         </div>
       )}
 
@@ -459,6 +464,7 @@ export default function Chat({ chat, user, onLogout }) {
                   olderError={olderError}
                   onLoadOlder={loadOlderMessages}
                   loadingMessages={isPending || messagesLoading}
+                  roomName={currentRoom}
                 />
 
                 {/* 🔑 قانون ۵: المان‌های ثابت پایین صفحه باید shrink-0 باشند */}
@@ -521,6 +527,7 @@ export default function Chat({ chat, user, onLogout }) {
       />
 
       {/* کمپ آتش (بازی سه‌بعدی چندنفره) */}
+      {isDesktop && (
       <Suspense fallback={<div className="hidden">Loading...</div>}>
         {/* مرز خطای بازی همیشه mount می‌ماند تا خطای teardown هنگام بستن
             صحنه (masked removeChild مربوط به drei <Html>) فقط بازی را ببندد
@@ -543,6 +550,7 @@ export default function Chat({ chat, user, onLogout }) {
           currentRoomId={currentRoom}
         />
       </Suspense>
+      )}
 
       {/* مودال اطلاعات اتاق */}
       {roomInfoName && (

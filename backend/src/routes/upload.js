@@ -10,6 +10,11 @@ import {
   extractStorageKey,
   headStorageObject,
   getStorageObjectBuffer,
+  createMultipartUpload,
+  createPartUploadUrl,
+  listMultipartParts,
+  completeMultipartUpload,
+  abortMultipartUpload,
 } from '../services/storageService.js';
 import {
   canUserAccessUpload,
@@ -283,70 +288,101 @@ uploadRouter.get('/avatar/:userId', auth, async (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
+// Room upload validation shared by single-PUT and multipart presign flows
+// ---------------------------------------------------------------------------
+async function prepareRoomUpload(req, res) {
+  const userId = req.userId;
+  const { roomId, roomName, fileName, fileType, fileSize } = req.body || {};
+
+  if ((!roomId && !roomName) || !fileName || !fileType || fileSize == null) {
+    res.status(400).json({ error: 'اطلاعات آپلود ناقص است.' });
+    return null;
+  }
+
+  const size = Math.floor(Number(fileSize));
+  if (!Number.isFinite(size) || size <= 0) {
+    res.status(400).json({ error: 'حجم فایل نامعتبر است.' });
+    return null;
+  }
+
+  const mime = normalizeMime(fileType);
+  if (!ALLOWED_MIME_TYPES.has(mime)) {
+    res.status(400).json({ error: 'نوع فایل مجاز نیست.' });
+    return null;
+  }
+
+  const maxSize = maxSizeFor(mime);
+  if (size > maxSize) {
+    res.status(400).json({
+      error: `حجم فایل بیش از حد است (حداکثر ${Math.round(maxSize / MB)}MB).`,
+    });
+    return null;
+  }
+
+  const room = await resolveRoom(roomName, roomId);
+  if (!room) {
+    res.status(404).json({ error: 'اتاق پیدا نشد.' });
+    return null;
+  }
+  if (!findMemberEntry(room, userId)) {
+    res.status(403).json({ error: 'عضو این اتاق نیستید.' });
+    return null;
+  }
+
+  if (!isStorageConfigured()) {
+    res.status(503).json({ error: 'ذخیره‌سازی فایل پیکربندی نشده است.' });
+    return null;
+  }
+
+  maybeCleanupStaleUploads();
+
+  const startOfDay = new Date();
+  startOfDay.setHours(0, 0, 0, 0);
+  const hourAgo = new Date(Date.now() - 60 * 60 * 1000);
+
+  const [todayCount, hourCount] = await Promise.all([
+    Upload.countDocuments({ userId, createdAt: { $gte: startOfDay } }),
+    Upload.countDocuments({ userId, createdAt: { $gte: hourAgo } }),
+  ]);
+
+  if (todayCount >= MAX_UPLOADS_PER_DAY) {
+    res.status(429).json({ error: 'محدودیت روزانه آپلود.' });
+    return null;
+  }
+  if (hourCount >= MAX_UPLOADS_PER_HOUR) {
+    res.status(429).json({ error: 'محدودیت ساعتی آپلود.' });
+    return null;
+  }
+
+  const ext = safeExtension(fileName, mime);
+  const unique = crypto.randomBytes(8).toString('hex');
+  const key = `uploads/${room._id.toString()}/${userId}_${Date.now()}_${unique}.${ext}`;
+
+  return {
+    userId,
+    room,
+    size,
+    mime,
+    fileName: String(fileName).slice(0, 255),
+    key,
+  };
+}
+
+// ---------------------------------------------------------------------------
 // POST /upload/presign
 // body: { roomId | roomName, fileName, fileType, fileSize }
 // ---------------------------------------------------------------------------
 uploadRouter.post('/presign', auth, async (req, res) => {
   try {
-    const userId = req.userId;
-    const { roomId, roomName, fileName, fileType, fileSize } = req.body || {};
+    const prepared = await prepareRoomUpload(req, res);
+    if (!prepared) return undefined;
+    const { userId, room, size, mime, fileName, key } = prepared;
 
-    // ۱) فیلدهای الزامی
-    if ((!roomId && !roomName) || !fileName || !fileType || fileSize == null) {
-      return res.status(400).json({ error: 'اطلاعات آپلود ناقص است.' });
+    // Older deployed backends ignore this flag and return a single-PUT presign;
+    // newer backends create a resumable multipart session on the same endpoint.
+    if (req.body?.multipart === true) {
+      return startMultipartRoomUpload(prepared, res);
     }
-
-    const size = Math.floor(Number(fileSize));
-    if (!Number.isFinite(size) || size <= 0) {
-      return res.status(400).json({ error: 'حجم فایل نامعتبر است.' });
-    }
-
-    const mime = normalizeMime(fileType);
-    if (!ALLOWED_MIME_TYPES.has(mime)) {
-      return res.status(400).json({ error: 'نوع فایل مجاز نیست.' });
-    }
-
-    const maxSize = maxSizeFor(mime);
-    if (size > maxSize) {
-      return res.status(400).json({
-        error: `حجم فایل بیش از حد است (حداکثر ${Math.round(maxSize / MB)}MB).`,
-      });
-    }
-
-    // ۲) عضویت در اتاق
-    const room = await resolveRoom(roomName, roomId);
-    if (!room) return res.status(404).json({ error: 'اتاق پیدا نشد.' });
-    if (!findMemberEntry(room, userId)) {
-      return res.status(403).json({ error: 'عضو این اتاق نیستید.' });
-    }
-
-    if (!isStorageConfigured()) {
-      return res.status(503).json({ error: 'ذخیره‌سازی فایل پیکربندی نشده است.' });
-    }
-
-    maybeCleanupStaleUploads();
-
-    // ۳) سهمیه‌ی کاربر
-    const startOfDay = new Date();
-    startOfDay.setHours(0, 0, 0, 0);
-    const hourAgo = new Date(Date.now() - 60 * 60 * 1000);
-
-    const [todayCount, hourCount] = await Promise.all([
-      Upload.countDocuments({ userId, createdAt: { $gte: startOfDay } }),
-      Upload.countDocuments({ userId, createdAt: { $gte: hourAgo } }),
-    ]);
-
-    if (todayCount >= MAX_UPLOADS_PER_DAY) {
-      return res.status(429).json({ error: 'محدودیت روزانه آپلود.' });
-    }
-    if (hourCount >= MAX_UPLOADS_PER_HOUR) {
-      return res.status(429).json({ error: 'محدودیت ساعتی آپلود.' });
-    }
-
-    // ۴) کلید امن (بدون path traversal)
-    const ext = safeExtension(fileName, mime);
-    const unique = crypto.randomBytes(8).toString('hex');
-    const key = `uploads/${room._id.toString()}/${userId}_${Date.now()}_${unique}.${ext}`;
 
     const [{ uploadUrl, headers }, { url: fileAccessUrl }] = await Promise.all([
       createUploadUrl({ key, mimeType: mime, fileSize: size }),
@@ -359,7 +395,7 @@ uploadRouter.post('/presign', auth, async (req, res) => {
       roomId: room._id,
       roomName: room.name,
       key,
-      fileName: String(fileName).slice(0, 255),
+      fileName,
       mimeType: mime,
       fileSize: size,
       status: 'pending',
@@ -378,6 +414,216 @@ uploadRouter.post('/presign', auth, async (req, res) => {
   } catch (err) {
     console.error('[Upload] presign error:', err);
     return res.status(500).json({ error: 'خطا در ساخت لینک آپلود' });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Resumable multipart upload (S3 multipart):
+//   POST /upload/multipart/create    -> create upload + uploadId + part plan
+//   POST /upload/multipart/part-url  -> fresh presigned URL per part
+//   POST /upload/multipart/complete  -> complete from server-listed part ETags
+// ---------------------------------------------------------------------------
+const MIN_MULTIPART_PART_SIZE = 5 * MB;
+const MAX_MULTIPART_PARTS = 10000;
+
+function computePartSize(fileSize) {
+  const minimumForCount = Math.ceil(fileSize / MAX_MULTIPART_PARTS);
+  const oneMb = MB;
+  return Math.max(MIN_MULTIPART_PART_SIZE, Math.ceil(minimumForCount / oneMb) * oneMb);
+}
+
+async function startMultipartRoomUpload(prepared, res) {
+  try {
+    const { userId, room, size, mime, fileName, key } = prepared;
+
+    const partSize = computePartSize(size);
+    const totalParts = Math.max(1, Math.ceil(size / partSize));
+
+    let uploadId;
+    try {
+      ({ uploadId } = await createMultipartUpload({ key, contentType: mime }));
+    } catch (err) {
+      const status = err?.$metadata?.httpStatusCode;
+      console.error('[Upload] multipart create storage error:', err?.name || err?.message || err);
+      if (status === 501 || status === 400 || err?.name === 'NotImplemented') {
+        return res.status(501).json({ error: 'ذخیره‌سازی از آپلود چندبخشی پشتیبانی نمی‌کند.' });
+      }
+      return res.status(502).json({ error: 'شروع آپلود چندبخشی ناموفق بود.' });
+    }
+
+    try {
+      await Upload.create({
+        userId,
+        roomId: room._id,
+        roomName: room.name,
+        key,
+        fileName,
+        mimeType: mime,
+        fileSize: size,
+        status: 'pending',
+        multipartUploadId: uploadId,
+        multipartPartSize: partSize,
+        multipartTotalParts: totalParts,
+      });
+    } catch (err) {
+      await abortMultipartUpload({ key, uploadId }).catch(() => {});
+      throw err;
+    }
+
+    const publicUrl = buildStorageUrl(key);
+    let fileAccessUrl = null;
+    try {
+      ({ url: fileAccessUrl } = await createDownloadUrl({ key }));
+    } catch {
+      fileAccessUrl = null;
+    }
+
+    return res.json({
+      success: true,
+      multipart: true,
+      uploadId,
+      key,
+      partSize,
+      totalParts,
+      publicUrl,
+      fileAccessUrl,
+    });
+  } catch (err) {
+    console.error('[Upload] multipart create error:', err);
+    return res.status(500).json({ error: 'خطا در شروع آپلود' });
+  }
+}
+
+uploadRouter.post('/multipart/create', auth, async (req, res) => {
+  try {
+    const prepared = await prepareRoomUpload(req, res);
+    if (!prepared) return undefined;
+    return startMultipartRoomUpload(prepared, res);
+  } catch (err) {
+    console.error('[Upload] multipart create error:', err);
+    return res.status(500).json({ error: 'خطا در شروع آپلود' });
+  }
+});
+
+uploadRouter.post('/multipart/part-url', auth, async (req, res) => {
+  try {
+    const { key, partNumber } = req.body || {};
+    if (typeof key !== 'string' || !key.trim()) {
+      return res.status(400).json({ error: 'key الزامی است.' });
+    }
+    const pn = Math.floor(Number(partNumber));
+    if (!Number.isInteger(pn) || pn < 1 || pn > MAX_MULTIPART_PARTS) {
+      return res.status(400).json({ error: 'شماره بخش نامعتبر است.' });
+    }
+    const upload = await Upload.findOne({ key: key.trim(), userId: req.userId }).lean();
+    if (!upload || !upload.multipartUploadId || upload.status !== 'pending') {
+      return res.status(404).json({ error: 'آپلود پیدا نشد یا کامل شده است.' });
+    }
+    if (upload.multipartTotalParts && pn > upload.multipartTotalParts) {
+      return res.status(400).json({ error: 'شماره بخش خارج از محدوده است.' });
+    }
+    if (!isStorageConfigured()) {
+      return res.status(503).json({ error: 'ذخیره‌سازی فایل پیکربندی نشده است.' });
+    }
+
+    const { url, expiresIn } = await createPartUploadUrl({
+      key: upload.key,
+      uploadId: upload.multipartUploadId,
+      partNumber: pn,
+    });
+    return res.json({
+      url,
+      expiresIn,
+      headers: { 'Content-Type': upload.mimeType || 'application/octet-stream' },
+    });
+  } catch (err) {
+    console.error('[Upload] multipart part-url error:', err);
+    return res.status(500).json({ error: 'خطا در ساخت لینک بخش آپلود' });
+  }
+});
+
+uploadRouter.post('/multipart/complete', auth, async (req, res) => {
+  try {
+    const { key } = req.body || {};
+    if (typeof key !== 'string' || !key.trim()) {
+      return res.status(400).json({ error: 'key الزامی است.' });
+    }
+    const upload = await Upload.findOne({ key: key.trim(), userId: req.userId });
+    if (!upload) return res.status(404).json({ error: 'آپلود پیدا نشد.' });
+    if (!isStorageConfigured()) {
+      return res.status(503).json({ error: 'ذخیره‌سازی فایل پیکربندی نشده است.' });
+    }
+
+    if (upload.status === 'completed') {
+      const publicUrl = buildStorageUrl(upload.key);
+      const { url: fileAccessUrl } = await createDownloadUrl({ key: upload.key });
+      return res.json({ success: true, publicUrl, fileAccessUrl });
+    }
+
+    if (!upload.multipartUploadId) {
+      return res.status(400).json({ error: 'این آپلود از نوع چندبخشی نیست.' });
+    }
+
+    const totalParts = Number(upload.multipartTotalParts);
+    if (!Number.isInteger(totalParts) || totalParts < 1) {
+      return res.status(400).json({ error: 'برنامه‌ی بخش‌های آپلود نامعتبر است.' });
+    }
+
+    const markCompletedAndRespond = async () => {
+      upload.status = 'completed';
+      upload.completedAt = new Date();
+      upload.multipartUploadId = null;
+      await upload.save();
+      const publicUrl = buildStorageUrl(upload.key);
+      const { url: fileAccessUrl } = await createDownloadUrl({ key: upload.key });
+      return res.json({ success: true, publicUrl, fileAccessUrl });
+    };
+
+    let parts;
+    try {
+      parts = await listMultipartParts({
+        key: upload.key,
+        uploadId: upload.multipartUploadId,
+      });
+    } catch (err) {
+      const status = err?.$metadata?.httpStatusCode;
+      if (err?.name === 'NoSuchUpload' || status === 404) {
+        const head = await headStorageObject(upload.key).catch(() => null);
+        if (head) return markCompletedAndRespond();
+      }
+      throw err;
+    }
+
+    const byNumber = new Map(parts.map((part) => [Number(part.PartNumber), part]));
+    const missingParts = [];
+    const completedParts = [];
+    for (let i = 1; i <= totalParts; i += 1) {
+      const part = byNumber.get(i);
+      if (!part || !part.ETag) missingParts.push(i);
+      else completedParts.push({ ETag: part.ETag, PartNumber: i });
+    }
+    if (missingParts.length) {
+      return res.status(409).json({
+        error: 'برخی بخش‌های آپلود هنوز کامل نشده‌اند.',
+        missingParts,
+      });
+    }
+
+    try {
+      await completeMultipartUpload({
+        key: upload.key,
+        uploadId: upload.multipartUploadId,
+        parts: completedParts,
+      });
+    } catch (err) {
+      const head = await headStorageObject(upload.key).catch(() => null);
+      if (!head) throw err;
+    }
+
+    return markCompletedAndRespond();
+  } catch (err) {
+    console.error('[Upload] multipart complete error:', err);
+    return res.status(500).json({ error: 'تکمیل آپلود ناموفق بود.' });
   }
 });
 
@@ -438,6 +684,15 @@ uploadRouter.post('/abort', auth, async (req, res) => {
 
     const upload = await Upload.findOne({ key: key.trim(), userId: req.userId }).lean();
     if (!upload) return res.status(404).json({ error: 'آپلود پیدا نشد.' });
+
+    if (upload.multipartUploadId) {
+      await abortMultipartUpload({
+        key: upload.key,
+        uploadId: upload.multipartUploadId,
+      }).catch((err) => {
+        console.warn('[Upload] abort multipart warning:', err?.name || err?.message || err);
+      });
+    }
 
     const result = await deleteFileIfUnreferenced({
       key: upload.key,

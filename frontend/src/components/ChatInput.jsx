@@ -1,8 +1,6 @@
 import { useState, useRef, useEffect, useMemo, useCallback, lazy, Suspense } from 'react';
-import { authHeader } from '../lib/authToken';
-import { extractVideoThumbnailFromFile } from '../lib/videoThumbnail';
+import { enqueueUploadTask } from '../lib/uploadManager';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const EmojiPickerPanel = lazy(() => import('./EmojiPickerPanel'));
 
 const MAX_LENGTH = 4000;
@@ -87,8 +85,6 @@ export default function ChatInput({ onSend, onTyping, room = null }) {
   const [isComposing, setIsComposing] = useState(false);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
-  const [isUploading, setIsUploading] = useState(false);
-  const [uploadLabel, setUploadLabel] = useState('');
   const [isDragging, setIsDragging] = useState(false);
   const [error, setError] = useState('');
 
@@ -211,7 +207,7 @@ export default function ChatInput({ onSend, onTyping, room = null }) {
 
   const handleSubmit = (e) => {
     e?.preventDefault();
-    if (!hasText || isUploading || isRecording) return;
+    if (!hasText || isRecording) return;
     onSend(value.trim());
     setValue('');
     onTyping?.(false);
@@ -228,146 +224,23 @@ export default function ChatInput({ onSend, onTyping, room = null }) {
     }
   };
 
-  const presignAndUpload = async (blobOrFile, fileName, fileType) => {
-    const mimeType = String(fileType || '').split(';')[0].trim().toLowerCase();
-    const presignRes = await fetch(`${API_URL}/upload/presign`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...authHeader() },
-      credentials: 'include',
-      body: JSON.stringify({
-        roomId: room || undefined,
-        roomName: room || undefined,
-        fileName,
-        fileType: mimeType,
-        fileSize: blobOrFile.size,
-      }),
-    });
-    if (presignRes.status === 429) {
-      const data = await presignRes.json().catch(() => ({}));
-      throw new Error(
-        data.message || data.error || 'تعداد درخواست‌های آپلود بیش از حد است. لطفاً بعداً تلاش کنید.'
-      );
-    }
-    if (!presignRes.ok) throw new Error('خطا در ارتباط با سرور');
-    const {
-      uploadUrl,
-      headers,
-      publicUrl,
-      fileAccessUrl: initialFileAccessUrl,
-      key,
-    } = await presignRes.json();
-    if (!uploadUrl) throw new Error('لینک آپلود دریافت نشد');
-
-    const abortUpload = () => {
-      if (!key) return;
-      fetch(`${API_URL}/upload/abort`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...authHeader() },
-        credentials: 'include',
-        body: JSON.stringify({ key }),
-      }).catch(() => {});
-    };
-
-    let uploadRes;
-    try {
-      uploadRes = await fetch(uploadUrl, {
-        method: 'PUT',
-        body: blobOrFile,
-        headers: headers || { 'Content-Type': mimeType },
-      });
-    } catch {
-      abortUpload();
-      throw new Error('آپلود ناموفق بود');
-    }
-    if (!uploadRes.ok) {
-      abortUpload();
-      throw new Error('آپلود ناموفق بود');
-    }
-
-    let fileAccessUrl = initialFileAccessUrl || null;
-    if (key) {
-      try {
-        const completeRes = await fetch(`${API_URL}/upload/complete`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', ...authHeader() },
-          credentials: 'include',
-          body: JSON.stringify({ key }),
-        });
-        if (completeRes.ok) {
-          const data = await completeRes.json().catch(() => ({}));
-          if (data?.fileAccessUrl) fileAccessUrl = data.fileAccessUrl;
-        }
-      } catch {
-        /* best-effort completion; message send still validates the pending record */
-      }
-    }
-
-    return { publicUrl, fileAccessUrl, key };
-  };
-
   const uploadFile = async (file) => {
     if (!file) return;
+    if (!room) {
+      return showError('ابتدا یک اتاق را انتخاب کنید');
+    }
     if (file.size > MAX_FILE_MB * 1024 * 1024) {
       return showError(`حجم فایل نباید بیشتر از ${MAX_FILE_MB} مگابایت باشد`);
     }
-    setIsUploading(true);
-    setUploadLabel(file.name);
-    try {
-      const fileNameLower = String(file.name || '').toLowerCase();
-      const isVideo = file.type?.startsWith('video/')
-        || /\.(mp4|webm|mov|m4v|ogv)$/.test(fileNameLower);
-
-      // Extract the first usable frame locally while the main file uploads.
-      const thumbnailPromise = isVideo
-        ? extractVideoThumbnailFromFile(file).catch(() => null)
-        : Promise.resolve(null);
-
-      const [{ publicUrl, fileAccessUrl }, thumbnail] = await Promise.all([
-        presignAndUpload(file, file.name, file.type),
-        thumbnailPromise,
-      ]);
-
-      let thumbnailUrl = null;
-      let thumbnailAccessUrl = null;
-      let videoDuration = null;
-      if (thumbnail) {
-        if (Number.isFinite(thumbnail.duration) && thumbnail.duration > 0) {
-          videoDuration = Math.round(thumbnail.duration * 1000) / 1000;
-        }
-        if (thumbnail.blob) {
-          try {
-            const poster = await presignAndUpload(
-              thumbnail.blob,
-              `poster-${Date.now()}.jpg`,
-              thumbnail.blob.type || 'image/jpeg'
-            );
-            if (poster?.publicUrl) thumbnailUrl = poster.publicUrl;
-            if (poster?.fileAccessUrl) thumbnailAccessUrl = poster.fileAccessUrl;
-          } catch {
-            /* poster is optional; the message still sends */
-          }
-        }
-      }
-
-      onSend({
-        type: 'file',
-        fileUrl: publicUrl,
-        fileAccessUrl,
-        fileName: file.name,
-        fileType: file.type,
-        fileSize: file.size,
-        text: file.name,
-        ...(thumbnailUrl ? { thumbnailUrl } : {}),
-        ...(thumbnailAccessUrl ? { thumbnailAccessUrl } : {}),
-        ...(videoDuration ? { videoDuration } : {}),
-      });
-    } catch (err) {
-      showError(err.message || 'خطا در آپلود فایل');
-    } finally {
-      setIsUploading(false);
-      setUploadLabel('');
-      if (fileInputRef.current) fileInputRef.current.value = '';
-    }
+    enqueueUploadTask({
+      room,
+      file,
+      fileName: file.name,
+      fileType: file.type,
+      fileSize: file.size,
+      text: file.name,
+    });
+    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   const handleFileInput = (e) => uploadFile(e.target.files?.[0]);
@@ -452,27 +325,26 @@ export default function ChatInput({ onSend, onTyping, room = null }) {
   }, [recordingTime, isRecording, stopAndSendRecording]);
 
   const uploadAudio = async (blob, type) => {
-    setIsUploading(true);
-    setUploadLabel('پیام صوتی');
     try {
+      if (!room) {
+        showError('ابتدا یک اتاق را انتخاب کنید');
+        return;
+      }
       const baseType = type.split(';')[0];
       const ext = baseType.includes('mp4') ? 'm4a' : baseType.includes('ogg') ? 'ogg' : 'webm';
       const fileName = `voice-${Date.now()}.${ext}`;
-      const { publicUrl, fileAccessUrl } = await presignAndUpload(blob, fileName, baseType);
-      onSend({
-        type: 'file',
-        fileUrl: publicUrl,
-        fileAccessUrl,
+      enqueueUploadTask({
+        room,
+        file: blob,
         fileName,
         fileType: baseType,
         fileSize: blob.size,
+        kind: 'voice',
         text: 'پیام صوتی',
       });
     } catch (err) {
       showError(err.message || 'خطا در ارسال پیام صوتی');
     } finally {
-      setIsUploading(false);
-      setUploadLabel('');
       setRecordingTime(0);
     }
   };
@@ -518,22 +390,6 @@ export default function ChatInput({ onSend, onTyping, room = null }) {
             >
               <Icon d={ICONS.close} className="size-4" />
             </button>
-          </div>
-        )}
-
-        {isUploading && (
-          <div
-            className="cic-anim mb-2 flex items-center gap-3 rounded-2xl border border-primary-500/20 bg-primary-500/10 px-3 py-2.5"
-            style={{ animation: 'cic-up .25s ease-out' }}
-          >
-            <Spinner />
-            <div className="min-w-0 flex-1">
-              <p className="text-xs text-primary-200/80">در حال ارسال...</p>
-              <p className="truncate text-sm font-medium text-surface-100" dir="auto">{uploadLabel}</p>
-            </div>
-            <div className="hidden xs:block h-1 w-20 overflow-hidden rounded-full bg-white/10">
-              <div className="h-full w-1/2 rounded-full bg-primary-400 animate-pulse" />
-            </div>
           </div>
         )}
 
@@ -618,7 +474,7 @@ export default function ChatInput({ onSend, onTyping, room = null }) {
                 ? 'border-primary-500/40 bg-surface-900 shadow-[0_0_0_4px_rgba(99,102,241,0.08)]'
                 : 'border-white/10 bg-surface-900/85 hover:bg-surface-900 hover:border-white/20'}`}
           >
-            <IconButton label="ارسال فایل" disabled={isUploading} onClick={() => fileInputRef.current?.click()}>
+            <IconButton label="ارسال فایل" onClick={() => fileInputRef.current?.click()}>
               <Icon d={ICONS.clip} />
             </IconButton>
             <input
@@ -681,7 +537,6 @@ export default function ChatInput({ onSend, onTyping, room = null }) {
               <button
                 key="send"
                 type="submit"
-                disabled={isUploading}
                 aria-label="ارسال پیام"
                 className="cic-anim grid place-items-center size-11 shrink-0 rounded-full text-white outline-none touch-manipulation cursor-pointer
                            bg-linear-to-br from-primary-500 via-primary-600 to-accent-600
@@ -697,7 +552,6 @@ export default function ChatInput({ onSend, onTyping, room = null }) {
                 key="mic"
                 type="button"
                 onClick={startRecording}
-                disabled={isUploading}
                 aria-label="ضبط پیام صوتی"
                 className="cic-anim grid place-items-center size-11 shrink-0 rounded-full outline-none touch-manipulation cursor-pointer
                            bg-white/[0.06] text-surface-200 transition-all duration-200

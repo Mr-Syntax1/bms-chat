@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useCallback, useState, useMemo } fr
 import { sileo } from 'sileo';
 import MessageBubble from './MessageBubble';
 import MessageListSkeleton from './MessageListSkeleton';
+import PendingUploads from './PendingUploads';
 import { BUBBLE_MENU_ICONS, QUICK_REACTIONS, FULL_REACTIONS } from '../lib/bubbleMenuIcons.jsx';
 import ContextMenu from './ContextMenu';
 import { animateWillChange, clearWillChange } from '../lib/willChange';
@@ -88,6 +89,7 @@ export default function MessageList({
   olderError = null,
   onLoadOlder,
   loadingMessages = false,
+  roomName = null,
 }) {
   const messagesEndRef = useRef(null);
   const containerRef = useRef(null);
@@ -266,6 +268,10 @@ export default function MessageList({
       loadLockRef.current = false;
     });
   }, [hasMore, loadingOlder, onLoadOlder]);
+
+  const handlePendingAdded = useCallback(() => {
+    if (isAtBottom) scrollToBottom(true);
+  }, [isAtBottom, scrollToBottom]);
 
   const handleScroll = useCallback(() => {
     if (scrollRafRef.current) return;
@@ -483,6 +489,8 @@ export default function MessageList({
             </div>
           );
         })}
+
+        <PendingUploads roomName={roomName} onAdded={handlePendingAdded} />
 
         <div ref={messagesEndRef} />
       </div>
