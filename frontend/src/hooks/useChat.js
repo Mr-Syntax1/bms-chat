@@ -21,6 +21,11 @@ import {
 import useNotificationStore from '../stores/notificationStore';
 import { saveAuthToken, clearAuthToken } from '../lib/authToken';
 import { handleSessionExpired, isSessionExpired, markSessionActive } from '../lib/session';
+import {
+  CACHED_MESSAGE_LIMIT,
+  getCachedRoomMessages,
+  saveRoomMessages,
+} from '../lib/chatCache';
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -188,12 +193,16 @@ export function useChat() {
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [olderError, setOlderError] = useState(null);
   const [messagesLoading, setMessagesLoading] = useState(false);
+  const [unreadInfo, setUnreadInfo] = useState(null);
   const paginationRef = useRef({
     room: null,
     hasMore: false,
     nextCursor: null,
     loading: false,
   });
+  const showingCacheRef = useRef(false);
+  const serverHistorySeqRef = useRef(null);
+  const cacheSaveTimerRef = useRef(null);
 
   const currentRoomRef = useRef(null);
   const currentUserRef = useRef(null);
@@ -744,6 +753,22 @@ export function useChat() {
     [teardownRoom, bindRoomHandlers]
   );
 
+  const loadCachedRoomPreview = useCallback(async (userId, roomName, seq) => {
+    if (!userId || !roomName) return;
+    try {
+      const cached = await getCachedRoomMessages(userId, roomName);
+      if (!cached.length) return;
+      if (seq !== switchSeqRef.current) return;
+      if (serverHistorySeqRef.current === seq) return;
+      if (paginationRef.current.room !== roomName) return;
+      showingCacheRef.current = true;
+      setMessages((prev) => (prev.length ? prev : cached));
+      setMessagesLoading(false);
+    } catch {
+      /* ignore cache read errors */
+    }
+  }, []);
+
   const enterRoom = useCallback(
     async ({ room, history, partnerName, hasMore: roomHasMore, nextCursor: roomNextCursor, seq = null }) => {
       const isStale = () => seq != null && seq !== switchSeqRef.current;
@@ -766,12 +791,44 @@ export function useChat() {
       if (!activated || isStale()) return { ok: false, stale: true };
 
       const initialHistory = Array.isArray(history) ? history : [];
+      const wasShowingCache = showingCacheRef.current;
+      showingCacheRef.current = false;
+      serverHistorySeqRef.current = seq;
+
+      const myId = currentUserRef.current?.id;
+      if (myId) {
+        const unreadMessages = initialHistory.filter((m) => {
+          if (!m || !m.id || m.type === 'system') return false;
+          const senderId = m.senderId ?? m.userId;
+          if (senderId != null && String(senderId) === String(myId)) return false;
+          const readBy = Array.isArray(m.readBy) ? m.readBy.map(String) : [];
+          return !readBy.includes(String(myId));
+        });
+        setUnreadInfo(unreadMessages.length ? {
+          room,
+          count: unreadMessages.length,
+          firstUnreadId: unreadMessages[0].id,
+          ids: unreadMessages.map((m) => m.id),
+        } : null);
+      } else {
+        setUnreadInfo(null);
+      }
+
       setMessages((prev) => {
         if (!prev.length) return initialHistory;
         const ids = new Set(initialHistory.map((m) => m && m.id).filter(Boolean));
-        const extras = prev.filter(
-          (m) => m && m.id && !ids.has(m.id) && (!m.room || m.room === room)
-        );
+        const latestTime = initialHistory.reduce((max, m) => {
+          const t = m?.createdAt ? new Date(m.createdAt).getTime() : 0;
+          return Number.isFinite(t) && t > max ? t : max;
+        }, 0);
+        const extras = prev.filter((m) => {
+          if (!m || !m.id || ids.has(m.id)) return false;
+          if (m.room && m.room !== room) return false;
+          if (!wasShowingCache) return true;
+          if (String(m.id).startsWith('temp-')) return true;
+          const t = m.createdAt ? new Date(m.createdAt).getTime() : 0;
+          return t > latestTime;
+        });
         return extras.length ? [...initialHistory, ...extras] : initialHistory;
       });
       setCurrentRoom(room);
@@ -838,6 +895,7 @@ export function useChat() {
     setAblyAuthContext({ roomName: null, callId: null });
     currentRoomRef.current = null;
     paginationRef.current = { room: null, hasMore: false, nextCursor: null, loading: false };
+    showingCacheRef.current = false;
     setCurrentRoom(null);
     setMessages([]);
     setHasMore(false);
@@ -846,6 +904,7 @@ export function useChat() {
     setOlderError(null);
     setMessagesLoading(false);
     setDmPartnerName(null);
+    setUnreadInfo(null);
     resetTyping();
   }, [teardownRoom, resetTyping]);
 
@@ -1010,10 +1069,12 @@ export function useChat() {
     setOlderError(null);
     setMessagesLoading(false);
     paginationRef.current = { room: null, hasMore: false, nextCursor: null, loading: false };
+    showingCacheRef.current = false;
     setRooms([]);
     setCurrentRoom(null);
     setOnlineUsers([]);
     setDmPartnerName(null);
+    setUnreadInfo(null);
     setNotifications([]);
     setUnreadCount(0);
     setShowNotifications(false);
@@ -1116,6 +1177,7 @@ export function useChat() {
       }
       resetTyping();
       setDmPartnerName(null);
+      setUnreadInfo(null);
 
       paginationRef.current = { room: roomName, hasMore: false, nextCursor: null, loading: false };
       setCurrentRoom(roomName);
@@ -1125,6 +1187,8 @@ export function useChat() {
       setOlderError(null);
       setLoadingOlder(false);
       setMessagesLoading(true);
+
+      void loadCachedRoomPreview(currentUserRef.current?.id, roomName, seq);
 
       const recoverPreviousRoom = () => {
         setMessagesLoading(false);
@@ -1176,7 +1240,7 @@ export function useChat() {
         return { error: err.message };
       }
     },
-    [enterRoom, leaveCurrentRoomLocally, resetTyping, teardownRoom]
+    [enterRoom, leaveCurrentRoomLocally, loadCachedRoomPreview, resetTyping, teardownRoom]
   );
 
   useEffect(() => {
@@ -1210,12 +1274,17 @@ export function useChat() {
       };
       if (provisionalRoom) setCurrentRoom(provisionalRoom);
       setDmPartnerName(targetUsername ?? null);
+      setUnreadInfo(null);
       setMessages([]);
       setHasMore(false);
       setNextCursor(null);
       setOlderError(null);
       setLoadingOlder(false);
       setMessagesLoading(true);
+
+      if (provisionalRoom) {
+        void loadCachedRoomPreview(currentUserRef.current?.id, provisionalRoom, seq);
+      }
 
       const recoverPreviousRoom = () => {
         setMessagesLoading(false);
@@ -1269,7 +1338,7 @@ export function useChat() {
         return { success: false, error: err.message };
       }
     },
-    [enterRoom, resetTyping, teardownRoom]
+    [enterRoom, loadCachedRoomPreview, resetTyping, teardownRoom]
   );
 
   const createRoom = useCallback(async (name, isPrivate = false) => {
@@ -1688,8 +1757,24 @@ export function useChat() {
 
   const markNotificationsAsRead = useCallback(() => markRead(null), [markRead]);
 
+  // ذخیره‌ی آخرین پیام‌های هر اتاق در حافظه‌ی مرورگر برای نمایش فوری در ورود بعدی
+  useEffect(() => {
+    const room = currentRoom;
+    const userId = sessionUserId || currentUserRef.current?.id;
+    if (!room || !userId || !messages.length) return undefined;
+    clearTimeout(cacheSaveTimerRef.current);
+    cacheSaveTimerRef.current = setTimeout(() => {
+      const stable = messages
+        .filter((m) => m && m.id && !String(m.id).startsWith('temp-') && (!m.room || m.room === room))
+        .slice(-CACHED_MESSAGE_LIMIT);
+      if (stable.length) saveRoomMessages(userId, room, stable);
+    }, 350);
+    return () => clearTimeout(cacheSaveTimerRef.current);
+  }, [messages, currentRoom, sessionUserId]);
+
   return {
     messages,
+    unreadInfo,
     hasMore,
     nextCursor,
     loadingOlder,

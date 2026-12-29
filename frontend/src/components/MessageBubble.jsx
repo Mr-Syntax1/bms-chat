@@ -5,7 +5,10 @@ import { useNavigate } from 'react-router-dom';
 import VoiceMessage from './VoiceMessage';
 import VideoMessage from './VideoMessage';
 import ProgressiveImage from './ProgressiveImage';
+import MediaDownloadButton from './MediaDownloadButton';
 import { useFileAccessUrl } from '../hooks/useFileAccessUrl';
+import { useCachedMedia } from '../hooks/useCachedMedia';
+import { getMediaCacheKey } from '../lib/mediaCache';
 
 function formatBytes(bytes) {
   if (bytes === 0) return '0 Bytes';
@@ -27,6 +30,8 @@ function getFileIcon(fileType, fileName) {
 
 function FilePreview({ msg, isMine, onImageClick }) {
   const { url, prefetch, onError } = useFileAccessUrl(msg);
+  const mediaKey = getMediaCacheKey(msg);
+  const { url: cachedUrl } = useCachedMedia(mediaKey);
   const ext = msg.fileName?.split('.').pop()?.toLowerCase();
   const isImage = msg.fileType?.startsWith('image/');
   const isAudio = msg.fileType?.startsWith('audio/')
@@ -47,25 +52,33 @@ function FilePreview({ msg, isMine, onImageClick }) {
   }
 
   if (isImage) {
+    const displayUrl = cachedUrl || url;
     return (
       <div className="block">
-        <button
-          type="button"
-          onClick={() => onImageClick?.({ src: url, alt: msg.fileName || 'Image' })}
-          onPointerEnter={prefetch}
-          onFocus={prefetch}
-          className="block cursor-zoom-in focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded-xl overflow-hidden"
-          aria-label="مشاهده تصویر"
-        >
-          <ProgressiveImage
-            src={url}
-            alt={msg.fileName || 'Image'}
-            intrinsic
-            className="w-[240px] sm:w-[280px] max-w-full min-h-[140px] max-h-64 rounded-xl shadow-md transition-transform hover:scale-[1.015]"
-            imgClassName="max-h-64 object-cover"
-            onError={onError}
+        <div className="relative inline-block max-w-full">
+          <button
+            type="button"
+            onClick={() => onImageClick?.({ src: displayUrl, alt: msg.fileName || 'Image', downloadKey: mediaKey })}
+            onPointerEnter={prefetch}
+            onFocus={prefetch}
+            className="block cursor-zoom-in focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded-xl overflow-hidden"
+            aria-label="مشاهده تصویر"
+          >
+            <ProgressiveImage
+              src={displayUrl}
+              alt={msg.fileName || 'Image'}
+              intrinsic
+              className="w-[240px] sm:w-[280px] max-w-full min-h-[140px] max-h-64 rounded-xl shadow-md transition-transform hover:scale-[1.015]"
+              imgClassName="max-h-64 object-cover"
+              onError={onError}
+            />
+          </button>
+          <MediaDownloadButton
+            msg={msg}
+            url={displayUrl}
+            className="top-2 left-2"
           />
-        </button>
+        </div>
         <div className="flex items-center gap-2 mt-2 px-1 text-xs opacity-70">
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -187,8 +200,8 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
     onOpenContextMenu?.(msg.id, x, y, anchor);
   }, [isSystem, isMine, msg.id, onOpenContextMenu]);
 
-  const handleImageClick = useCallback(({ src, alt }) => {
-    setLightbox({ src, alt });
+  const handleImageClick = useCallback(({ src, alt, downloadKey }) => {
+    setLightbox({ src, alt, downloadKey });
   }, []);
 
   if (isSystem) {
@@ -366,6 +379,7 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
           src={lightbox.src}
           alt={lightbox.alt}
           downloadName={lightbox.alt}
+          downloadKey={lightbox.downloadKey}
           initialZoom={1}
           onClose={() => setLightbox(null)}
         />

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { authHeader } from '../lib/authToken';
+import { getCachedMedia, saveCachedMedia } from '../lib/mediaCache';
+import { saveBlobToDevice } from '../lib/downloadManager';
 
 const ICON_PATHS = {
   minus: 'M5 12h14',
@@ -28,6 +30,7 @@ export default function ImageLightbox({
   src,
   alt = '',
   downloadName,
+  downloadKey,
   initialZoom = 1,
   withCredentials = false,
   onClose,
@@ -93,19 +96,30 @@ export default function ImageLightbox({
 
   const handleDownload = async () => {
     if (!src) return;
+    const name = downloadName || alt || 'image';
     try {
+      if (downloadKey) {
+        const record = await getCachedMedia(downloadKey);
+        if (record?.blob) {
+          saveBlobToDevice(record.blob, record.name || name);
+          return;
+        }
+      }
       const res = await fetch(src, withCredentials
         ? { credentials: 'include', headers: authHeader() }
         : undefined);
       const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = downloadName || alt || 'image';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      if (downloadKey) {
+        const saved = await saveCachedMedia(downloadKey, blob, {
+          name,
+          type: blob.type || 'image/jpeg',
+          size: blob.size,
+        });
+        if (saved && typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('bms:media-cached', { detail: { key: downloadKey } }));
+        }
+      }
+      saveBlobToDevice(blob, name);
     } catch {
       window.open(src, '_blank', 'noopener,noreferrer');
     }

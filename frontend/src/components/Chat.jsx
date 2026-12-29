@@ -31,6 +31,7 @@ export default function Chat({ chat, user, onLogout }) {
 
   const {
     messages,
+    unreadInfo,
     hasMore,
     loadingOlder,
     olderError,
@@ -453,6 +454,7 @@ export default function Chat({ chat, user, onLogout }) {
                 <MessageList
                   key={currentRoom}
                   messages={messages}
+                  unreadInfo={unreadInfo}
                   currentUsername={user?.username}
                   onDeleteMessage={deleteMessage}
                   onEditMessage={editMessage}

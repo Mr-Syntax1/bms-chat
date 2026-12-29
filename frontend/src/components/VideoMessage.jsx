@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFileAccessUrl } from '../hooks/useFileAccessUrl';
 import { resolveFileAccessUrl } from '../lib/fileAccess';
+import { getMediaCacheKey } from '../lib/mediaCache';
 import {
   extractVideoThumbnailFromUrl,
   formatVideoDuration,
 } from '../lib/videoThumbnail';
+import { useCachedMedia } from '../hooks/useCachedMedia';
+import MediaDownloadButton from './MediaDownloadButton';
 import VideoLightbox from './VideoLightbox';
 
 // Bounded in-memory cache of lazily extracted posters for older video messages.
@@ -50,6 +53,7 @@ function Icon({ path, className = 'w-5 h-5', fill = 'none' }) {
 
 export default function VideoMessage({ msg, size }) {
   const { url, prefetch, refresh, original } = useFileAccessUrl(msg);
+  const { url: cachedUrl } = useCachedMedia(getMediaCacheKey(msg));
   const cardRef = useRef(null);
   const posterRetriedRef = useRef(false);
   const extractTriedRef = useRef(false);
@@ -174,7 +178,7 @@ export default function VideoMessage({ msg, size }) {
   const openPlayer = useCallback(async () => {
     setPlayerOpen(true);
     setLoadError(false);
-    let nextUrl = resolvedSrc || url;
+    let nextUrl = cachedUrl || resolvedSrc || url;
     if (!nextUrl && original) {
       try {
         nextUrl = await refresh();
@@ -187,7 +191,7 @@ export default function VideoMessage({ msg, size }) {
     } else {
       setLoadError(true);
     }
-  }, [resolvedSrc, url, original, refresh]);
+  }, [cachedUrl, resolvedSrc, url, original, refresh]);
 
   const refreshVideoSource = useCallback(async () => {
     try {
@@ -209,11 +213,18 @@ export default function VideoMessage({ msg, size }) {
   const cardAspect = aspect || (16 / 9);
 
   return (
-    <div className="block max-w-full">
-      <button
+    <div className="relative block w-fit max-w-full">
+      <div
         ref={cardRef}
-        type="button"
+        role="button"
+        tabIndex={0}
         onClick={openPlayer}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            openPlayer();
+          }
+        }}
         onPointerEnter={prefetch}
         onFocus={prefetch}
         className="video-message-card group relative block w-[270px] sm:w-[310px] max-w-full rounded-2xl overflow-hidden cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
@@ -276,11 +287,17 @@ export default function VideoMessage({ msg, size }) {
             </span>
           )}
         </span>
-      </button>
+      </div>
+
+      <MediaDownloadButton
+        msg={msg}
+        url={cachedUrl || url}
+        className="top-2.5 left-2.5"
+      />
 
       {playerOpen && (
         <VideoLightbox
-          src={resolvedSrc || url || null}
+          src={loadError ? (cachedUrl || resolvedSrc || url || null) : (resolvedSrc || cachedUrl || url || null)}
           poster={posterSrc || undefined}
           fileName={fileName}
           durationHint={duration}

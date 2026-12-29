@@ -60,6 +60,26 @@ function DateSeparator({ label }) {
   );
 }
 
+function UnreadDivider({ count }) {
+  const label = count > 0
+    ? `شما ${count.toLocaleString('fa-IR')} پیام ناخوانده دارید`
+    : 'پیام‌های ناخوانده';
+  return (
+    <div
+      data-unread-divider="true"
+      className="flex items-center justify-center gap-2 my-4 animate-fade-in"
+      role="status"
+      aria-live="polite"
+    >
+      <span className="h-px flex-1 max-w-28 bg-primary-400/35" aria-hidden="true" />
+      <span className="rounded-full border border-primary-400/30 bg-primary-500/10 px-3 py-1 text-[11px] font-semibold text-primary-200 shadow-sm whitespace-nowrap">
+        {label}
+      </span>
+      <span className="h-px flex-1 max-w-28 bg-primary-400/35" aria-hidden="true" />
+    </div>
+  );
+}
+
 // نشانگر بارگذاری پیام‌های قدیمی‌تر — سبک و هماهنگ با هویت بصری BMS
 function OlderMessagesLoader({ label = 'در حال بارگذاری پیام‌های قدیمی‌تر' }) {
   return (
@@ -90,11 +110,23 @@ export default function MessageList({
   onLoadOlder,
   loadingMessages = false,
   roomName = null,
+  unreadInfo = null,
 }) {
   const messagesEndRef = useRef(null);
   const containerRef = useRef(null);
   const [showScrollButton, setShowScrollButton] = useState(false);
   const [isAtBottom, setIsAtBottom] = useState(true);
+  const [dismissedUnreadKey, setDismissedUnreadKey] = useState(null);
+  const [unreadJumpedKey, setUnreadJumpedKey] = useState(null);
+
+  const activeUnread = unreadInfo && unreadInfo.room === roomName && unreadInfo.firstUnreadId
+    ? unreadInfo
+    : null;
+  const unreadKey = activeUnread
+    ? `${activeUnread.room}|${activeUnread.firstUnreadId}|${activeUnread.count}`
+    : null;
+  const unreadDismissed = Boolean(unreadKey && dismissedUnreadKey === unreadKey);
+  const showUnread = Boolean(activeUnread && !unreadDismissed);
 
   // استیتهای کادر شناور تاریخ
   const [floatingDate, setFloatingDate] = useState('');
@@ -217,6 +249,35 @@ export default function MessageList({
     }
   }, []);
 
+  const jumpToUnread = useCallback((smooth = true) => {
+    const root = containerRef.current;
+    if (!root) return false;
+    const target = root.querySelector('[data-unread-divider="true"]')
+      || (activeUnread?.firstUnreadId
+        ? root.querySelector(`[data-flash-id="${activeUnread.firstUnreadId}"]`)
+        : null);
+    if (!target) return false;
+    target.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'center' });
+    return true;
+  }, [activeUnread]);
+
+  // در ورود به اتاقی که پیام ناخوانده دارد، مثل تلگرام روی اولین پیام ناخوانده می‌ایستیم
+  useEffect(() => {
+    if (!unreadKey || unreadDismissed) return undefined;
+    if (unreadJumpedKey === unreadKey) return undefined;
+    const raf = requestAnimationFrame(() => {
+      const moved = jumpToUnread(false);
+      setUnreadJumpedKey(unreadKey);
+      if (moved) {
+        setIsAtBottom(false);
+        setShowScrollButton(true);
+      } else {
+        scrollToBottom(false);
+      }
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [unreadKey, unreadDismissed, unreadJumpedKey, messages.length, jumpToUnread, scrollToBottom]);
+
   // IntersectionObserver for the floating date badge (no layout thrash) (no layout thrash)
   const setupDateObserver = useCallback(() => {
     if (dateObserverRef.current) return;
@@ -284,13 +345,14 @@ export default function MessageList({
       setIsAtBottom(atBottom);
       setShowScrollButton(!atBottom);
       if (atBottom) {
+        if (activeUnread && !unreadDismissed && unreadKey) setDismissedUnreadKey(unreadKey);
         setIsFloatingVisible(false);
         if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current);
       }
       if (pendingPrependRef.current) pendingPrependRef.current.top = el.scrollTop;
       if (el.scrollTop < 140) maybeLoadOlder();
     });
-  }, [maybeLoadOlder]);
+  }, [maybeLoadOlder, activeUnread, unreadDismissed, unreadKey]);
 
   // با رسیدن پیام‌های قدیمی‌تر، موقعیت اسکرول فعلی کاربر حفظ می‌شود
   useLayoutEffect(() => {
@@ -324,17 +386,27 @@ export default function MessageList({
     };
   }, []);
 
+  const hasUnreadAnchor = Boolean(
+    activeUnread
+    && messages.some((m) => String(m.id ?? m._id) === String(activeUnread.firstUnreadId))
+  );
+  const pendingUnreadJump = Boolean(
+    showUnread && hasUnreadAnchor && unreadJumpedKey !== unreadKey
+  );
+
   useEffect(() => {
+    if (pendingUnreadJump) return;
     if (isAtBottom) {
       scrollToBottom(false);
     } else {
       setTimeout(() => setShowScrollButton(true), 0);
     }
-  }, [messages.length, isAtBottom, scrollToBottom]);
+  }, [messages.length, isAtBottom, scrollToBottom, pendingUnreadJump]);
 
   useEffect(() => {
+    if (pendingUnreadJump) return;
     scrollToBottom(false);
-  }, [scrollToBottom]);
+  }, [scrollToBottom, pendingUnreadJump]);
 
   // گروهبندی پیامها بر اساس تاریخ و اضافه کردن جداکنندهها — فرمت تاریخ یکبار در هر پیام
   const messagesWithSeparators = useMemo(() => {
@@ -355,6 +427,14 @@ export default function MessageList({
         });
       }
 
+      if (activeUnread && String(msg.id ?? msg._id) === String(activeUnread.firstUnreadId)) {
+        result.push({
+          type: 'unread-divider',
+          id: `unread-${i}`,
+          count: activeUnread.count,
+        });
+      }
+
       // گروه‌بندی هدر پیام‌ها بر اساس ID (نه نام قابل‌تغییر)
       const sameSender = prev && (
         (prev.senderId != null && msg.senderId != null)
@@ -371,7 +451,7 @@ export default function MessageList({
     });
 
     return result;
-  }, [messages]);
+  }, [messages, activeUnread]);
 
   // observe date markers after rows render
   useEffect(() => {
@@ -464,6 +544,9 @@ export default function MessageList({
           if (item.type === 'date-separator') {
             return <DateSeparator key={item.id} label={item.label} />;
           }
+          if (item.type === 'unread-divider') {
+            return showUnread ? <UnreadDivider key={item.id} count={item.count} /> : null;
+          }
 
           return (
             <div
@@ -495,7 +578,25 @@ export default function MessageList({
         <div ref={messagesEndRef} />
       </div>
 
-      {showScrollButton && (
+      {showUnread && (
+        <button
+          type="button"
+          onClick={() => {
+            const moved = jumpToUnread(true);
+            if (!moved) scrollToBottom(true);
+            if (unreadKey) setDismissedUnreadKey(unreadKey);
+          }}
+          className="absolute bottom-6 left-1/2 -translate-x-1/2 z-10 inline-flex items-center gap-2 rounded-full bg-linear-to-r from-primary-600 to-primary-700 px-4 py-2.5 text-xs font-bold text-white shadow-xl shadow-primary-950/40 ring-1 ring-white/15 transition-all duration-200 hover:brightness-110 active:scale-95 cursor-pointer animate-fade-in"
+          aria-label={`رفتن به پیام‌های ناخوانده (${activeUnread.count})`}
+        >
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M19 14l-7 7m0 0l-7-7m7 7V3" />
+          </svg>
+          <span>{activeUnread.count.toLocaleString('fa-IR')} پیام ناخوانده</span>
+        </button>
+      )}
+
+      {showScrollButton && !showUnread && (
         <button
           onClick={() => {
             scrollToBottom();
