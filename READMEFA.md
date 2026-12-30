@@ -300,7 +300,7 @@ sequenceDiagram
 </tr>
 </table>
 
-`@upstash/blob` در فهرست وابستگی‌های بک‌اند است، اما در Runtime بررسی‌شده استفاده نمی‌شود. وابستگی/سرور/کلاینت فعال Socket.IO وجود ندارد. فرانت‌اند برای رفتارهای تأییدشده از `react-hook-form`، `yup`، `sileo` و `emoji-picker-react` نیز استفاده می‌کند.
+وابستگی/سرور/کلاینت فعال Socket.IO وجود ندارد. فرانت‌اند برای رفتارهای تأییدشده از `react-hook-form`، `yup`، `sileo` و `emoji-picker-react` نیز استفاده می‌کند.
 
 ## 6. استقرار نسخهٔ تولیدی خودتان
 
@@ -477,7 +477,7 @@ flowchart TB
 > [!NOTE]
 > مسیر presign آپلود به JWT برنامه و عضویت در اتاق مقصد نیاز دارد. بک‌اند همچنین allowlist نوع فایل، سقف حجم هر نوع، سهمیهٔ ساعتی/روزانهٔ هر کاربر، کلید تصادفی ذخیره‌سازی و هدرهای امضاشدهٔ `Content-Type`/`Content-Length` را اعمال می‌کند. CORS باکت برای آپلود/دانلود مستقیم مرورگر الزامی است.
 >
-> **مهاجرت از DBByte:** شیءهای موجود باید پیش از فعال‌سازی این بک‌اند با همان key از DBByte به Tigris کپی شوند. بک‌اند URLهای قدیمی `https://s3.dbbyte.com/<bucket>/<key>` را می‌شناسد و به Bucket فعال Tigris نگاشت می‌کند؛ بنابراین نیازی به تغییر URLها در MongoDB نیست. اسکریپت مهاجرت، بررسی، ترتیب Deploy و بازگشت در [docs/STORAGE_MIGRATION_TIGRIS.md](docs/STORAGE_MIGRATION_TIGRIS.md) آمده است. تا تأیید مهاجرت، شیءها و اعتبارنامه‌های DBByte را حذف نکنید.
+> **ذخیره‌سازی فقط Tigris:** Tigris تنها ارائه‌دهندهٔ ذخیره‌سازی شیء در زمان اجراست. شیءهای قدیمی DBByte باید پیش از فعال‌سازی این بک‌اند با همان key به Tigris کپی شوند و ارجاع‌های MongoDB (URLها) پس از تأیید وجود شیء در Tigris به URLهای متعارف Tigris تغییر کنند. اسکریپت مهاجرت، بررسی، ترتیب Deploy و بازگشت در [docs/STORAGE_MIGRATION_TIGRIS.md](docs/STORAGE_MIGRATION_TIGRIS.md) آمده است. تا تأیید مهاجرت، شیءهای منبع قدیمی را حذف نکنید. بک‌اند در زمان اجرا هیچ اعتبارنامه یا fallback برای ارائه‌دهنده‌های قدیمی نمی‌خواند.
 
 ### 6.6 Hugging Face — یکپارچه‌سازی TURN
 
@@ -500,7 +500,7 @@ flowchart TB
 
 1. **MongoDB Atlas:** Cluster، کاربر دیتابیس، قانون شبکه و `MONGODB_URI` را بسازید.
 2. **Ably:** برنامه و `ABLY_API_KEY` را بسازید.
-3. **Tigris:** Bucket خصوصی بسازید، به Access key دسترسی ReadWrite همان Bucket بدهید، CORS را تنظیم کنید و در صورت مهاجرت دادهٔ موجود اسکریپت [docs/STORAGE_MIGRATION_TIGRIS.md](docs/STORAGE_MIGRATION_TIGRIS.md) را اجرا کنید.
+3. **Tigris:** Bucket خصوصی بسازید، به Access key دسترسی ReadWrite همان Bucket بدهید، CORS را تنظیم کنید و در صورت مهاجرت دادهٔ موجود، اسکریپت یک‌بارهٔ مهاجرت را با `npm run migrate:dbbyte -- --verify-db` در `backend/` اجرا کنید ([docs/STORAGE_MIGRATION_TIGRIS.md](docs/STORAGE_MIGRATION_TIGRIS.md)). اعتبارنامه‌های منبع قدیمی فقط ورودی موقت همان Job مهاجرت‌اند و در محیط اجرای Production قرار نمی‌گیرند.
 4. **Hugging Face:** در صورت نیاز `HF_TOKEN` برای TURN بسازید.
 5. **Suga backend:** `backend/` را Deploy و متغیرهای محیطی را تنظیم کنید.
 6. **URL عمومی Suga:** origin HTTPS بک‌اند را بردارید.
@@ -530,7 +530,7 @@ flowchart TB
 | `TIGRIS_BUCKET` | برای آپلود الزامی | نام Bucket خصوصی Tigris |
 | `TIGRIS_ACCESS_KEY_ID` | برای آپلود الزامی | Access key تیگریس (`tid_...`)؛ فقط بک‌اند |
 | `TIGRIS_SECRET_ACCESS_KEY` | برای آپلود الزامی | Secret key تیگریس (`tsec_...`)؛ فقط بک‌اند |
-| `DBBYTE_ENDPOINT`, `DBBYTE_ACCESS_KEY_ID`, `DBBYTE_API_KEY`, `DBBYTE_BUCKET_NAME` | فقط مهاجرت/بازگشت | منبع قدیمی DBByte برای اسکریپت مهاجرت؛ تا تأیید مهاجرت حذف نشود |
+| متغیرهای موقت Job مهاجرت (منبع قدیمی `DBBYTE_*`) | فقط Job مهاجرت | هرگز در محیط اجرای Production تنظیم نمی‌شوند؛ فقط برای اجرای یک‌بارهٔ اسکریپت مهاجرت و پس از تأیید حذف می‌شوند |
 | `VAPID_PUBLIC_KEY` | اختیاری | برای Web Push همراه کلید خصوصی |
 | `VAPID_PRIVATE_KEY` | اختیاری | کلید خصوصی VAPID؛ هرگز افشا نشود |
 | `VAPID_SUBJECT` | اختیاری | نشانی `mailto:` یا HTTPS |
@@ -777,8 +777,7 @@ frontend/.env.example -> frontend/.env
 | `TIGRIS_BUCKET` | برای آپلود فایل الزامی | نام Bucket خصوصی تیگریس. |
 | `TIGRIS_ACCESS_KEY_ID` | برای آپلود فایل الزامی | Access key تیگریس (`tid_...`)؛ فقط بک‌اند. |
 | `TIGRIS_SECRET_ACCESS_KEY` | برای آپلود فایل الزامی | Secret key تیگریس (`tsec_...`)؛ فقط بک‌اند. |
-| `DBBYTE_ENDPOINT`, `DBBYTE_ACCESS_KEY_ID`, `DBBYTE_API_KEY`, `DBBYTE_BUCKET_NAME` | فقط مهاجرت/بازگشت | منبع قدیمی DBByte برای اسکریپت مهاجرت؛ تا تأیید مهاجرت حذف نشود. |
-| `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET_NAME`, `S3_REGION` | Legacy اختیاری | ارائه‌دهندهٔ قدیمی‌تر S3 فقط برای امضا/حذف URLهای پیش از DBByte. |
+| متغیرهای موقت Job مهاجرت (منبع قدیمی `DBBYTE_*`) | فقط Job مهاجرت | فقط به اسکریپت یک‌بارهٔ مهاجرت خارج از زمان اجرای Production داده می‌شوند و پس از تأیید حذف می‌شوند. بک‌اند آن‌ها را نمی‌خواند. |
 | `VAPID_PUBLIC_KEY` | اختیاری؛ همراه کلید خصوصی Web Push را فعال می‌کند | با ابزار خط فرمان `web-push` تولید کنید. همین کلید عمومی را در `VITE_VAPID_PUBLIC_KEY` فرانت‌اند هم قرار دهید. |
 | `VAPID_PRIVATE_KEY` | اختیاری؛ جفت کلید عمومی | کلید امضای خصوصی VAPID که همراه کلید عمومی تولید می‌شود. فقط در بک‌اند. |
 | `VAPID_SUBJECT` | اختیاری | URI تماس VAPID (`mailto:` یا HTTPS)؛ پیش‌فرض `mailto:admin@example.com` است. در Production از نشانی تماس واقعی استفاده کنید. |
@@ -800,7 +799,7 @@ frontend/.env.example -> frontend/.env
 
 1. **MongoDB:** در [MongoDB Atlas](https://www.mongodb.com/cloud/atlas/register) حساب/Deployment بسازید، کاربر دیتابیس و دسترسی شبکهٔ بک‌اند را تنظیم کنید و رشتهٔ اتصال Node.js را از روند اتصال Deployment در `MONGODB_URI` بگذارید. برای توسعهٔ کاملاً محلی، MongoDB را محلی اجرا کنید. دسترسی و محدودیت‌های Free Tier متغیر است؛ [قیمت‌گذاری فعلی](https://www.mongodb.com/pricing) را بررسی کنید.
 2. **Ably:** در [Ably](https://ably.com/) حساب/برنامه بسازید، API key را از داشبورد کپی و در `ABLY_API_KEY` قرار دهید. برنامه از طریق API خود اعتبارنامهٔ کوتاه‌عمر می‌گیرد. کلید API را به کد مرورگر/Vite ندهید. دربارهٔ سهمیهٔ رایگان ادعایی نمی‌شود؛ جزئیات طرح جاری ارائه‌دهنده را بررسی کنید.
-3. **Tigris:** [کنسول Tigris](https://console.storage.dev) را باز کنید، Bucket خصوصی و Access key با دسترسی **ReadWrite** همان Bucket بسازید و Endpoint، Region، Bucket و کلیدها را به پنج متغیر `TIGRIS_*` نگاشت کنید. CORS باکت را برای درخواست‌های امضاشدهٔ `PUT`/`GET`/`HEAD` مرورگر از origin فرانت‌اند تنظیم کنید. فایل‌های جدید خصوصی‌اند و بک‌اند پس از احراز هویت URL امضاشدهٔ کوتاه‌عمر می‌دهد. برای مهاجرت شیءهای DBByte پیش از تغییر بک‌اند، [docs/STORAGE_MIGRATION_TIGRIS.md](docs/STORAGE_MIGRATION_TIGRIS.md) را ببینید.
+3. **Tigris:** [کنسول Tigris](https://console.storage.dev) را باز کنید، Bucket خصوصی و Access key با دسترسی **ReadWrite** همان Bucket بسازید و Endpoint، Region، Bucket و کلیدها را به پنج متغیر `TIGRIS_*` نگاشت کنید. CORS باکت را برای درخواست‌های امضاشدهٔ `PUT`/`GET`/`HEAD` مرورگر از origin فرانت‌اند تنظیم کنید. فایل‌های جدید خصوصی‌اند و بک‌اند پس از احراز هویت URL امضاشدهٔ کوتاه‌عمر می‌دهد. اگر شیءهای قدیمی دارید، مهاجرت یک‌باره و بازنویسی ارجاع‌های MongoDB را مطابق [docs/STORAGE_MIGRATION_TIGRIS.md](docs/STORAGE_MIGRATION_TIGRIS.md) پیش از تغییر بک‌اند اجرا کنید. Tigris تنها ارائه‌دهندهٔ ذخیره‌سازی در زمان اجراست.
 4. **LiveKit (صدای بازی اختیاری):** در [LiveKit Cloud](https://cloud.livekit.io/) پروژه بسازید، API key و secret را در `LIVEKIT_API_KEY` و `LIVEKIT_API_SECRET` بگذارید و WebSocket URL را در `LIVEKIT_URL` تنظیم کنید. نبودن کلیدها صدور توکن را غیرفعال می‌کند؛ بازی بدون صدای LiveKit هم قابل اجراست. [قیمت‌گذاری جاری](https://livekit.com/pricing) را ببینید؛ سهمیه‌ای فرض نشده است.
 5. **Web Push (اختیاری):** با `npx web-push generate-vapid-keys --json` یک جفت VAPID به‌صورت محلی تولید کنید؛ مقادیر عمومی/خصوصی را در متغیرهای بک‌اند بگذارید و فقط کلید عمومی را در `VITE_VAPID_PUBLIC_KEY` قرار دهید. برای `VAPID_SUBJECT` از نشانی تماس واقعی `mailto:` یا HTTPS استفاده کنید. این روند به حساب جداگانه‌ای متعلق به BMS نیاز ندارد. Web Push به اجازهٔ مرورگر، Service Worker فعال و origin امن در استقرار نیاز دارد (مرورگرها localhost را در توسعه محیط امن محسوب می‌کنند).
 6. **اعتبارنامهٔ TURN (بهبود اختیاری):** `HF_TOKEN` یک Hugging Face access token است که در [تنظیمات Token](https://huggingface.co/settings/tokens) ساخته می‌شود. بک‌اند از endpointهای FastRTC تعریف‌شده در سورس برای اعتبارنامهٔ موقت استفاده می‌کند. بدون آن فقط Google STUN برمی‌گردد. این مخزن دسترس‌پذیری/سهمیهٔ endpointهای خارجی را تضمین نمی‌کند.
@@ -1018,7 +1017,7 @@ flowchart LR
 | Suga | میزبانی پیشنهادی بک‌اند | مسیر Production پیشنهادی | [داشبورد Suga](https://dashboard.suga.app/)؛ متغیرهای محیطی بک‌اند |
 | Vercel | تنظیم rewrite اختیاری فرانت‌اند موجود در مخزن | خیر | `frontend/vercel.json` موجود؛ مقصد بک‌اند آن hard-coded است |
 
-لینک‌های میزبانی: [داشبورد Suga](https://dashboard.suga.app/)، [داشبورد Cloudflare Workers](https://dash.cloudflare.com/?to=/:account/workers-and-pages/templates)، [کنسول Tigris](https://console.storage.dev)، [ثبت‌نام Vercel](https://vercel.com/signup). یکپارچه‌سازی ایمیل وجود ندارد. `@upstash/blob` وابستگی اعلام‌شده اما استفاده‌نشده است، نه سرویس خارجی فعال. پروژه یکپارچه‌سازی کاربردی Redis ندارد. محدودیت/قیمت سرویس‌ها ممکن است تغییر کند؛ به‌جای اتکا به سهمیهٔ تأییدنشده، لینک‌های ارائه‌دهنده را بررسی کنید.
+لینک‌های میزبانی: [داشبورد Suga](https://dashboard.suga.app/)، [داشبورد Cloudflare Workers](https://dash.cloudflare.com/?to=/:account/workers-and-pages/templates)، [کنسول Tigris](https://console.storage.dev)، [ثبت‌نام Vercel](https://vercel.com/signup). یکپارچه‌سازی ایمیل وجود ندارد. پروژه یکپارچه‌سازی کاربردی Redis ندارد و وابستگی ذخیره‌سازی استفاده‌نشده حذف شده است. محدودیت/قیمت سرویس‌ها ممکن است تغییر کند؛ به‌جای اتکا به سهمیهٔ تأییدنشده، لینک‌های ارائه‌دهنده را بررسی کنید.
 
 ## 25. عیب‌یابی
 
@@ -1026,7 +1025,7 @@ flowchart LR
 - **بلادرنگ/چت متصل نیست:** `ABLY_API_KEY` بک‌اند و دسترسی فرانت‌اند به `VITE_API_URL` و `/api/ably/auth` را بررسی کنید.
 - **کوکی ورود ذخیره نمی‌شود:** کوکی‌ها همیشه `Secure` هستند و `SameSite` برای cross-origin پیش‌فرض `none` است؛ برای same-site از `lax` استفاده کنید. سیاست مرورگر و رفتار جایگزین Bearer token را بررسی کنید. Production باید HTTPS و CORS دارای credentials درست داشته باشد.
 - **درخواست API به میزبان اشتباه می‌رود:** helperهای مستقیم از `VITE_API_URL` زمان Build استفاده می‌کنند. پیش از `npm run build` آن را تنظیم کنید؛ rewriteهای Vercel/Worker درخواست مطلق به میزبان دیگر را تغییر نمی‌دهند.
-- **آپلود ناموفق است:** هر پنج تنظیم `TIGRIS_*`، دسترسی ReadWrite کلید روی Bucket، CORS باکت برای `PUT`/`GET`/`HEAD` مرورگر، endpoint/region و مهاجرت شیءهای DBByte در صورت 404 بودن فایل‌های قدیمی را بررسی کنید. برای تست تشخیصی `cd backend && npm run storage:verify` را اجرا کنید.
+- **آپلود ناموفق است:** هر پنج تنظیم `TIGRIS_*`، دسترسی ReadWrite کلید روی Bucket، CORS باکت برای `PUT`/`GET`/`HEAD` مرورگر، endpoint/region و مهاجرت شیءهای قدیمی در صورت 404 بودن فایل‌های قدیمی را بررسی کنید. برای تست تشخیصی `cd backend && npm run storage:verify` را اجرا کنید.
 - **تماس در شبکه‌های محدود شکست می‌خورد:** مجوز دوربین/میکروفون، HTTPS، دسترسی سرویس TURN و NAT/Firewall را بررسی کنید. STUN تنها برای همهٔ شبکه‌ها کافی نیست.
 - **صدای بازی در دسترس نیست:** هر سه تنظیم `LIVEKIT_*` و `/api/livekit/health` را بررسی کنید؛ عملکرد اصلی بازی به صدای LiveKit وابسته نیست.
 - **Push در دسترس نیست:** تطابق کلید عمومی/خصوصی VAPID، کلید عمومی فرانت‌اند، HTTPS، مجوز و ثبت Service Worker را بررسی کنید.

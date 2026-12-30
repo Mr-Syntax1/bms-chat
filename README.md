@@ -298,7 +298,7 @@ sequenceDiagram
 </tr>
 </table>
 
-`@upstash/blob` is listed as a backend dependency but is not used in the inspected runtime. There is no active Socket.IO dependency/client/server. The frontend also uses `react-hook-form`, `yup`, `sileo`, and `emoji-picker-react` for verified UI behavior.
+There is no active Socket.IO dependency/client/server. The frontend also uses `react-hook-form`, `yup`, `sileo`, and `emoji-picker-react` for verified UI behavior.
 
 ## 6. Deploy Your Own Production Instance
 
@@ -475,7 +475,7 @@ The browser talks to the Cloudflare origin. The Worker serves `frontend/dist` an
 > [!NOTE]
 > Upload presigning requires the application JWT and membership in the target room. The backend also enforces an allowed MIME list, per-type size limits, per-user hourly/daily quotas, random storage keys and signed `Content-Type`/`Content-Length` headers. Bucket CORS is required for browser direct uploads/downloads.
 >
-> **Migrating from DBByte:** existing objects must be copied from DBByte to Tigris with the same keys before deploying this backend. The backend recognizes legacy `https://s3.dbbyte.com/<bucket>/<key>` URLs and resolves them to the active Tigris bucket, so MongoDB records do not need URL rewrites. See [docs/STORAGE_MIGRATION_TIGRIS.md](docs/STORAGE_MIGRATION_TIGRIS.md) for the migration script, verification steps, deployment order and rollback plan. Do not delete DBByte objects or credentials until the migration is verified.
+> **Tigris-only storage:** Tigris is the ONLY object storage provider used at runtime. Existing legacy DBByte objects must be copied to Tigris (preserving keys) and MongoDB references rewritten to canonical Tigris URLs before deploying this backend. See [docs/STORAGE_MIGRATION_TIGRIS.md](docs/STORAGE_MIGRATION_TIGRIS.md) for the migration script, verification steps, deployment order and rollback plan. Do not delete legacy source objects until the migration is verified. No legacy storage credentials are read by the backend at runtime.
 
 ### 6.6 Hugging Face — TURN Credential Integration
 
@@ -498,7 +498,7 @@ The browser talks to the Cloudflare origin. The Worker serves `frontend/dist` an
 
 1. **MongoDB Atlas:** create the cluster, database user, network rule, and `MONGODB_URI`.
 2. **Ably:** create the application and obtain `ABLY_API_KEY`.
-3. **Tigris:** create a private bucket, grant the access key ReadWrite for that bucket, configure CORS, and run the DBByte migration if you are migrating existing data (see [docs/STORAGE_MIGRATION_TIGRIS.md](docs/STORAGE_MIGRATION_TIGRIS.md)).
+3. **Tigris:** create a private bucket, grant the access key ReadWrite for that bucket, configure CORS, and run the one-off legacy migration (`cd backend && npm run migrate:dbbyte -- --verify-db`) if you are migrating existing data (see [docs/STORAGE_MIGRATION_TIGRIS.md](docs/STORAGE_MIGRATION_TIGRIS.md)). Legacy source credentials are temporary migration-job inputs only and are not part of the production runtime environment.
 4. **Hugging Face:** optionally create `HF_TOKEN` for TURN credentials.
 5. **Suga backend:** deploy `backend/`, set the backend environment variables, and deploy.
 6. **Suga public URL:** copy the HTTPS backend origin.
@@ -528,7 +528,7 @@ If the final Cloudflare origin is not known before the first deployment, deploy 
 | `TIGRIS_BUCKET` | Required for uploads | Private Tigris bucket name |
 | `TIGRIS_ACCESS_KEY_ID` | Required for uploads | Tigris access key ID (`tid_...`); backend only |
 | `TIGRIS_SECRET_ACCESS_KEY` | Required for uploads | Tigris secret access key (`tsec_...`); backend only |
-| `DBBYTE_ENDPOINT`, `DBBYTE_ACCESS_KEY_ID`, `DBBYTE_API_KEY`, `DBBYTE_BUCKET_NAME` | Migration/rollback only | Legacy DBByte source for `npm run migrate:dbbyte`; do not remove until migration is verified |
+| Temporary migration-job variables (`DBBYTE_*` legacy source) | Migration job only | Never set in the production runtime; provided only when running the one-off migration script; remove after verified migration |
 | `VAPID_PUBLIC_KEY` | Optional | Enables Web Push with private key |
 | `VAPID_PRIVATE_KEY` | Optional | Private VAPID key; never expose |
 | `VAPID_SUBJECT` | Optional | `mailto:` or HTTPS contact URI |
@@ -775,8 +775,7 @@ The templates contain every runtime environment variable verified in backend/fro
 | `TIGRIS_BUCKET` | Required for file uploads | Private Tigris bucket name. |
 | `TIGRIS_ACCESS_KEY_ID` | Required for file uploads | Tigris access key ID (`tid_...`). Backend only. |
 | `TIGRIS_SECRET_ACCESS_KEY` | Required for file uploads | Tigris secret access key (`tsec_...`). Backend only. |
-| `DBBYTE_ENDPOINT`, `DBBYTE_ACCESS_KEY_ID`, `DBBYTE_API_KEY`, `DBBYTE_BUCKET_NAME` | Migration/rollback only | Legacy DBByte source used by the one-off migration script; do not remove until migration is verified. Backend/script only. |
-| `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET_NAME`, `S3_REGION` | Optional legacy | Older S3-compatible provider kept only to sign/delete file URLs created before DBByte. |
+| Temporary migration-job variables (`DBBYTE_*` legacy source) | Migration job only | Passed only to the one-off migration script outside the production runtime; remove after verified migration. Backend runtime never reads them. |
 | `VAPID_PUBLIC_KEY` | Optional; together with private key enables Web Push | Generate using the linked `web-push` command-line tool. Also set the same public key in frontend `VITE_VAPID_PUBLIC_KEY`. |
 | `VAPID_PRIVATE_KEY` | Optional; paired with public key | Private VAPID signing key generated alongside public key. Backend only. |
 | `VAPID_SUBJECT` | Optional | VAPID contact URI (`mailto:` or HTTPS); defaults to `mailto:admin@example.com`. Use a real contact URI for production. |
@@ -798,7 +797,7 @@ The local `VITE_SOCKET_URL` setting is not consumed by current frontend code and
 
 1. **MongoDB:** create an Atlas account/deployment at [MongoDB Atlas](https://www.mongodb.com/cloud/atlas/register), configure a database user and network access for your backend, then copy the connection string from the deployment's connect flow into `MONGODB_URI`. For fully local development, run MongoDB locally instead. Atlas free-tier availability/limits vary; review current [pricing](https://www.mongodb.com/pricing).
 2. **Ably:** create an account/application at [Ably](https://ably.com/), create/copy an API key from its dashboard, and set `ABLY_API_KEY`. The application requests short-lived credentials through its API. Do not send the API key to Vite/browser code. No free-tier quota is claimed here; check the provider's current plan details.
-3. **Tigris:** open the [Tigris console](https://console.storage.dev), create a private bucket and an access key with **ReadWrite** access to that bucket, then map endpoint, region, bucket and credentials to the five `TIGRIS_*` variables. Configure bucket CORS to allow browser presigned `PUT`/`GET`/`HEAD` requests from your frontend origin. New uploads are private; the backend issues short-lived presigned URLs after authorization. To migrate existing DBByte objects, follow [docs/STORAGE_MIGRATION_TIGRIS.md](docs/STORAGE_MIGRATION_TIGRIS.md) before switching the backend.
+3. **Tigris:** open the [Tigris console](https://console.storage.dev), create a private bucket and an access key with **ReadWrite** access to that bucket, then map endpoint, region, bucket and credentials to the five `TIGRIS_*` variables. Configure bucket CORS to allow browser presigned `PUT`/`GET`/`HEAD` requests from your frontend origin. New uploads are private; the backend issues short-lived presigned URLs after authorization. If you have existing legacy objects, run the one-off migration and MongoDB reference rewrite described in [docs/STORAGE_MIGRATION_TIGRIS.md](docs/STORAGE_MIGRATION_TIGRIS.md) before switching the backend. Tigris is the only runtime storage provider.
 4. **LiveKit (optional game voice):** create a project at [LiveKit Cloud](https://cloud.livekit.io/), copy its API key and secret to `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET`, and set its WebSocket URL as `LIVEKIT_URL`. Missing keys disable token issuance; the game can otherwise run without LiveKit voice. Review current [pricing](https://livekit.com/pricing); no quota assumptions are made here.
 5. **Web Push (optional):** generate a VAPID pair locally with `npx web-push generate-vapid-keys --json`; put the public/private values in backend variables and copy only the public key into `VITE_VAPID_PUBLIC_KEY`. Use `VAPID_SUBJECT` for a real `mailto:`/HTTPS contact. This flow does not require a separate BMS-owned provider account. Web Push requires browser permission, a working service worker and a secure deployed origin (localhost is treated as a secure development context by browsers).
 6. **TURN credentials (optional enhancement):** `HF_TOKEN` is a Hugging Face access token configured at [Hugging Face token settings](https://huggingface.co/settings/tokens). The backend requests temporary credentials from the FastRTC endpoints embedded in its source. Without it, Google STUN-only configuration is returned. The external endpoint's availability/quotas are not guaranteed by this repository.
@@ -1016,7 +1015,7 @@ The game asset manifest and optimization scripts are under `frontend/src/game/` 
 | Suga | Recommended backend hosting | Recommended production path | [Suga dashboard](https://dashboard.suga.app/); backend environment variables |
 | Vercel | Optional frontend rewrites config present | No | Existing `frontend/vercel.json`; its backend target is hard-coded |
 
-Hosting links: [Suga dashboard](https://dashboard.suga.app/), [Cloudflare Workers dashboard](https://dash.cloudflare.com/?to=/:account/workers-and-pages/templates), [Tigris console](https://console.storage.dev), [Vercel signup](https://vercel.com/signup). No email integration is implemented. `@upstash/blob` is an unused declared dependency, not an active external integration. The project has no application-specific Redis integration. Service-plan limits/pricing can change; follow provider links above rather than relying on unverified quota claims.
+Hosting links: [Suga dashboard](https://dashboard.suga.app/), [Cloudflare Workers dashboard](https://dash.cloudflare.com/?to=/:account/workers-and-pages/templates), [Tigris console](https://console.storage.dev), [Vercel signup](https://vercel.com/signup). No email integration is implemented. The project has no application-specific Redis integration. Service-plan limits/pricing can change; follow provider links above rather than relying on unverified quota claims.
 
 ## 25. Troubleshooting
 
@@ -1024,7 +1023,7 @@ Hosting links: [Suga dashboard](https://dashboard.suga.app/), [Cloudflare Worker
 - **Realtime/chat appears disconnected:** verify `ABLY_API_KEY` on backend and that frontend can reach `VITE_API_URL` and `/api/ably/auth`.
 - **Login cookie is not retained locally:** cookies are always `Secure` and `SameSite` defaults to `none` for cross-origin; use `lax` for same-site deployments. Check browser policy and use Bearer-token fallback behavior. Production must use HTTPS and correct credentialed CORS origins.
 - **Frontend API requests hit the wrong host:** `VITE_API_URL` is used at build time by direct API helpers. Set it before `npm run build`; Vercel/Worker rewrites do not override absolute requests to another host.
-- **Uploads fail:** confirm all five `TIGRIS_*` settings, the access key's ReadWrite role on the bucket, bucket CORS for browser `PUT`/`GET`/`HEAD`, endpoint/region, and that legacy DBByte objects were migrated if old messages show 404. Run `cd backend && npm run storage:verify` for a diagnostic smoke test.
+- **Uploads fail:** confirm all five `TIGRIS_*` settings, the access key's ReadWrite role on the bucket, bucket CORS for browser `PUT`/`GET`/`HEAD`, endpoint/region, and that legacy objects were migrated if old messages show 404. Run `cd backend && npm run storage:verify` for a diagnostic smoke test.
 - **Calls fail on restrictive networks:** check microphone/camera permission, HTTPS, TURN service access and NAT/firewall. The STUN-only fallback is not sufficient for every network.
 - **Game voice is unavailable:** check all three `LIVEKIT_*` settings and `/api/livekit/health`; core game functionality does not require LiveKit voice.
 - **Push is unavailable:** check matching VAPID public/private keys, frontend public key, HTTPS, permission and service worker registration.

@@ -4,7 +4,6 @@ import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import {
   isStorageConfigured,
-  isLegacyDbbyteStorageConfigured,
   isValidStorageKey,
   buildStorageUrl,
   createUploadUrl,
@@ -289,23 +288,7 @@ uploadRouter.get('/avatar/:userId', auth, async (req, res) => {
       return res.status(503).json({ error: 'Ø°Ø®ÛŒØ±Ù‡â€ŒØ³Ø§Ø²ÛŒ ÙØ§ÛŒÙ„ Ù¾ÛŒÚ©Ø±Ø¨Ù†Ø¯ÛŒ Ù†Ø´Ø¯Ù‡ Ø§Ø³Øª.' });
     }
 
-    let provider = 'tigris';
-    let existsInTigris = false;
-    try {
-      existsInTigris = Boolean(await headStorageObject(key));
-    } catch (err) {
-      logStorageError('[Upload] avatar head error:', err);
-    }
-    if (!existsInTigris && isLegacyDbbyteStorageConfigured()) {
-      try {
-        const legacyHead = await headStorageObject(key, { provider: 'dbbyte' });
-        if (legacyHead) provider = 'dbbyte';
-      } catch (err) {
-        logStorageError('[Upload] avatar legacy head error:', err);
-      }
-    }
-
-    const { url } = await createDownloadUrl({ key, provider });
+    const { url } = await createDownloadUrl({ key });
     res.set('Cache-Control', 'private, max-age=300');
     return res.redirect(302, url);
   } catch (err) {
@@ -758,21 +741,17 @@ uploadRouter.post('/abort', auth, async (req, res) => {
 // ---------------------------------------------------------------------------
 // POST /upload/download-url
 // body: { fileUrl | key }
-// Returns a short-lived signed GET URL after authorization.
-// Accepts canonical Tigris URLs, legacy DBByte URLs, legacy S3 URLs and raw keys.
+// Returns a short-lived Tigris signed GET URL after authorization.
+// Accepts canonical/virtual-hosted Tigris URLs and raw keys.
 // ---------------------------------------------------------------------------
 uploadRouter.post('/download-url', auth, async (req, res) => {
   try {
     const { fileUrl, key: rawKey } = req.body || {};
     let key = typeof rawKey === 'string' ? rawKey.trim() : '';
-    let provider = 'tigris';
 
     if (!key && typeof fileUrl === 'string' && fileUrl.trim()) {
       const location = resolveStorageLocation(fileUrl.trim());
-      if (location) {
-        key = location.key;
-        provider = location.provider;
-      }
+      if (location) key = location.key;
     }
     if (!key || !isValidStorageKey(key)) {
       return res.status(400).json({ error: 'Ù„ÛŒÙ†Ú© ÛŒØ§ Ú©Ù„ÛŒØ¯ ÙØ§ÛŒÙ„ Ù†Ø§Ù…Ø¹ØªØ¨Ø± Ø§Ø³Øª.' });
@@ -793,23 +772,10 @@ uploadRouter.post('/download-url', auth, async (req, res) => {
     let head = null;
     let headError = null;
     try {
-      head = await headStorageObject(key, { provider });
+      head = await headStorageObject(key);
     } catch (err) {
       headError = err;
       logStorageError('[Upload] download-url head error:', err);
-    }
-
-    if (!head && provider !== 'tigris') {
-      try {
-        const activeHead = await headStorageObject(key, { provider: 'tigris' });
-        if (activeHead) {
-          head = activeHead;
-          provider = 'tigris';
-        }
-      } catch (err) {
-        if (!headError) headError = err;
-        logStorageError('[Upload] download-url active fallback error:', err);
-      }
     }
 
     if (!head) {
@@ -819,7 +785,7 @@ uploadRouter.post('/download-url', auth, async (req, res) => {
       return res.status(404).json({ error: 'ÙØ§ÛŒÙ„ Ø¯Ø± Ø°Ø®ÛŒØ±Ù‡â€ŒØ³Ø§Ø²ÛŒ Ù¾ÛŒØ¯Ø§ Ù†Ø´Ø¯.' });
     }
 
-    const { url, expiresIn } = await createDownloadUrl({ key, provider });
+    const { url, expiresIn } = await createDownloadUrl({ key });
     return res.json({
       url,
       expiresIn,

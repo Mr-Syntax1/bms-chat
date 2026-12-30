@@ -1,12 +1,11 @@
-# BMS Chat Object Storage — DBByte → Tigris Migration & Operations
+# BMS Chat Object Storage — Tigris-Only Operations & Legacy Migration
 
-This document covers the Tigris integration, the one-off DBByte data migration,
-deployment order, verification, and rollback.
+This document covers the Tigris-only storage architecture, the one-off legacy
+object migration, deployment order, verification, and troubleshooting.
 
 Official Tigris references:
 
 - Main docs: https://www.tigrisdata.com/docs/
-- TypeScript SDK: https://www.tigrisdata.com/docs/sdks/tigris/
 - S3 compatibility: https://www.tigrisdata.com/docs/sdks/s3/
 - AWS JavaScript SDK guide: https://www.tigrisdata.com/docs/sdks/s3/aws-js-sdk
 - Presigned URLs: https://www.tigrisdata.com/docs/objects/presigned
@@ -14,10 +13,11 @@ Official Tigris references:
 
 ## 1. Architecture summary
 
+Tigris is the **only** object storage provider in the application runtime.
+
 The backend keeps the existing `@aws-sdk/client-s3` and
 `@aws-sdk/s3-request-presigner` stack and points it at Tigris's S3-compatible
-endpoint. This preserves the existing behavior that the Tigris Storage SDK does
-not expose directly:
+endpoint. This supports:
 
 - presigned PUT uploads and presigned GET downloads;
 - presigned multipart upload part URLs;
@@ -25,14 +25,14 @@ not expose directly:
 - `HeadObject`, `PutObject`, `GetObject`, `DeleteObject`;
 - Sharp avatar processing that writes WebP objects server-side.
 
-Tigris configuration is centralized in `backend/src/config/s3.js` and mapped
-explicitly from the project's existing environment variable names. The S3
-client uses `forcePathStyle: false` (virtual-hosted style) per the official
-Tigris AWS JavaScript SDK guide, with `region: auto`.
+Tigris configuration lives in `backend/src/config/s3.js` and is mapped
+explicitly from `TIGRIS_*` environment variables. The S3 client uses
+`forcePathStyle: false` (virtual-hosted style) with `region: auto`.
+Storage operations live in `backend/src/services/storageService.js`.
 
-Storage operations remain in `backend/src/services/storageService.js`.
-Controllers, upload validation, rate limits, Sharp processing, and lifecycle
-cleanup continue to call the same service functions.
+There is no runtime provider selection, no legacy provider client, and no
+legacy URL fallback. MongoDB references must use canonical/virtual-hosted
+Tigris URLs or raw object keys.
 
 ### Request flows
 
@@ -50,44 +50,25 @@ cleanup continue to call the same service functions.
   with a single PUT after 501/502/proxy-network failures.
 - **File download:** stored `fileUrl` is an opaque identifier. The frontend
   calls `POST /upload/download-url`; the backend accepts canonical Tigris URLs,
-  legacy DBByte URLs, legacy S3 URLs and raw keys, validates `Upload`
-  ownership/room membership, verifies the object exists in the selected
-  provider, and returns a short-lived presigned GET URL (3600 seconds).
+  virtual-hosted Tigris URLs and raw keys, validates `Upload` ownership/room
+  membership, verifies the object exists in Tigris with `HeadObject`, and
+  returns a short-lived presigned GET URL (3600 seconds).
 - **Avatars:** `POST /upload/avatar/presign` → direct PUT to a per-user temp
   prefix → `POST /upload/avatar/complete` downloads the temp object, validates
   and resizes with Sharp to 256×256 and 48×48 WebP, uploads both objects to
   Tigris, updates the user, and removes old objects. Avatar reads go through
   `GET /upload/avatar/:userId`, which requires auth and redirects to a
-  short-lived signed URL.
+  short-lived Tigris signed URL.
 - **Deletion/lifecycle:** message deletion and stale-upload cleanup resolve keys
   from normalized message/user/upload records and delete unreferenced objects.
   Multipart uploads are aborted during cleanup/abort.
-
-### Legacy URL compatibility
-
-Existing DBByte file URLs were stored in MongoDB as
-`https://s3.dbbyte.com/<bucket>/<key>` (constructor: `${endpoint}/${bucket}/${key}`).
-The backend recognizes this URL shape (and a custom `DBBYTE_ENDPOINT` when
-configured), maps it to the same object key, and does **not** require MongoDB
-URL rewrites. It also recognizes Tigris virtual-hosted URLs
-(`bucket.t3.storage.dev/key`) and the older `S3_*` legacy base.
-
-- **When `DBBYTE_*` credentials are configured at runtime:** old DBByte URLs
-  (and old avatar keys that are not found in Tigris) are signed/read directly
-  from DBByte, so un-migrated legacy files keep working immediately.
-- **When `DBBYTE_*` credentials are removed after migration:** old URLs resolve
-  to the same key in the active Tigris bucket (objects were copied with the
-  same key).
-
-The older `S3_*` legacy provider support is retained only for stored URLs from
-before DBByte; leave `S3_*` unset unless those old URLs exist.
 
 ## 2. Environment variables
 
 All storage variables are **backend-only**. Never place them in `VITE_*`
 variables or any browser code.
 
-Required for the active Tigris provider:
+Required for the Tigris-only runtime:
 
 | Variable | Example | Notes |
 |---|---|---|
@@ -97,34 +78,40 @@ Required for the active Tigris provider:
 | `TIGRIS_ACCESS_KEY_ID` | `tid_...` | Tigris access key ID |
 | `TIGRIS_SECRET_ACCESS_KEY` | `tsec_...` | Tigris secret access key |
 
-Legacy DBByte source variables (used by the migration script, for rollback,
-and as the runtime fallback for old DBByte URLs/avatars):
+These five variables are the complete storage configuration for production.
+`backend/.env.example` contains only these Tigris variables.
+
+The one-off migration script additionally reads legacy source variables from
+its own job environment (never required by the production server and never
+read by `backend/src`):
 
 | Variable | Example | Notes |
 |---|---|---|
 | `DBBYTE_ENDPOINT` | `https://s3.dbbyte.com` | Default if omitted |
-| `DBBYTE_ACCESS_KEY_ID` | `...` | DBByte access key ID |
-| `DBBYTE_API_KEY` | `...` | DBByte S3 secret/API key |
-| `DBBYTE_BUCKET_NAME` | `...` | Source DBByte bucket |
+| `DBBYTE_ACCESS_KEY_ID` | `...` | Legacy source access key ID |
+| `DBBYTE_API_KEY` | `...` | Legacy source S3 secret/API key |
+| `DBBYTE_BUCKET_NAME` | `...` | Legacy source bucket |
 
-> Do not remove DBByte credentials or delete the DBByte bucket until the
-> migration has been verified and the old deployment is no longer needed.
-> Never commit real values; `backend/.env.example` contains placeholders only.
+Do not commit real values. Do not set legacy source variables in the
+production backend environment.
 
 ## 3. Tigris bucket setup
 
 1. Open the Tigris console at https://console.storage.dev and create a private
    bucket (for the current deployment: `bms-chat-storage`).
 2. Create an access key pair (`tid_...` / `tsec_...`).
-3. Grant the access key **ReadWrite** access to the bucket. At runtime the
-   backend needs object read/write/delete, multipart upload operations
-   (`CreateMultipartUpload`, `UploadPart`, `ListParts`,
-   `CompleteMultipartUpload`, `AbortMultipartUpload`) and `HeadObject`. An Admin
-   key is not required for the application runtime. `ListBucket` is optional for
-   diagnostics only (the migration script lists the DBByte source bucket, not
-   the Tigris destination).
+3. Grant the access key **ReadWrite** access to the bucket. The runtime needs
+   `GetObject`, `PutObject`, `DeleteObject`, `HeadObject`, and multipart
+   operations (`CreateMultipartUpload`, `UploadPart`, `ListParts`,
+   `CompleteMultipartUpload`, `AbortMultipartUpload`). An Admin key is not
+   required for the application runtime. `ListBucket` is optional for runtime
+   diagnostics (the migration script lists the legacy source bucket, not the
+   Tigris destination).
 4. Configure bucket CORS so the browser can use presigned URLs from the
-   frontend origin(s). Example AWS CLI configuration:
+   frontend origin(s). Required production origin:
+   `https://bms-chat.borhan13.workers.dev`. Methods: `PUT`, `GET`, `HEAD`.
+   Allowed headers must include `Content-Type`, `Content-Length`, and `Range`.
+   Example AWS CLI configuration:
 
 ```bash
 aws s3api put-bucket-cors \
@@ -132,7 +119,9 @@ aws s3api put-bucket-cors \
   --bucket bms-chat-storage \
   --cors-configuration '{
     "CORSRules": [{
-      "AllowedOrigins": ["https://your-frontend.example"],
+      "AllowedOrigins": [
+        "https://bms-chat.borhan13.workers.dev"
+      ],
       "AllowedMethods": ["PUT", "GET", "HEAD"],
       "AllowedHeaders": ["Content-Type", "Content-Length", "Range"],
       "ExposeHeaders": ["ETag", "Content-Type", "Content-Length", "Content-Range", "Accept-Ranges"],
@@ -141,9 +130,9 @@ aws s3api put-bucket-cors \
   }'
 ```
 
-Replace `https://your-frontend.example` with every production frontend origin
-(comma-separated multiple entries in `AllowedOrigins`). Keep the bucket private;
-no public-read ACL or public policy is required.
+Keep the bucket private; no public-read ACL or public policy is required. Add
+other exact production origins only if they are actually used; do not use a
+wildcard origin.
 
 ## 4. Presigned URLs and security
 
@@ -166,22 +155,26 @@ no public-read ACL or public policy is required.
 - Presigned URLs expire; the frontend refreshes them via
   `POST /upload/download-url` on cache expiry or media error.
 
-## 5. DBByte → Tigris data migration
+## 5. Legacy DBByte → Tigris data migration
 
-The migration script is
+The one-off migration script is
 `backend/scripts/migrate-dbbyte-to-tigris.js` (`npm run migrate:dbbyte`).
+It is the only place that constructs a legacy DBByte client, and that client
+lives inside the script, not in `backend/src`. No production runtime code
+imports or reads legacy storage configuration.
 
 ### What it does
 
-- Lists every object in the DBByte source bucket (optionally limited by
+- Lists every object in the legacy source bucket (optionally limited by
   `--prefix` / `--limit`).
 - Copies each object to Tigris with the **same key**.
 - Preserves content type, content length, content disposition, content
   encoding, content language, cache control, and user metadata.
-- Never deletes anything from DBByte.
-- Is idempotent: rerunning skips objects already present in Tigris with matching
-  size/ETag. Interrupted runs can be rerun safely; each object copy is an atomic
-  `PutObject`.
+- Never deletes anything from the legacy source. Keep source objects until
+  the migration and deployment are verified.
+- Is idempotent: rerunning skips objects already present in Tigris with
+  matching size/ETag. Interrupted runs can be rerun safely; each object copy is
+  an atomic `PutObject` under the same key (no duplicate objects).
 - Verifies the destination after each copy: compares size, computes MD5/SHA-256
   of the streamed source bytes, and checks the destination ETag against the
   streamed MD5 (for single-part destination objects; this also validates
@@ -189,44 +182,72 @@ The migration script is
   the streamed MD5 as well. Otherwise it verifies size and records both hashes.
 - Reports conflicts (destination exists with different size/ETag) instead of
   overwriting unless `--overwrite` is explicitly passed.
-- Optionally (`--verify-db`) scans MongoDB `Message` (excluding messages deleted
-  for everyone), completed `Upload`, and `User` records and verifies every
-  referenced key exists in Tigris. This is the reference check for existing
-  DBByte URLs and avatar keys.
+- Reports references that belong to other older providers (for example older
+  S3 or Upstash URLs) as `unrecognizedReferences`; it never silently skips them
+  and never treats them as the legacy DBByte source. Handle those separately
+  before/with the cutover if they still need to be served.
+- With `--verify-db`, scans MongoDB `Message` (excluding messages deleted for
+  everyone), completed `Upload`, and `User` records:
+  - verifies every referenced key exists in Tigris;
+  - rewrites legacy source URLs in `Message.fileUrl` / `thumbnailUrl` (and any
+    legacy URL stored in key fields) to canonical Tigris URLs
+    (`${TIGRIS_ENDPOINT}/${TIGRIS_BUCKET}/${key}`) or raw keys;
+  - backfills missing `Message.fileKey` / `thumbnailKey` values and missing
+    completed `Upload` authorization records for verified message file keys,
+    derived from the message's sender/room/metadata;
+  - **only updates a reference or creates an `Upload` record after
+    `HeadObject` verifies the Tigris object**;
+  - uses conditional updates and records concurrent changes/failures;
+  - leaves failed/missing references untouched and marks the run as failed;
+  - records unrecognized stored references instead of silently skipping them;
+  - is idempotent: already-migrated canonical URLs are not rewritten again.
 - Writes a JSON report (default
-  `backend/migration-dbbyte-to-tigris-report.json`, gitignored) with counts and
-  per-object results. Reports contain keys and metadata, never credentials.
+  `backend/migration-dbbyte-to-tigris-report.json`, gitignored) with object
+  counts, per-object results, database verification results, MongoDB field
+  updates, failures, and missing/unrecognized references. Reports contain keys
+  and metadata, never credentials.
 
 ### Running it
 
-Set the DBByte source variables (in `backend/.env` temporarily, or in the
-shell/CI environment for the migration job) and the Tigris destination
-variables. Then:
+Provide the legacy source variables in the migration job environment (or a
+temporary env file) together with the Tigris destination variables:
 
 ```bash
 cd backend
 
-# 1) Validate configuration and see what would be copied (no writes)
+# 1) Validate configuration and see what would be copied / rewritten (no writes)
 npm run migrate:dbbyte -- --dry-run
+npm run migrate:dbbyte -- --dry-run --verify-db
 
 # 2) Trial a small prefix/limit
 npm run migrate:dbbyte -- --limit=10
 
-# 3) Full copy + MongoDB reference verification
+# 3) Full copy + MongoDB reference rewrite/verification
 npm run migrate:dbbyte -- --verify-db
 
-# Optional: explicit report path
-npm run migrate:dbbyte -- --verify-db --report=./migration-report.json
+# Optional: explicit report path / env file
+npm run migrate:dbbyte -- --verify-db --env-file=./.env.migration --report=./migration-report.json
 ```
 
 Use `--limit` on a production-sized bucket only for a smoke test. The final run
 without `--limit` copies everything (already copied objects are skipped).
 
-If the script reports `conflict` or `failed`, inspect the JSON report, resolve
-the cause, and rerun. Conflicts are not overwritten unless you intentionally
-pass `--overwrite`.
+If the script reports `conflict`, `failed`, missing references, failed updates,
+or unrecognized references, inspect the JSON report, resolve the cause, and
+rerun. Conflicts are not overwritten unless you intentionally pass
+`--overwrite`. The script exits non-zero when problems remain.
 
-**Do not delete DBByte objects after this step.** They are the rollback copy.
+**Do not delete legacy source objects after this step.** They are the rollback
+copy until the cutover is verified.
+
+### Removing legacy configuration
+
+After the migration report is clean and production has been verified:
+
+1. Remove `DBBYTE_*` from any migration job environment/secret store.
+2. Delete legacy `S3_*`/`DBBYTE_*` entries from deployment configuration and
+   local `.env` files. The production runtime never reads them.
+3. Keep legacy source objects until the rollback window has passed.
 
 ## 6. Verification
 
@@ -238,9 +259,11 @@ npm run storage:test
 ```
 
 Covers key validation/traversal rejection, canonical Tigris URL round-trip,
-legacy DBByte URL compatibility, avatar temp key validation, upload-owner
-access primitive, invalid-key rejection, and signing old DBByte URLs against
-the active provider when credentials are configured.
+virtual-hosted Tigris URL resolution, rejection of legacy DBByte/S3 URLs at
+runtime, avatar temp key validation, upload-owner access primitive,
+invalid-key rejection, presigned Tigris URL shape, static scan proving no
+DBByte/S3 runtime references exist, Tigris-only `S3Client` usage, and migration
+helper safety (reference parse/target, verification gate, idempotency).
 
 ### Live Tigris smoke test (dedicated objects)
 
@@ -263,6 +286,12 @@ afterwards. It tests:
 Exit codes: `0` passed, `1` failure, `2` Tigris not configured/skipped.
 The script never prints credentials or presigned URLs.
 
+> **Clock requirement:** SigV4 presigned URLs are time-sensitive. The machine
+> running the backend or the test must have a synchronized system clock (NTP).
+> A clock behind/ahead of Tigris time causes `403 AccessDenied — Request has
+> expired` on presigned PUT/part URLs even with correct credentials. Sync the
+> host clock and rerun the test; do not work around this in application code.
+
 ### Backend/frontend checks
 
 ```bash
@@ -278,65 +307,61 @@ npm run lint
 
 ## 7. Deployment sequence (safe cutover)
 
-1. Create/configure the private Tigris bucket, CORS, and a ReadWrite access key.
+1. Create/configure the private Tigris bucket, CORS for
+   `https://bms-chat.borhan13.workers.dev`, and a ReadWrite access key.
 2. Set `TIGRIS_*` in the backend environment. Run
    `npm run storage:verify` and confirm all checks pass.
-3. Ensure the DBByte source variables are available to the migration job. Run
-   `npm run migrate:dbbyte -- --dry-run`, then the full migration with
-   `--verify-db`. Confirm no missing references and no failures/conflicts.
-4. Deploy the updated backend. New uploads always target Tigris. If legacy
-   DBByte files are not migrated yet, keep `DBBYTE_*` configured at runtime so
-   old DBByte URLs/avatars continue to be served from DBByte; otherwise ensure
-   the full migration has completed and remove/omit `DBBYTE_*`.
-5. Keep the previous backend deployment and DBByte credentials/bucket intact
-   for rollback.
-6. Verify:
+3. In a migration job (with legacy source variables and `MONGODB_URI`), run
+   `npm run migrate:dbbyte -- --dry-run --verify-db`, then the full migration
+   with `--verify-db`. Confirm no missing references, no failed updates, no
+   conflicts and no failures. Confirm the report shows legacy URLs rewritten to
+   Tigris URLs.
+4. Deploy the updated backend. New uploads always target Tigris; the backend
+   has no legacy fallback.
+5. Verify:
    - new file upload (small files single PUT; large files multipart with
      single-PUT fallback) shows in chat and downloads via signed URL;
-   - an old DBByte-era message file and an old avatar load correctly (from
-     DBByte while `DBBYTE_*` is configured, or from Tigris after migration);
+   - an old migrated message file and an old avatar load from Tigris;
    - avatar crop upload produces `image/webp` objects and replaces the old
      avatar;
    - an unauthorized user cannot download another user's private file through
      `/upload/download-url`;
    - deleting a test message removes its object.
-7. Only after successful verification, plan removal of DBByte credentials and
-   the old bucket (manual, future step). Until then keep the rollback path.
+6. After verification, remove legacy source variables/credentials from all
+   runtime environments and plan deletion of the legacy bucket.
 
-Frontend code does not need provider-specific changes: it stores/uses the
+Frontend code needs no provider-specific changes: it stores/uses the
 backend-issued `publicUrl` as an opaque identifier and always exchanges it for
 a signed URL through the backend.
 
 ## 8. Rollback plan
 
-If the Tigris cutover fails:
+If the cutover fails after new Tigris uploads exist:
 
-1. Redeploy the previous backend build/commit that uses DBByte (the old
-   `DBBYTE_*` configuration and code path).
-2. Restore `DBBYTE_*` backend environment variables if they were changed, and
-   remove/disable the new Tigris code path by redeploying the previous build.
-3. DBByte objects were never deleted and keys were not renamed, so existing
-   MongoDB records (old DBByte URLs/keys) continue to work with the old backend.
-4. New objects uploaded to Tigris during the failed cutover are not in DBByte.
-   If they must be preserved, keep the new backend available or copy those keys
-   back to DBByte before rolling back fully.
-
-No database migration/rewrite was performed, so rollback does not require
-MongoDB changes.
+1. New objects uploaded to Tigris are not in the legacy provider. If they must
+   be preserved, copy them back or keep a Tigris-capable backend available
+   before rolling back fully.
+2. Legacy source objects were never deleted and keep their original keys.
+3. MongoDB references that were already rewritten to canonical Tigris URLs
+   point at the Tigris bucket; restore them from the migration report
+   (`databaseVerification.updates` contains `from`/`to` values) or a database
+   backup if reverting to an old build.
+4. Keep a backup of the migration report and a MongoDB snapshot taken before
+   the `--verify-db` run until the cutover is final.
 
 ## 9. Troubleshooting
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
-| `403 Access Denied` on `HeadBucket`, `ListObjectsV2`, PUT, or multipart | Access key lacks permission/bucket role for the bucket | In Tigris console grant the key **ReadWrite** access to the bucket (or attach a policy allowing the required S3 actions). Verify with `npm run storage:verify`. |
+| `403 AccessDenied — Request has expired` on presigned PUT/part URL | Host clock is not synchronized with Tigris | Enable NTP / sync the system clock, then rerun `npm run storage:verify`. This is an infrastructure issue, not a code bug. |
+| `403 Access Denied` on `HeadBucket`, `ListObjectsV2`, PUT, or multipart (not expired) | Access key lacks permission/bucket role for the bucket | In Tigris console grant the key **ReadWrite** access to the bucket (or attach a policy allowing the required S3 actions). Verify with `npm run storage:verify`. |
 | `InvalidAccessKeyId` / `SignatureDoesNotMatch` | Wrong `TIGRIS_ACCESS_KEY_ID` / `TIGRIS_SECRET_ACCESS_KEY`, or wrong endpoint/region | Re-copy the key pair, use `TIGRIS_ENDPOINT=https://t3.storage.dev` and `TIGRIS_REGION=auto`. |
-| Browser upload fails with CORS error | Bucket CORS missing frontend origin/headers | Configure bucket CORS `PUT`/`GET`/`HEAD` with `Content-Type`, `Content-Length`, `Range`. |
-| Presigned PUT returns 403 with correct key | Request headers differ from signed headers | Send exactly the `headers` returned by `/upload/presign` (including `Content-Type`; do not add/override content-length). |
-| Old messages/avatars return 404 | DBByte objects not copied, or wrong key/bucket | Run/rerun the migration with `--verify-db`; check the report for missing keys. |
+| Browser upload fails with CORS error | Bucket CORS missing frontend origin/headers | Configure bucket CORS `PUT`/`GET`/`HEAD` with `Content-Type`, `Content-Length`, `Range` for the exact frontend origin. |
+| Presigned PUT returns 403 with correct key and synced clock | Request headers differ from signed headers | Send exactly the `headers` returned by `/upload/presign` (including `Content-Type`; do not add/override content-length). |
+| Old messages/avatars return 404 after cutover | Legacy objects not copied, or `--verify-db` not completed | Run/rerun `npm run migrate:dbbyte -- --verify-db`; check the report for missing keys. Do not deploy runtime before migration completes. |
+| Old messages return 400 on `/upload/download-url` | Stored URL is still a legacy DBByte/S3 URL | Runtime no longer accepts legacy URLs. Rerun `--verify-db` to rewrite references after objects exist in Tigris; inspect `unrecognizedReferences` in the report. |
 | `NoSuchUpload` during multipart complete | Upload already completed or aborted/expired | The backend treats an existing completed object as success; restart the upload if the object is missing. |
 | `Tigris storage is not configured` (503) | One of the five `TIGRIS_*` variables is missing | Set all five backend variables and restart. |
 | Migration reports `conflict` | Destination already has an object with different size/ETag | Inspect report; verify which version is correct before using `--overwrite`. |
 | `storage:verify` exits 2 | Credentials not present in the selected env file | Pass `--env-file=<path>` or set `TIGRIS_*` in the environment. |
-| `POST /upload/download-url` returns 400 for old messages | Legacy URL format not recognized | Update backend to the current resolver (accepts Tigris path/virtual-hosted URLs, `s3.dbbyte.com/<bucket>/<key>`, legacy `S3_*`, and raw keys). If it persists, log the `fileUrl` and key; do not bypass validation. |
-| `POST /upload/presign` returns 502 | Multipart creation failed (permissions/timeout/provider error) | The backend now falls back to single-PUT presign on the same request; check Suga logs for `multipart create storage error` and fix Tigris permissions (`ReadWrite`). Single-PUT still requires bucket `PutObject`. |
-| Browser reports CORS error only on 502 | Proxy/platform-generated 502 bypasses Express CORS headers | Express emits CORS headers on all its responses (verify with OPTIONS/POST unauthenticated probes). Investigate backend errors/timeouts in Suga logs; eliminate 502s rather than weakening CORS. |
+| `POST /upload/presign` returns 502 | Multipart creation failed (permissions/timeout/provider error) | The backend falls back to single-PUT presign on the same request; check logs for `multipart create storage error` and fix Tigris permissions (`ReadWrite`). |

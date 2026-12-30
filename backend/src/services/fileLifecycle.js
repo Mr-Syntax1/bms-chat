@@ -51,10 +51,10 @@ export async function canUserAccessUpload(upload, userId) {
   return Boolean(findMemberEntry(room, userId));
 }
 
-export async function deleteFileByKey(key, { fileUrl = null } = {}) {
+export async function deleteFileByKey(key) {
   if (!key) return { deleted: false, skipped: true };
   try {
-    await deleteStorageObject(key, { fileUrl });
+    await deleteStorageObject(key);
   } catch (err) {
     console.error('[Storage] delete failed:', {
       key,
@@ -97,7 +97,7 @@ export async function deleteFileIfUnreferenced({
   if (stillReferenced) {
     return { deleted: false, skipped: true };
   }
-  return deleteFileByKey(key, { fileUrl: fileUrl || thumbnailUrl });
+  return deleteFileByKey(key);
 }
 
 export async function deleteFileForMessage(message) {

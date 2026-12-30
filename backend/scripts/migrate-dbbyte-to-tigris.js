@@ -1,26 +1,33 @@
 #!/usr/bin/env node
 /**
- * Safe, repeatable DBByte -> Tigris object migration.
+ * Safe, repeatable legacy DBByte -> Tigris object migration.
+ *
+ * This script is the ONLY place that knows how to read DBByte. DBByte is not a
+ * runtime storage provider: production code only talks to Tigris.
  *
  * - Copies every source object to Tigris with the SAME key.
+ * - Preserves content type, length, disposition, encoding, language, cache
+ *   control and user metadata.
  * - Never deletes anything from DBByte.
  * - Idempotent: reruns skip objects already present with a matching size/ETag.
  * - Per-object atomic PutObject, so an interrupted run can simply be rerun.
- * - Verifies destination size and ETag where comparable.
- * - Optional --verify-db checks MongoDB references resolve to destination keys.
+ * - Verifies destination size/ETag before touching MongoDB.
+ * - Rewrites legacy DBByte URLs in MongoDB to canonical Tigris URLs only after
+ *   the corresponding Tigris object is verified to exist.
  *
  * Usage:
  *   node scripts/migrate-dbbyte-to-tigris.js [options]
  *
  * Options:
- *   --dry-run              Inspect/verify only; do not copy.
+ *   --dry-run              Inspect/verify only; do not copy or update MongoDB.
  *   --overwrite            Replace destination objects that conflict.
  *   --prefix=<prefix>      Only migrate keys beginning with prefix.
  *   --limit=<n>            Stop after n source keys (useful for a trial run).
  *   --concurrency=<n>      Parallel copies (default 2).
  *   --report=<path>        JSON report path (default backend/migration-...report.json).
  *   --env-file=<path>      Env file to load (default backend/.env).
- *   --verify-db            Check Message/Upload/User references in MongoDB too.
+ *   --verify-db            Update legacy MongoDB references and verify every
+ *                          referenced key exists in Tigris.
  *   --help                 Show this help.
  */
 import crypto from 'node:crypto';
@@ -30,21 +37,140 @@ import { Transform } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import {
+  S3Client,
   ListObjectsV2Command,
   HeadObjectCommand,
   GetObjectCommand,
   PutObjectCommand,
 } from '@aws-sdk/client-s3';
-import {
-  getLegacyDbbyteConfig,
-  getLegacyDbbyteClient,
-  getTigrisConfig,
-  getS3Client,
-} from '../src/config/s3.js';
+import { getTigrisConfig, getS3Client } from '../src/config/s3.js';
+import { isValidStorageKey } from '../src/services/storageService.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const backendRoot = path.resolve(__dirname, '..');
+
+export const DEFAULT_DBBYTE_ENDPOINT = 'https://s3.dbbyte.com';
+const LEGACY_DBBYTE_HOST = 's3.dbbyte.com';
+
+function normalizeEndpoint(value) {
+  return String(value || '').trim().replace(/\/+$/, '');
+}
+
+function normalizeValue(value) {
+  return String(value || '').trim();
+}
+
+/**
+ * Isolated DBByte source configuration for the one-off migration only. This is
+ * intentionally not exported from src/config/s3.js and is never loaded by the
+ * production server.
+ */
+export function getDbbyteSourceConfig(env = process.env) {
+  const endpoint = normalizeEndpoint(env.DBBYTE_ENDPOINT) || DEFAULT_DBBYTE_ENDPOINT;
+  const accessKeyId = normalizeValue(env.DBBYTE_ACCESS_KEY_ID);
+  const secretAccessKey = normalizeValue(env.DBBYTE_API_KEY);
+  const bucket = normalizeValue(env.DBBYTE_BUCKET_NAME);
+  return {
+    endpoint,
+    region: 'auto',
+    bucket,
+    accessKeyId,
+    secretAccessKey,
+    configured: Boolean(accessKeyId && secretAccessKey && bucket),
+  };
+}
+
+function createDbbyteSourceClient(config) {
+  return new S3Client({
+    region: config.region,
+    endpoint: config.endpoint,
+    credentials: {
+      accessKeyId: config.accessKeyId,
+      secretAccessKey: config.secretAccessKey,
+    },
+    // DBByte's S3 API was used with path-style addressing.
+    forcePathStyle: true,
+    requestChecksumCalculation: 'WHEN_REQUIRED',
+    responseChecksumValidation: 'WHEN_REQUIRED',
+  });
+}
+
+export function buildTigrisReferenceUrl(key, dest) {
+  if (!isValidStorageKey(key)) return null;
+  return `${dest.endpoint}/${dest.bucket}/${key}`;
+}
+
+/**
+ * Parse a stored reference value (URL or raw key) for migration purposes.
+ * Recognizes only:
+ * - the legacy DBByte source host/bucket,
+ * - the active Tigris canonical/virtual-hosted URL,
+ * - plain validated object keys.
+ */
+export function parseReferenceValue(value, { source, dest }) {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+
+  if (!/^https?:\/\//i.test(trimmed)) {
+    return isValidStorageKey(trimmed) ? { key: trimmed, kind: 'key' } : null;
+  }
+
+  let url;
+  try {
+    url = new URL(trimmed);
+  } catch {
+    return null;
+  }
+
+  const host = url.host.toLowerCase();
+  const sourceHost = new URL(source.endpoint).host.toLowerCase();
+  if (host === sourceHost || host === LEGACY_DBBYTE_HOST) {
+    const segments = url.pathname.split('/').filter(Boolean);
+    if (segments.length < 2) return null;
+    const [bucket, ...keySegments] = segments;
+    if (bucket !== source.bucket) return null;
+    const key = keySegments.join('/');
+    return isValidStorageKey(key) ? { key, kind: 'dbbyte' } : null;
+  }
+
+  const destBase = `${dest.endpoint}/${dest.bucket}/`;
+  if (trimmed.startsWith(destBase)) {
+    const key = trimmed.slice(destBase.length).split(/[?#]/)[0];
+    return isValidStorageKey(key) ? { key, kind: 'tigris' } : null;
+  }
+
+  const destHost = new URL(dest.endpoint).host.toLowerCase();
+  const destVirtualHost = `${dest.bucket}.${destHost}`.toLowerCase();
+  if (host === destVirtualHost) {
+    const key = url.pathname.replace(/^\/+/, '');
+    return isValidStorageKey(key) ? { key, kind: 'tigris' } : null;
+  }
+
+  return null;
+}
+
+/**
+ * Compute the new value for a reference field, or null when it already uses
+ * the final Tigris representation.
+ */
+export function planReferenceTarget({ kind, key, value, dest }) {
+  const current = typeof value === 'string' ? value.trim() : value;
+  const target = kind === 'url' ? buildTigrisReferenceUrl(key, dest) : key;
+  if (!target) return null;
+  return current === target ? null : target;
+}
+
+/**
+ * A reference may only be rewritten after the destination object has been
+ * verified in Tigris. Failed or skipped object copies must never corrupt the
+ * stored reference.
+ */
+export function planVerifiedReferenceUpdate({ value, kind, key, dest, verified }) {
+  if (!verified) return null;
+  return planReferenceTarget({ kind, key, value, dest });
+}
 
 function parseArgs(argv) {
   const opts = {
@@ -82,7 +208,10 @@ function parseArgs(argv) {
 function printHelp() {
   console.log(`DBByte -> Tigris migration
 
-Required source env:
+This is a one-off migration tool, not a runtime storage provider. DBByte is
+never used by the application after migration.
+
+Required source env (migration job only):
   DBBYTE_ENDPOINT         (default https://s3.dbbyte.com)
   DBBYTE_ACCESS_KEY_ID
   DBBYTE_API_KEY
@@ -99,6 +228,7 @@ Examples:
   node scripts/migrate-dbbyte-to-tigris.js --dry-run
   node scripts/migrate-dbbyte-to-tigris.js --limit=10
   node scripts/migrate-dbbyte-to-tigris.js --verify-db
+  node scripts/migrate-dbbyte-to-tigris.js --dry-run --verify-db
 `);
 }
 
@@ -116,6 +246,17 @@ function normalizeEtag(value) {
 
 function isSimpleEtag(value) {
   return /^[a-f0-9]{32}$/i.test(value);
+}
+
+export function destinationMatchesSource(sourceHead, destinationHead) {
+  if (!sourceHead || !destinationHead) return false;
+  const sameSize = sourceHead.ContentLength == null
+    || Number(destinationHead.ContentLength) === Number(sourceHead.ContentLength);
+  const sourceEtag = normalizeEtag(sourceHead.ETag);
+  const destinationEtag = normalizeEtag(destinationHead.ETag);
+  const etagsComparable = isSimpleEtag(sourceEtag) && isSimpleEtag(destinationEtag);
+  const sameEtag = !etagsComparable || sourceEtag === destinationEtag;
+  return sameSize && sameEtag;
 }
 
 async function headOrNull(client, bucket, key) {
@@ -260,12 +401,7 @@ async function migrateOne({ key, index, source, dest, sourceClient, destClient, 
     if (destinationHead) {
       const sameSize = sourceHead.ContentLength == null
         || Number(destinationHead.ContentLength) === Number(sourceHead.ContentLength);
-      const sourceEtag = normalizeEtag(sourceHead.ETag);
-      const destinationEtag = normalizeEtag(destinationHead.ETag);
-      const etagsComparable = isSimpleEtag(sourceEtag) && isSimpleEtag(destinationEtag);
-      const sameEtag = !etagsComparable || sourceEtag === destinationEtag;
-
-      if (sameSize && sameEtag && !opts.overwrite) {
+      if (destinationMatchesSource(sourceHead, destinationHead) && !opts.overwrite) {
         result.status = 'skipped';
         result.reason = 'destination already matches source';
         return result;
@@ -312,7 +448,42 @@ async function migrateOne({ key, index, source, dest, sourceClient, destClient, 
   }
 }
 
-async function verifyDatabaseReferences(source, dest, destClient) {
+export function summarizeDatabaseMigration(result) {
+  if (!result || result.skipped) return result;
+  const updateCounts = { updated: 0, planned: 0, skipped: 0 };
+  for (const update of result.updates || []) {
+    if (update.status === 'updated' || update.status === 'created') updateCounts.updated += 1;
+    else if (update.status === 'would-update' || update.status === 'would-create') updateCounts.planned += 1;
+    else updateCounts.skipped += 1;
+  }
+  return {
+    ...result,
+    updateCounts,
+    ok: (result.missing?.length || 0) === 0
+      && (result.failedUpdates?.length || 0) === 0
+      && (result.unrecognizedReferences?.length || 0) === 0,
+  };
+}
+
+function referenceFieldsForCollection(name) {
+  if (name === 'Message') {
+    return [
+      ['fileUrl', 'url'],
+      ['thumbnailUrl', 'url'],
+      ['fileKey', 'key'],
+      ['thumbnailKey', 'key'],
+    ];
+  }
+  if (name === 'User') {
+    return [
+      ['avatarKey', 'key'],
+      ['avatarThumbKey', 'key'],
+    ];
+  }
+  return [['key', 'key']];
+}
+
+async function migrateDatabaseReferences({ source, dest, destClient, dryRun }) {
   if (!process.env.MONGODB_URI) {
     return { skipped: true, reason: 'MONGODB_URI is not set' };
   }
@@ -331,28 +502,249 @@ async function verifyDatabaseReferences(source, dest, destClient) {
     references.get(key).add(label);
   };
 
-  const keyFromUrl = (value) => {
-    if (typeof value !== 'string' || !value) return null;
+  const updates = [];
+  const failedUpdates = [];
+  const unrecognizedReferences = [];
+  const verifiedCache = new Map();
+  const messageUploadBackfills = new Map();
 
-    const destBase = `${dest.endpoint}/${dest.bucket}`;
-    if (value.startsWith(`${destBase}/`)) {
-      return value.slice(destBase.length + 1).split(/[?#]/)[0];
+  async function isVerifiedInTigris(key) {
+    if (!verifiedCache.has(key)) {
+      const head = await headOrNull(destClient, dest.bucket, key).catch(() => null);
+      verifiedCache.set(key, Boolean(head));
     }
+    return verifiedCache.get(key);
+  }
 
-    try {
-      const url = new URL(value);
-      const sourceHost = new URL(source.endpoint).host;
-      const isSourceHost = url.host === sourceHost || url.host === 's3.dbbyte.com';
-      if (!isSourceHost) return null;
-      const segments = url.pathname.split('/').filter(Boolean);
-      if (segments.length < 2) return null;
-      const [bucket, ...keyParts] = segments;
-      if (bucket !== source.bucket) return null;
-      return keyParts.join('/');
-    } catch {
-      return null;
+  async function processDocuments({
+    model,
+    collectionName,
+    documents,
+    labelPrefix,
+  }) {
+    for (const doc of documents) {
+      const changes = [];
+      const fields = referenceFieldsForCollection(collectionName);
+      const keyBackfillFields = collectionName === 'Message'
+        ? { fileKey: 'fileUrl', thumbnailKey: 'thumbnailUrl' }
+        : {};
+      for (const [field, fieldKind] of fields) {
+        const storedValue = doc[field] ?? null;
+        let parsed = null;
+        let backfilledFrom = null;
+
+        if ((storedValue === null || storedValue === '') && keyBackfillFields[field]) {
+          const urlField = keyBackfillFields[field];
+          const urlValue = doc[urlField];
+          if (typeof urlValue === 'string' && urlValue) {
+            const parsedUrl = parseReferenceValue(urlValue, { source, dest });
+            if (parsedUrl) {
+              parsed = { key: parsedUrl.key, kind: 'key-backfill' };
+              backfilledFrom = urlField;
+            }
+          }
+        } else if (storedValue) {
+          parsed = parseReferenceValue(storedValue, { source, dest });
+        }
+
+        if (!parsed) {
+          if (storedValue) {
+            unrecognizedReferences.push({
+              collection: collectionName,
+              id: String(doc._id),
+              field,
+              value: typeof storedValue === 'string' ? storedValue.slice(0, 300) : storedValue,
+            });
+          }
+          continue;
+        }
+
+        addReference(parsed.key, `${labelPrefix}:${field}`);
+        const verified = await isVerifiedInTigris(parsed.key);
+        if (collectionName === 'Message' && verified) {
+          if (!doc.senderId) {
+            failedUpdates.push({
+              collection: 'Upload',
+              id: String(doc._id),
+              field: '(create)',
+              key: parsed.key,
+              error: 'Message senderId missing; cannot backfill Upload authorization record',
+            });
+          } else if (!messageUploadBackfills.has(parsed.key)) {
+            const isThumbnail = field === 'thumbnailUrl' || field === 'thumbnailKey';
+            messageUploadBackfills.set(parsed.key, {
+              userId: doc.senderId,
+              roomName: doc.room,
+              key: parsed.key,
+              fileName: doc.fileName || null,
+              mimeType: isThumbnail ? 'image/jpeg' : (doc.fileType || null),
+              fileSize: isThumbnail ? undefined : (doc.fileSize ?? null),
+            });
+          }
+        }
+
+        // Never update a MongoDB reference before its Tigris object exists.
+        const target = planVerifiedReferenceUpdate({
+          kind: fieldKind,
+          key: parsed.key,
+          value: storedValue ?? '',
+          dest,
+          verified,
+        });
+        if (!target) continue;
+
+        if (dryRun) {
+          changes.push({
+            field,
+            from: storedValue,
+            to: target,
+            key: parsed.key,
+            status: 'would-update',
+            ...(backfilledFrom ? { backfilledFrom } : {}),
+          });
+          continue;
+        }
+
+        try {
+          const result = await model.updateOne(
+            { _id: doc._id, [field]: storedValue },
+            { $set: { [field]: target } },
+          );
+          if (result.matchedCount === 1) {
+            changes.push({
+              field,
+              from: storedValue,
+              to: target,
+              key: parsed.key,
+              status: 'updated',
+              ...(backfilledFrom ? { backfilledFrom } : {}),
+            });
+          } else {
+            changes.push({
+              field,
+              from: storedValue,
+              to: target,
+              key: parsed.key,
+              status: 'skipped-concurrent-change',
+            });
+          }
+        } catch (err) {
+          failedUpdates.push({
+            collection: collectionName,
+            id: String(doc._id),
+            field,
+            key: parsed.key,
+            error: err?.message || String(err),
+          });
+        }
+      }
+
+      if (changes.length) {
+        for (const change of changes) {
+          updates.push({
+            collection: collectionName,
+            id: String(doc._id),
+            ...change,
+          });
+        }
+      }
     }
-  };
+  }
+
+  async function backfillUploadRecords() {
+    for (const info of messageUploadBackfills.values()) {
+      const existing = await Upload.findOne({ key: info.key }).select('status').lean();
+      if (existing) {
+        if (existing.status === 'completed') continue;
+        if (dryRun) {
+          updates.push({
+            collection: 'Upload',
+            id: String(existing._id),
+            field: 'status',
+            from: existing.status,
+            to: 'completed',
+            key: info.key,
+            status: 'would-update',
+          });
+          continue;
+        }
+        try {
+          const result = await Upload.updateOne(
+            { _id: existing._id, status: existing.status },
+            { $set: { status: 'completed', completedAt: new Date() } },
+          );
+          updates.push({
+            collection: 'Upload',
+            id: String(existing._id),
+            field: 'status',
+            from: existing.status,
+            to: 'completed',
+            key: info.key,
+            status: result.matchedCount === 1 ? 'updated' : 'skipped-concurrent-change',
+          });
+        } catch (err) {
+          failedUpdates.push({
+            collection: 'Upload',
+            id: String(existing._id),
+            field: 'status',
+            key: info.key,
+            error: err?.message || String(err),
+          });
+        }
+        continue;
+      }
+
+      if (dryRun) {
+        updates.push({
+          collection: 'Upload',
+          id: null,
+          field: '(create)',
+          from: null,
+          to: 'completed',
+          key: info.key,
+          status: 'would-create',
+        });
+        continue;
+      }
+
+      try {
+        const created = await Upload.create({
+          ...info,
+          status: 'completed',
+          completedAt: new Date(),
+        });
+        updates.push({
+          collection: 'Upload',
+          id: String(created._id),
+          field: '(create)',
+          from: null,
+          to: 'completed',
+          key: info.key,
+          status: 'created',
+        });
+      } catch (err) {
+        if (err?.code === 11000) {
+          updates.push({
+            collection: 'Upload',
+            id: null,
+            field: '(create)',
+            from: null,
+            to: 'completed',
+            key: info.key,
+            status: 'skipped-concurrent-change',
+          });
+        } else {
+          failedUpdates.push({
+            collection: 'Upload',
+            id: null,
+            field: '(create)',
+            key: info.key,
+            error: err?.message || String(err),
+          });
+        }
+      }
+    }
+  }
 
   try {
     const messages = await Message.find({
@@ -362,21 +754,27 @@ async function verifyDatabaseReferences(source, dest, destClient) {
         { fileUrl: { $nin: [null, ''] } },
         { thumbnailUrl: { $nin: [null, ''] } },
       ],
-    }).select('fileKey thumbnailKey fileUrl thumbnailUrl isDeletedForEveryone').lean();
+    }).select('fileKey thumbnailKey fileUrl thumbnailUrl isDeletedForEveryone senderId room fileName fileType fileSize').lean();
 
-    for (const message of messages) {
-      if (message.isDeletedForEveryone) continue;
-      const id = String(message._id);
-      addReference(message.fileKey, `Message:${id}:fileKey`);
-      addReference(message.thumbnailKey, `Message:${id}:thumbnailKey`);
-      addReference(keyFromUrl(message.fileUrl), `Message:${id}:fileUrl`);
-      addReference(keyFromUrl(message.thumbnailUrl), `Message:${id}:thumbnailUrl`);
-    }
+    const activeMessages = messages.filter((message) => !message.isDeletedForEveryone);
+    await processDocuments({
+      model: Message,
+      collectionName: 'Message',
+      documents: activeMessages,
+      labelPrefix: 'Message',
+    });
+
+    await backfillUploadRecords();
 
     // Pending upload records may be stale/unfinished and are not user-visible;
-    // message records above cover files that were actually sent.
+    // completed Upload records cover files that were actually sent.
     const uploads = await Upload.find({ status: 'completed' }).select('key status').lean();
-    for (const upload of uploads) addReference(upload.key, `Upload:${String(upload._id)}:key`);
+    await processDocuments({
+      model: Upload,
+      collectionName: 'Upload',
+      documents: uploads,
+      labelPrefix: 'Upload',
+    });
 
     const users = await User.find({
       $or: [
@@ -384,10 +782,12 @@ async function verifyDatabaseReferences(source, dest, destClient) {
         { avatarThumbKey: { $nin: [null, ''] } },
       ],
     }).select('avatarKey avatarThumbKey').lean();
-    for (const user of users) {
-      addReference(user.avatarKey, `User:${String(user._id)}:avatarKey`);
-      addReference(user.avatarThumbKey, `User:${String(user._id)}:avatarThumbKey`);
-    }
+    await processDocuments({
+      model: User,
+      collectionName: 'User',
+      documents: users,
+      labelPrefix: 'User',
+    });
 
     const keys = [...references.keys()];
     const missing = [];
@@ -407,15 +807,21 @@ async function verifyDatabaseReferences(source, dest, destClient) {
       });
     }
 
-    return {
+    const result = {
       skipped: false,
-      messagesScanned: messages.length,
+      dryRun,
+      messagesScanned: activeMessages.length,
+      messagesSkippedDeleted: messages.length - activeMessages.length,
       uploadsScanned: uploads.length,
       usersScanned: users.length,
       referencedKeys: keys.length,
+      verifiedKeys: keys.length - missing.length,
       missing,
-      ok: missing.length === 0,
+      updates,
+      failedUpdates,
+      unrecognizedReferences,
     };
+    return summarizeDatabaseMigration(result);
   } finally {
     await mongoose.disconnect().catch(() => {});
   }
@@ -430,7 +836,7 @@ async function main() {
 
   dotenv.config({ path: opts.envFile, override: false });
 
-  const source = getLegacyDbbyteConfig();
+  const source = getDbbyteSourceConfig();
   const dest = getTigrisConfig();
 
   if (!source.configured) {
@@ -443,7 +849,7 @@ async function main() {
     throw new Error('Source and destination point to the same endpoint/bucket');
   }
 
-  const sourceClient = getLegacyDbbyteClient();
+  const sourceClient = createDbbyteSourceClient(source);
   const destClient = getS3Client();
 
   console.log('[migrate] source:', { endpoint: source.endpoint, bucket: source.bucket });
@@ -487,11 +893,23 @@ async function main() {
 
   let dbVerification = null;
   if (opts.verifyDb) {
-    console.log('[migrate] verifying MongoDB references against Tigris...');
-    dbVerification = await verifyDatabaseReferences(source, dest, destClient);
+    console.log(`[migrate] ${opts.dryRun ? 'planning' : 'updating/verifying'} MongoDB references against Tigris...`);
+    dbVerification = await migrateDatabaseReferences({
+      source,
+      dest,
+      destClient,
+      dryRun: opts.dryRun,
+    });
     console.log('[migrate] DB verification:', dbVerification.skipped
       ? `skipped (${dbVerification.reason})`
-      : { referencedKeys: dbVerification.referencedKeys, missing: dbVerification.missing.length });
+      : {
+        referencedKeys: dbVerification.referencedKeys,
+        verifiedKeys: dbVerification.verifiedKeys,
+        missing: dbVerification.missing.length,
+        updateCounts: dbVerification.updateCounts,
+        failedUpdates: dbVerification.failedUpdates.length,
+        unrecognizedReferences: dbVerification.unrecognizedReferences.length,
+      });
   }
 
   const report = {
@@ -531,16 +949,27 @@ async function main() {
       console.log(`  ... and ${dbVerification.missing.length - 50} more (see report)`);
     }
   }
+  if (dbVerification && dbVerification.skipped === false && dbVerification.failedUpdates.length) {
+    console.log(`[migrate] failed MongoDB updates: ${dbVerification.failedUpdates.length} (see report)`);
+  }
+  if (dbVerification && dbVerification.skipped === false && dbVerification.unrecognizedReferences.length) {
+    console.log(`[migrate] unrecognized stored references: ${dbVerification.unrecognizedReferences.length} (see report)`);
+  }
   console.log(`[migrate] report written to ${opts.report}`);
 
   const failed = (counts.failed || 0) + (counts.conflict || 0);
-  const missingReferences = dbVerification && dbVerification.skipped === false
+  const dbProblems = dbVerification && dbVerification.skipped === false
     ? dbVerification.missing.length
+      + dbVerification.failedUpdates.length
+      + dbVerification.unrecognizedReferences.length
     : 0;
-  if (failed || missingReferences) process.exitCode = 1;
+  if (failed || dbProblems) process.exitCode = 1;
 }
 
-main().catch((err) => {
-  console.error('[migrate] fatal:', err?.message || err);
-  process.exitCode = 1;
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
+  main().catch((err) => {
+    console.error('[migrate] fatal:', err?.message || err);
+    process.exitCode = 1;
+  });
+}
+

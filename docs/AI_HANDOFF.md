@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-29 (Advanced UI/UX Refinement task — phases 0–6 complete)
 Status: Previous sprint complete; NEW task all phases implemented + local verification done;
-real external integration tests (MongoDB/DBByte/Ably/browser) still pending.
+real external integration tests (MongoDB/legacy storage/Ably/browser) still pending.
 
 ## Follow-up fixes (requested after Phase 5 review)
 - **Skeletons**: rewrote `frontend/src/components/MessageListSkeleton.jsx` to use horizontal,
@@ -94,12 +94,12 @@ real external integration tests (MongoDB/DBByte/Ably/browser) still pending.
   pre-existing errors/warnings: ChatInput recording auto-stop `set-state-in-effect`,
   App `uiPrefs` warning, useChat `clearTypingByUsername` warning); `npm run build` →
   success; backend `node --check` on all modified modules → OK.
-- **Not integration-tested**: real browser upload from local files with DBByte S3
+- **Not integration-tested**: real browser upload from local files with legacy storage S3
   multipart support (fallback single PUT exists), actual offline pause/resume, leaving
   room while uploading and returning, video lightbox playback/fullscreen/speed, and
   profile/settings gradient rendering. Full page reload loses in-memory upload queue
   (not persisted to IndexedDB) — only SPA navigation is covered. Verify multipart
-  Create/UploadPart/Complete/Abort against the real DBByte bucket.
+  Create/UploadPart/Complete/Abort against the real legacy storage bucket.
 
 ## Follow-up fixes #3 (multipart 404 fix, avatar lightbox, fixed header, upload size labels)
 - **404 on `/upload/multipart/create` root cause**: production backend at `suga.run` was
@@ -143,7 +143,7 @@ real external integration tests (MongoDB/DBByte/Ably/browser) still pending.
   `backend/src/routes/upload.js`.
 - **Verified**: ESLint on all touched files → 0 problems; frontend `npm run build` →
   success; backend `node --check` on upload routes/server → OK. Not integration-tested:
-  real multipart against DBByte after redeploy, avatar endpoint download in lightbox on
+  real multipart against legacy storage after redeploy, avatar endpoint download in lightbox on
   cross-origin, touch zoom/fullscreen on devices.
 
 ## NEW TASK — Advanced UI/UX Refinement & Feature Enhancement
@@ -173,11 +173,11 @@ real external integration tests (MongoDB/DBByte/Ably/browser) still pending.
   settings arrive or Settings changes appearance, keep cache after logout.
 - **Avatar pipeline**: `Settings.jsx` `uploadAvatarFile()` currently uploads the original
   file: `POST /upload/avatar/presign` (temp key `avatars/tmp/<userId>/…`), direct PUT to
-  DBByte signed URL, `POST /upload/avatar/complete` → `backend/src/services/avatarService.js`
+  legacy storage signed URL, `POST /upload/avatar/complete` → `backend/src/services/avatarService.js`
   `processAvatarBuffer()` validates with `sharp.metadata()` (jpeg/png/webp/avif/gif/heif,
   16×16 min, 40MP, 5MB), `.rotate()`, resizes 256×256 WebP (`fit:'cover', position:'attention'`)
   + 48×48 thumb, stores via `putStorageObject`, deletes old avatar objects. Avatar served
-  via `GET /upload/avatar/:userId?variant=thumb` (auth 302 signed DBByte URL).
+  via `GET /upload/avatar/:userId?variant=thumb` (auth 302 signed legacy storage URL).
   `Upload` records created for temp key; `isValidAvatarTempKey` guards key; old objects
   cleaned in `complete` and in `PATCH /auth/profile` when a preset avatar is chosen.
 - **ProgressiveImage**: `frontend/src/components/ProgressiveImage.jsx` (blurred placeholder,
@@ -298,7 +298,7 @@ real external integration tests (MongoDB/DBByte/Ably/browser) still pending.
   disable.
 - **Verified**: `npx eslint` on AvatarCropEditor.jsx and Settings.jsx → 0 problems;
   `node --check backend/src/services/avatarService.js` → OK. Build/integration in Phase 5.
-- **Not yet integration-tested**: real DBByte upload + Sharp crop result in a live browser;
+- **Not yet integration-tested**: real legacy storage upload + Sharp crop result in a live browser;
   HEIC decode depends on browser support (graceful error shown). Next: Phase 3.
 
 ### Phase 3 — Advanced video message experience (DONE, integration test pending)
@@ -349,7 +349,7 @@ real external integration tests (MongoDB/DBByte/Ably/browser) still pending.
   `useChat.js` only pre-existing `clearTypingByUsername` warning; `ChatInput.jsx` has one
   pre-existing `set-state-in-effect` error (recording auto-stop, untouched). Backend
   `node --check` on Message.js, messages.js, messageHistory.js, fileLifecycle.js, rooms.js
-  → OK. Real video extraction/upload/playback + DBByte CORS for legacy poster extraction
+  → OK. Real video extraction/upload/playback + legacy storage CORS for legacy poster extraction
   NOT integration-tested here. Next: Phase 4.
 
 ### Phase 4 — Discord-style message skeletons + DM loading lifecycle (DONE)
@@ -411,9 +411,9 @@ real external integration tests (MongoDB/DBByte/Ably/browser) still pending.
   - Build output check: `dist/index.html` contains the `bms.background.v1` pre-paint script;
     built CSS contains `.msg-skeleton-shimmer`, `.avatar-editor-panel`, `.video-message-range`.
   - Video util smoke: `formatVideoDuration` (0, 65.9→1:05, NaN→0:00, 3600→60:00) OK.
-- **Implemented but NOT integration-tested** (no live MongoDB/DBByte/Ably/browser harness
+- **Implemented but NOT integration-tested** (no live MongoDB/legacy storage/Ably/browser harness
   available in this session):
-  - Avatar crop → presign → DBByte PUT → complete → Sharp 256/48 output and old-object
+  - Avatar crop → presign → legacy storage PUT → complete → Sharp 256/48 output and old-object
     deletion; EXIF orientation in real mobile browsers; HEIC decoding (browser-dependent).
   - Video poster extraction from real local video files, poster upload + validation +
     signing, playback custom controls/fullscreen/mute/seek on real videos; legacy poster
@@ -484,7 +484,7 @@ modern video message player. The frontend production build passes.
   instead of replacing it.
 - Avatars were 10 static `/avatars/*.webp` files selected by `avatarIndex` (hash fallback).
   No upload support.
-- Storage is DBByte S3-compatible via presigned PUT/GET (`storageService.js`, `Upload` model,
+- Storage is legacy storage S3-compatible via presigned PUT/GET (`storageService.js`, `Upload` model,
   `fileLifecycle.js`). Uploads were bound to rooms; avatars needed a separate temporary-prefix flow.
 - Motion/date formatting/Persian RTL conventions in `MessageList`/`MessageBubble` preserved.
 
@@ -530,13 +530,13 @@ modern video message player. The frontend production build passes.
 - Backend `sharp@^0.35.6` added to `backend/package.json` (installed + verified working).
 - New `backend/src/services/avatarService.js`: validates real image content via `sharp.metadata()`
   (jpeg/png/webp/avif/gif/heif, min 16×16, max 40MP, max 5MB), rotates by EXIF, generates a
-  256×256 WebP avatar and 48×48 WebP thumbnail, uploads both to DBByte via new
+  256×256 WebP avatar and 48×48 WebP thumbnail, uploads both to legacy storage via new
   `putStorageObject`/`getStorageObjectBuffer` helpers. Deletes old avatar objects on replacement.
 - New routes in `upload.js` (rate-limited):
   - `POST /upload/avatar/presign` → temp key under `avatars/tmp/<userId>/` + Upload record.
   - `POST /upload/avatar/complete` → validates key ownership, size, content; processes; saves
     `avatarKey`, `avatarThumbKey`, `avatarUpdatedAt`; deletes temp raw object + old avatar.
-  - `GET /upload/avatar/:userId?variant=thumb` (auth) → 302 to short-lived signed DBByte URL,
+  - `GET /upload/avatar/:userId?variant=thumb` (auth) → 302 to short-lived signed legacy storage URL,
     private cache 5 min. Preserves access control; no storage credentials exposed to client.
 - `User` model adds `avatarKey`, `avatarThumbKey`, `avatarUpdatedAt`; `serializeUser` emits
   `avatarUrl`/`avatarThumbUrl` endpoint paths; included in messages, room lists, DM partners,
@@ -605,7 +605,7 @@ modern video message player. The frontend production build passes.
   `POST /upload/avatar/complete`, `GET /upload/avatar/:userId`.
 - Changed contracts: `/api/rooms/join` and `/api/rooms/open-dm` return 30 messages + `hasMore`
   + `nextCursor`; `/auth/login`, `/auth/register` return full serialized self user with settings.
-- No new environment variables. Reuses existing DBByte env vars; backend `sharp` dependency added.
+- No new environment variables. Reuses existing legacy storage env vars; backend `sharp` dependency added.
 
 ### Tests actually performed
 - Backend: `node --check` on all new/modified server modules → passed.
@@ -620,7 +620,7 @@ modern video message player. The frontend production build passes.
   hook-rule violations; not caused by this work. Not fixed.
 
 ### Known bugs / limitations / risks
-- End-to-end backend flow (MongoDB + DBByte + Ably) was NOT executed locally (no live services
+- End-to-end backend flow (MongoDB + legacy storage + Ably) was NOT executed locally (no live services
   configured in this session). Pagination/avatar endpoints are syntax-checked and reviewed, but
   manual integration testing with real DB/storage is required.
 - Avatar image GET relies on cookie auth. On iOS Safari where third-party cookies are blocked,
@@ -637,14 +637,14 @@ modern video message player. The frontend production build passes.
   frontend only sends server-issued cursors.
 
 ## NEXT ACTIONS
-1. Run an integration test against a real MongoDB + DBByte bucket: open DM/group, verify 30-message
+1. Run an integration test against a real MongoDB + legacy storage bucket: open DM/group, verify 30-message
    initial page, scroll-up pagination cursor, scroll position preservation, incoming-message merge,
    deletion filtering, and `hasMore` end state.
 2. Test avatar upload end-to-end via Settings on desktop + mobile: invalid content rejection,
    >5MB rejection, successful resize/thumbnail, old-object deletion, selecting preset clears custom.
 3. Test background persistence: change gradient/pattern, reload, login on second device, verify
    only that user changes and defaults apply for missing settings.
-4. Test video lazy loading/playback/fullscreen/retry with real DBByte video messages; confirm no
+4. Test video lazy loading/playback/fullscreen/retry with real legacy storage video messages; confirm no
    video bytes requested before play click.
 5. Optionally address the iOS avatar cookie limitation and extend custom avatars to call modals
    and notification UI.
@@ -3148,14 +3148,14 @@ NPCها و دکورهای جنگل (چادر/سنگ/کنده) برخورد ند�
 - **سقف ۲۰ آپلود/ساعت** ممکن است برای کاربران پرمصرف (پیام صوتی زیاد) محدودکننده باشد؛ در صورت نیاز مقدار را در `upload.js` تنظیم کنید.
 - تغییر نام کانال ۱:۱ به `private:webrtc:<a>:<b>` نیازمند deploy هم‌زمان فرانت و بک است؛ کلاینت‌های قدیمی کش‌شده تا refresh بعدی نمی‌توانند تماس ۱:۱ بگیرند.
 - `Upload` مدل جدید است و collection آن به‌صورت خودکار ساخته می‌شود؛ برای سهمیه‌ها به ایندکس `{userId, createdAt}` تکیه می‌کند.
-- فایل‌های آپلودشده همچنان از URL عمومی S3 خوانده می‌شوند (key تصادفی و غیرقابل حدس است، اما URL لو رفته قابل اشتراک است).
+- فایل‌های آپلودشده همچنان از URL عمومی Tigris خوانده می‌شوند (key تصادفی و غیرقابل حدس است، اما URL لو رفته قابل اشتراک است).
 
 ## §۲۶. فیکس سه آسیب‌پذیری بحرانی: NoSQL Injection، CSRF و Upload Bypass
 
 ### Phase 0 — یافته‌های واقعی
 - **NoSQL Injection:** `rooms.js` (`/join`، `/leave`، `/delete`، `/info`) و `messages.js` (`/send`) مقدار `room`/`roomName` را از body/query بدون type check به `Room.findOne`/`Message.find` می‌دادند. `notifications.js` هم `roomName` را بدون sanitize در filter می‌گذاشت. در بازرسی اضافه مشخص شد `push.js` نیز `subscription.endpoint` را بدون type check در `findOne`/`deleteOne` استفاده می‌کرد.
 - **CSRF:** `server.js` هم `express.urlencoded({ extended: true })` داشت و هم `cookieParser`، بدون CSRF token یا بررسی Origin/Referer. کوکی در `auth.js` با `SameSite=None` صادر می‌شد.
-- **Upload Bypass:** `messages.js` هر `fileUrl` رشته‌ای را فقط trim می‌کرد و ذخیره/منتشر می‌کرد؛ هیچ بررسی منبع، مالکیت، اتاق یا وجود رکورد `Upload` نبود. رکورد `Upload` فقط `key`/`roomId`/`userId`/`status` دارد و URL عمومی از `S3_ENDPOINT` ساخته می‌شود.
+- **Upload Bypass:** `messages.js` هر `fileUrl` رشته‌ای را فقط trim می‌کرد و ذخیره/منتشر می‌کرد؛ هیچ بررسی منبع، مالکیت، اتاق یا وجود رکورد `Upload` نبود. رکورد `Upload` فقط `key`/`roomId`/`userId`/`status` دارد و URL عمومی از `TIGRIS_ENDPOINT` ساخته می‌شود.
 
 ### ۱) NoSQL Injection
 **قبل:** ورودی object مثل `{"roomName":{"$ne":null}}` می‌توانست کوئری Mongoose را دستکاری کند.
@@ -3189,7 +3189,7 @@ NPCها و دکورهای جنگل (چادر/سنگ/کنده) برخورد ند�
 
 **بعد:**
 - فایل جدید `backend/src/services/uploadValidator.js`:
-  - `fileUrl` باید با base ذخیره‌سازی خودمان (`S3_ENDPOINT/S3_BUCKET_NAME`) شروع شود.
+  - `fileUrl` باید با base ذخیره‌سازی خودمان (`TIGRIS_ENDPOINT/TIGRIS_BUCKET`) شروع شود.
   - key نباید `..`/`\` داشته باشد و باید با `uploads/<Room._id>/` شروع شود.
   - رکورد `Upload` با همان `key`، `userId` و `roomId` باید وجود داشته باشد.
   - وضعیت `pending` هم پذیرفته می‌شود (رکورد فقط پس از presign معتبر ساخته می‌شود و ممکن است `complete` با ارسال پیام هم‌زمان شود).
@@ -3213,11 +3213,11 @@ NPCها و دکورهای جنگل (چادر/سنگ/کنده) برخورد ند�
 - سناریوهای منطقی: presign بدون auth → 401؛ بدون room/type/size → 400؛ MIME غیرمجاز → 400؛ حجم بیش از سقف → 400؛ غیرعضو → 403؛ سهمیه → 429؛ fileUrl خارجی/اتاق دیگر/بدون رکورد → 400.
 
 ### نکات مهم و ریسک‌های باقی‌مانده
-- فایل‌ها همچنان از URL عمومی S3 خوانده می‌شوند؛ این فاز فقط تضمین می‌کند `fileUrl` از presign معتبر خودمان باشد، اما دسترسی عمومی فایل‌ها/اسکن بدافزار را حل نمی‌کند.
+- فایل‌ها همچنان از URL عمومی Tigris خوانده می‌شوند؛ این فاز فقط تضمین می‌کند `fileUrl` از presign معتبر خودمان باشد، اما دسترسی عمومی فایل‌ها/اسکن بدافزار را حل نمی‌کند.
 - `pending` در اعتبارسنجی پذیرفته می‌شود تا race بین `complete` و `send` پیام را نشکند؛ برای سخت‌گیری کامل می‌توان `complete` را الزامی کرد.
 - پیش‌فرض `SameSite` برای استقرار cross-origin روی `none` تنظیم شد؛ برای استقرار same-site می‌توان `COOKIE_SAMESITE=lax` گذاشت.
 - NoSQL sanitize روی نام‌هایی که با `$` شروع می‌شوند سخت‌گیرانه است؛ اگر چنین نام اتاقی لازم شد، allowlist دقیق‌تر جایگزین شود.
-- `domain`/HTTPS/CORS باکت و `S3_ENDPOINT` باید در محیط واقعی تست شوند؛ تست‌های این محیط بدون DB/S3 واقعی انجام شده‌اند.
+- `domain`/HTTPS/CORS باکت و `TIGRIS_ENDPOINT` باید در محیط واقعی تست شوند؛ تست‌های این محیط بدون DB/Tigris واقعی انجام شده‌اند.
 
 ## §۲۷. فیکس Logout و Token Expiration + حلقه‌ی Ably
 
@@ -3347,383 +3347,121 @@ NPCها و دکورهای جنگل (چادر/سنگ/کنده) برخورد ند�
 
 ---
 
-# Object Storage Migration — DBByte → Tigris
+# Object Storage Migration - Tigris-only (final)
 
 Last updated: 2026-12-30
 
 ## Status
 
-- **Code migration: implemented.** Tigris is the active object storage provider.
-  Existing `@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner` stack retained
-  (no new storage SDK).
-- **DBByte integration: retained only for legacy URL recognition and the
-  one-off migration script / rollback.** No DBByte object or credential was
-  deleted.
-- **Data migration: NOT executed in this environment.** `backend/.env` has no
-  `DBBYTE_*` source variables. Script is implemented and ready; requires DBByte
-  source credentials and bucket permission.
-- **Live Tigris integration test: BLOCKED by bucket permission.** The configured
-  real access key authenticates and `ListBuckets` returns `bms-chat-storage`, but
-  `HeadBucket`, `ListObjectsV2`, presigned PUT/GET, multipart and Sharp avatar
-  calls return `403 Access Denied`. The key needs ReadWrite permission/role on
-  the bucket (manual Tigris console/IAM change; not attempted here). No test
-  objects were created because all write operations were denied; cleanup was
-  attempted.
-- **Offline logic tests: PASSED (7/7).** Backend syntax check passed for 49 JS
-  files.
+- **Tigris is the ONLY runtime object storage provider.** All DBByte and legacy
+  S3 runtime configuration, clients, URL parsing, provider selection, fallback
+  logic, avatar fallback, and legacy env references were removed from
+  `backend/src` and `frontend/src`.
+- **DBByte source access is isolated to the one-off migration script**
+  `backend/scripts/migrate-dbbyte-to-tigris.js`. It constructs its own source
+  S3 client from `DBBYTE_*` job env vars; no production module imports it.
+- **Migration now rewrites MongoDB references** when run with `--verify-db`:
+  legacy source URLs in Message file/thumbnail fields and legacy URLs stored in
+  key fields are converted to canonical Tigris URLs/raw keys **only after**
+  `HeadObject` verifies the destination object exists. It also backfills
+  missing Message key fields and completed Upload authorization records for
+  verified message files. Failures/missing/unrecognized references leave DB
+  values unchanged and are reported.
+- **Data migration status in this environment: NOT EXECUTED.** `backend/.env`
+  has no `DBBYTE_*` source credentials, so no production objects or MongoDB
+  references were migrated here. Do not pretend otherwise. A read-only audit of
+  the configured database found 24 distinct referenced storage keys (active
+  Message files/thumbnails, completed Uploads, user avatars): 4 are present in
+  Tigris and 20 are missing. Message URLs include 7 fields pointing at
+  `s3.dbbyte.com/bms-chat-files`, plus older `s3.lexoya.com/werrpqabjczx` and
+  `*.blob.upstash.io` URLs. The migration script reports non-DBByte legacy
+  references as `unrecognizedReferences` instead of silently skipping them.
+  Needed DBByte source inputs for the migration job: `DBBYTE_ENDPOINT=https://s3.dbbyte.com`,
+  `DBBYTE_BUCKET_NAME=bms-chat-files`, `DBBYTE_ACCESS_KEY_ID`, `DBBYTE_API_KEY`.
+- **Live Tigris verification in this environment:** server-side PutObject/Delete
+  and Sharp avatar upload worked, but presigned PUT/part URLs returned
+  `403 AccessDenied — Request has expired` because the local machine clock was
+  behind Tigris server time by ~31 minutes. Presigned GET returned 404 because
+  the PUT had failed. Exact external fix: synchronize host clock via NTP, then
+  rerun `cd backend && npm run storage:verify`. Also verify bucket CORS allows
+  `https://bms-chat.borhan13.workers.dev` with GET/PUT/HEAD and
+  Content-Type/Content-Length/Range.
 
-## What was inspected (Phase 1)
+## Final architecture
 
-- `backend/src/config/s3.js`, `services/storageService.js`,
-  `services/avatarService.js`, `services/fileLifecycle.js`,
-  `services/uploadValidator.js`, `routes/upload.js`, `routes/messages.js`,
-  `models/Upload.js`, `models/Message.js`, `models/User.js`,
-  `utils/avatarUrl.js`, `utils/serializeUser.js`, `utils/messageHistory.js`,
-  `server.js`, `.env.example`, `package.json`, `.gitignore`.
-- `frontend/src/lib/fileAccess.js`, `hooks/useFileAccessUrl.js`,
-  `lib/uploadManager.js`, `pages/Settings.jsx`, `lib/avatar.js`,
-  `components/MessageBubble.jsx`, `VideoMessage.jsx`, `VoiceMessage.jsx`, etc.
-- Documents: `README.md`, `READMEFA.md`, `docs/AI_HANDOFF.md`.
-- Official Tigris docs fetched and verified: S3 compatibility (S3 API table,
-  presigned operations), AWS JavaScript SDK guide (`forcePathStyle: false`),
-  storage SDK/client uploads, presigned URLs (max 90 days, SigV4), access keys.
+- `backend/src/config/s3.js`: Tigris-only config/client
+  (`getTigrisConfig`, `getS3Client`, `getBucketName`,
+  `getTigrisStorageBaseUrl`). Single `new S3Client` in runtime, virtual-hosted
+  addressing, region `auto`.
+- `backend/src/services/storageService.js`: single-provider operations
+  (Put/Get/Head/Delete, multipart create/part/list/complete/abort, presigned
+  PUT/GET). `resolveStorageLocation` accepts only canonical or virtual-hosted
+  Tigris URLs. No provider argument, no legacy URL recognition.
+- `backend/src/routes/upload.js`: avatar GET and `/upload/download-url` use
+  Tigris only; ownership/room checks and HeadObject existence checks preserved.
+- `backend/src/services/fileLifecycle.js`: deletion targets Tigris only.
+- `backend/src/services/avatarService.js`: Sharp WebP uploads/deletes target
+  Tigris only.
+- `backend/scripts/migrate-dbbyte-to-tigris.js`: isolated legacy-source
+  migration with same-key copy, streaming metadata/hash verification, conflict
+  handling, resumable/idempotent reruns, MongoDB reference rewrite/verification
+  (`--verify-db`), JSON report. Never deletes legacy source objects.
+- `backend/scripts/test-storage-logic.js`: offline tests including static scan
+  that production runtime/frontend have no legacy storage references and only
+  Tigris constructs an S3 client, plus migration helper safety/idempotency.
+- `backend/scripts/verify-storage.js`: live Tigris smoke test (presigned PUT/
+  GET, Head, multipart, Sharp avatar, delete) with dedicated cleaned-up keys.
+- `backend/.env.example`: only `TIGRIS_*` storage variables. Legacy env vars
+  are migration-job-only, never production runtime config.
+- Dependency cleanup: removed unused `@upstash/blob` from package.json/lock.
 
-### Existing architecture found
+## Required production storage env (exact)
 
-- DBByte was an S3-compatible provider configured via `DBBYTE_ENDPOINT`,
-  `DBBYTE_ACCESS_KEY_ID`, `DBBYTE_API_KEY` (secret), `DBBYTE_BUCKET_NAME`;
-  `forcePathStyle: true`, region `auto`.
-- Canonical stored URLs were path-style
-  `https://s3.dbbyte.com/<bucket>/<key>` (`buildStorageUrl`).
-- Storage features in use: presigned PUT, presigned GET, multipart create/part/
-  complete/abort, Put/Get/Head/Delete object, Sharp 256/48 WebP avatars, room
-  upload validation, per-user quotas, upload/message lifecycle cleanup.
-- Frontend treats `fileUrl` as an opaque identifier and calls
-  `POST /upload/download-url`; avatars use `/upload/avatar/:userId`.
-  No DBByte-specific URL construction was found in frontend code.
+```text
+TIGRIS_ENDPOINT=https://t3.storage.dev
+TIGRIS_REGION=auto
+TIGRIS_BUCKET=bms-chat-storage
+TIGRIS_ACCESS_KEY_ID=<tid_...>
+TIGRIS_SECRET_ACCESS_KEY=<tsec_...>
+```
 
-## Architectural decisions (Phase 2)
+Migration job additionally needs `DBBYTE_ENDPOINT` (default
+`https://s3.dbbyte.com`), `DBBYTE_ACCESS_KEY_ID`, `DBBYTE_API_KEY`,
+`DBBYTE_BUCKET_NAME`, plus `MONGODB_URI` for `--verify-db`. Never put these
+in the production runtime environment.
 
-- Use existing AWS SDK v3 against Tigris's documented S3-compatible API
-  (`TIGRIS_ENDPOINT=https://t3.storage.dev`, `TIGRIS_REGION=auto`,
-  `forcePathStyle: false`). Rationale: preserves presigned multipart part URLs,
-  server-side ListParts/Complete/Abort, HeadObject and Sharp server puts; the
-  Tigris Storage SDK does not expose all of these. No second SDK added.
-- Environment mapping is explicit in `backend/src/config/s3.js`:
-  `TIGRIS_ENDPOINT`, `TIGRIS_REGION`, `TIGRIS_BUCKET`, `TIGRIS_ACCESS_KEY_ID`,
-  `TIGRIS_SECRET_ACCESS_KEY`. Credentials stay backend-only.
-- Canonical `publicUrl` remains `${TIGRIS_ENDPOINT}/${TIGRIS_BUCKET}/${key}`
-  (identifier only; private bucket). Presigned URLs use Tigris virtual-hosted
-  style generated by the SDK.
-- Legacy DBByte URLs (`https://s3.dbbyte.com/<bucket>/<key>`, or configured
-  `DBBYTE_ENDPOINT`) are recognized and resolved to the same key in the active
-  Tigris bucket. No MongoDB URL rewrite needed because migration preserves keys.
-- Older `S3_*` legacy provider support kept for pre-DBByte URLs.
-- Storage abstraction extended in place (`storageService.js`); controllers and
-  routes unchanged apart from comments. No frontend changes required.
+## Migration execution
 
-## Files changed / created (Phases 3–9)
+```bash
+cd backend
+npm run migrate:dbbyte -- --dry-run --verify-db
+npm run migrate:dbbyte -- --verify-db
+```
 
-Created:
+Inspect `backend/migration-dbbyte-to-tigris-report.json`. Exit code is non-zero
+if object copies fail/conflict, DB updates fail, or referenced keys are missing/
+unrecognized. Do not delete legacy source objects until cutover verification and
+the rollback window complete.
 
-- `backend/scripts/migrate-dbbyte-to-tigris.js` — safe, idempotent,
-  resumable, non-destructive DBByte→Tigris copy with metadata/content-type
-  preservation, size/ETag verification, conflict handling, JSON report,
-  optional MongoDB reference verification (`--verify-db`). Never deletes source.
-- `backend/scripts/verify-storage.js` — live Tigris smoke test using dedicated
-  keys: presigned PUT/GET, Head metadata, multipart, Sharp avatar processing,
-  delete + missing verification. Cleans up test keys; prints no credentials/URLs.
-- `backend/scripts/test-storage-logic.js` — offline logic tests for key
-  validation, URL round-trip, legacy DBByte URL compatibility, avatar temp keys,
-  upload ownership primitive, invalid-key rejection, legacy URL signing.
-- `docs/STORAGE_MIGRATION_TIGRIS.md` — full Tigris setup, env, migration,
-  verification, deployment order, rollback, troubleshooting.
+## Tests (this pass)
 
-Modified:
+See the latest completion report/commit message for exact counts. Commands:
 
-- `backend/src/config/s3.js` — Tigris primary config/client; legacy DBByte
-  config/client kept for migration/URL recognition; legacy S3 kept.
-- `backend/src/services/storageService.js` — active provider `tigris`,
-  provider-aware signing/deletion, legacy DBByte URL parser, default delete
-  provider `tigris`, `providerClient` fallback to active bucket.
-- `backend/src/services/uploadValidator.js` — comment updated only.
-- `backend/package.json` — added scripts `storage:verify`, `storage:test`,
-  `migrate:dbbyte`.
-- `backend/.env.example` — Tigris variables + corrected comments; commented
-  legacy DBByte and older S3 sections; no real secrets.
-- `backend/.gitignore` — ignore `migration-*-report.json`.
-- `README.md` / `READMEFA.md` — replaced Lexoya/S3 instructions with Tigris,
-  updated env tables/troubleshooting and added migration doc links.
-- `docs/AI_HANDOFF.md` — this section.
+```powershell
+Get-ChildItem backend\src,backend\scripts -Recurse -File -Filter *.js | ForEach-Object { node --check $_.FullName }
+cd backend; npm run storage:test
+cd backend; npm run storage:verify   # live, requires synced clock + Tigris creds
+cd frontend; npm run build
+```
 
-Not changed: frontend source (no provider-specific assumptions found), MongoDB
-models/schema, upload authorization rules, Sharp pipeline, rate limits, cleanup
-logic, `worker/index.js`.
+## Remaining external steps
 
-## Environment variables
-
-Active backend-only required: `TIGRIS_ENDPOINT`, `TIGRIS_REGION` (`auto`),
-`TIGRIS_BUCKET`, `TIGRIS_ACCESS_KEY_ID`, `TIGRIS_SECRET_ACCESS_KEY`.
-
-Migration/rollback only: `DBBYTE_ENDPOINT`, `DBBYTE_ACCESS_KEY_ID`,
-`DBBYTE_API_KEY`, `DBBYTE_BUCKET_NAME`. Optional older legacy:
-`S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET_NAME`, `S3_REGION`.
-
-No real credentials were written to any tracked file or printed.
-
-## Tests actually executed
-
-| Check | Result | Details |
-|---|---|---|
-| `node --check` on all `backend/src` + `backend/scripts` JS (49 files) | PASS | Syntax OK |
-| `npm run storage:test` (`scripts/test-storage-logic.js`) | PASS 7/7 | Key validation/traversal rejection, canonical URL round-trip, legacy DBByte URL parse/provider mapping, avatar temp key validation, upload ownership primitive, invalid key signing rejection, legacy URL signs to active Tigris (SigV4, not DBByte) |
-| `npm run storage:verify` (live Tigris) | FAIL (blocked) | Config loaded; `ListBuckets` OK (`bms-chat-storage`). Presigned PUT 403, Head unknown/403, presigned GET 403, multipart create AccessDenied, Sharp avatar put AccessDenied, delete AccessDenied. Root cause: access key lacks bucket permission/role. No test objects created because writes denied. |
-| Frontend `npm run build` | PASS | Vite build completed successfully (PWA precache output) |
-| Frontend `npm run lint` | FAIL (pre-existing) | 3517 problems (3509 errors, 8 warnings), dominated by generated `frontend/public/draco/*` and pre-existing components (`CallModal`, `ChatInput`, `Login`, `Register`, `RoomList`, `VoiceMessage`, game files, etc.). No frontend files were changed in this migration. |
-| `npm run migrate:dbbyte -- --help` | PASS | Script loads and prints usage |
-| Migration live run | NOT RUN | No `DBBYTE_*` source vars in `backend/.env`; cannot copy without source credentials |
-
-## Known limitations / manual configuration
-
-1. **Tigris bucket permission (blocking live test):** grant the configured access
-   key ReadWrite access to `bms-chat-storage` (Tigris console/IAM). Then rerun
-   `cd backend && npm run storage:verify`. No code workaround exists or should be
-   invented.
-2. **DBByte migration not executed:** add `DBBYTE_*` source env values (not
-   committed) and run `npm run migrate:dbbyte -- --dry-run`, then full run with
-   `--verify-db`. Keep DBByte objects/credentials until verified.
-3. **Bucket CORS:** must allow frontend origins for presigned `PUT`/`GET`/`HEAD`
-   (`Content-Type`, `Content-Length`, `Range`). See `docs/STORAGE_MIGRATION_TIGRIS.md`.
-4. **Old avatar deletions before migration:** avatar deletion by key targets the
-   active Tigris bucket; migrate existing avatar objects before deploying/cutting
-   over or deleting old avatars, otherwise old DBByte avatar objects remain.
-5. **Legacy DBByte URLs after migration:** runtime resolves them to active
-   Tigris keys. Before physical migration is complete, deploying the new backend
-   would make old files 404; run migration first.
-6. **No frontend changes needed**, but frontend build/deploy should follow
-   backend cutover (existing UI treats URLs opaquely).
-
-## Exact next steps
-
-1. Fix Tigris access key permission (ReadWrite on bucket) and rerun
-   `cd backend && npm run storage:verify`; require exit 0.
-2. Set `DBBYTE_*` source credentials, run
-   `cd backend && npm run migrate:dbbyte -- --dry-run --limit=10`, then full
-   `npm run migrate:dbbyte -- --verify-db`; inspect JSON report.
-3. Run frontend `npm run build` and `npm run lint` (and backend syntax check) in
-   final environment; record results.
-4. Configure bucket CORS for production frontend origin(s).
-5. Deploy backend with `TIGRIS_*`; keep old deployment + DBByte bucket for
-   rollback. Verify new uploads, old files, avatars, authorization and delete.
-6. Only after verification remove DBByte runtime credentials / old bucket per
-   manual cleanup plan.
-
----
-
-# Production Debugging — Tigris Upload/Download Issues
-
-Last updated: 2026-12-30
-
-## Status / outcome
-
-- **400 on `POST /upload/download-url`: root cause found and fixed in code.**
-- **502 on `POST /upload/presign`: code-level root cause fixed (unconditional
-  multipart request + no fallback/timeout); the remaining blocker is Tigris
-  bucket permission (`403 Access Denied`) which must be fixed in the Tigris
-  console/IAM and deployed env.**
-- **CORS: Express allowlist already includes the production Workers origin and
-  emits CORS headers on OPTIONS/401/application responses (verified against
-  production and a local isolated server).** The browser CORS error on a 502 is
-  a consequence of the 502 being generated before/by the platform proxy, not an
-  allowlist bug. Added a final JSON error handler so Express error responses
-  remain CORS-enabled JSON.
-- **Production deployment NOT verified after these changes** (code is local,
-  not deployed to Suga/Cloudflare). Live Tigris `storage:verify` still fails
-  with `403 Access Denied` using the configured runtime key.
-
-## Investigation evidence
-
-Live probes against production backend
-(`https://ebxh6cw8k0fy-production-ie00nenq.us-central1.suga.run`):
-
-- `OPTIONS /upload/presign` with `Origin: https://bms-chat.borhan13.workers.dev`
-  → `204`, `access-control-allow-origin: https://bms-chat.borhan13.workers.dev`,
-  credentials/methods/headers present.
-- `POST /upload/presign` and `POST /upload/download-url` without auth →
-  `401 Unauthorized` JSON with the same `access-control-allow-origin` header.
-- Disallowed origin rejected (`403`), no wildcard CORS.
-- Local isolated Express server test (no production DB) reproduced the same
-  CORS behavior on 204/401 and 403 for disallowed origins.
-- Live `npm run storage:verify` with runtime `TIGRIS_*` config:
-  `ListBuckets` succeeds and returns `bms-chat-storage`, but
-  `HeadBucket`/`ListObjectsV2`/presigned PUT/GET, multipart create, Sharp
-  avatar put and delete all return `403 Access Denied`. No test objects were
-  created because writes were denied.
-
-Payload/field trace:
-
-- Frontend `uploadManager.createUploadSession()` sends
-  `roomId`, `roomName`, `fileName`, `fileType`, `fileSize` (and previously
-  always `multipart: true`).
-- Backend `/upload/presign` expects the same fields; validation was not the
-  502 cause.
-- Frontend `fileAccess.resolveFileAccessUrl()` sends `{ fileUrl }` to
-  `/upload/download-url`; backend expects `fileUrl | key`.
-
-## Exact root causes
-
-### 1) 400 on `POST /upload/download-url`
-
-`backend/src/routes/upload.js` used only
-`extractStorageKey(fileUrl)` against the active Tigris base. For existing
-MongoDB messages whose `fileUrl` is a legacy DBByte URL
-(`https://s3.dbbyte.com/<bucket>/<key>`) — or older Lexoya/S3 URLs — this
-returned `null` and the route returned 400 `لینک یا کلید فایل نامعتبر است.`
-before authorization. The storage compatibility resolver existed in
-`storageService.resolveStorageLocation()` but was not used by this route.
-
-**Fix:** `/upload/download-url` now uses `resolveStorageLocation()` (Tigris
-path-style and virtual-hosted URLs, legacy DBByte URLs, legacy `S3_*` URLs)
-and raw `key` input; rejects truly invalid keys with 400; keeps `Upload`
-lookup and `canUserAccessUpload()` ownership/room authorization unchanged;
-verifies object existence via `HeadObject` (returns 404 if missing, 502 on
-storage access error); signs with the resolved provider (legacy DBByte when
-its credentials are configured, otherwise active Tigris).
-
-### 2) 502 on `POST /upload/presign`
-
-- The frontend requested `multipart: true` on every upload.
-- `startMultipartRoomUpload()` calls server-side `CreateMultipartUpload`
-  before responding. When Tigris returns an error (confirmed `403 Access
-  Denied` with the configured key), the route returned `502` for all errors
-  except 400/501/NotImplemented.
-- There was no timeout around the server-side storage call; a hanging request
-  could also hit the Suga/proxy gateway timeout and produce a platform-level
-  502 without Express CORS headers.
-- There was no single-PUT fallback even though the app supports presigned
-  single-PUT uploads for all allowed file sizes.
-
-**Fix (code):**
-- Backend `/upload/presign` with `multipart: true` now falls back to the
-  normal single-PUT presign response if multipart creation fails/times out
-  (`respondSinglePutPresign`), logging only sanitized storage error fields
-  (`name`, `code`, `status`, `message`). `/upload/multipart/create` retains
-  explicit 501/502 behavior.
-- Server-side storage control calls now use `AbortController` timeouts in
-  `storageService` (`createMultipartUpload` 8s; other control operations 30s)
-  so errors return from Express instead of hanging into a proxy 502.
-- Frontend only requests multipart for files >= 10 MiB; small images/voice/
-  ordinary attachments use single PUT. On 501/502/proxy network failure for a
-  large file it retries the presign request as a single PUT.
-
-**Remaining root cause requiring manual configuration:** grant the Tigris
-access key **ReadWrite** permission/role on `bms-chat-storage`. Until this is
-done, presigned browser PUTs and multipart/avatar server puts will still be
-denied by Tigris (403), even though `/upload/presign` no longer 502s on the
-multipart path.
-
-### 3) CORS error and 502 relationship
-
-- **Not independent.** Current backend CORS config already allows
-  `https://bms-chat.borhan13.workers.dev` in `DEFAULT_ALLOWED_ORIGINS`, and
-  production probes confirm Express returns `Access-Control-Allow-Origin` on
-  OPTIONS and error responses.
-- The browser's "No ACAO" error on a 502 indicates that specific 502 was
-  generated outside Express (Suga/proxy/platform 502 after backend error,
-  crash, or timeout) and therefore bypassed Express CORS middleware.
-- Fixing the multipart timeout/fallback reduces/eliminates the Express 502
-  path; platform stability still requires correct backend env/permissions and
-  Suga logs. No wildcard CORS or credential weakening was added.
-- Added a final Express JSON error handler in `server.js` so errors thrown
-  from routes/middleware still return JSON while retaining earlier CORS
-  headers.
-
-## DBByte compatibility / existing files
-
-- Runtime legacy support restored: when `DBBYTE_*` credentials are configured,
-  legacy `https://s3.dbbyte.com/<bucket>/<key>` URLs resolve to the `dbbyte`
-  provider and are signed directly from DBByte, so un-migrated old message
-  files continue to work. When `DBBYTE_*` creds are removed after migration,
-  the same URLs resolve to the active Tigris bucket (same key).
-- Avatar GET (`/upload/avatar/:userId`) now checks Tigris first and falls back
-  to legacy DBByte for the same key when DBByte is configured, so old avatars
-  work before migration.
-- Old DBByte files/references were NOT deleted. Migration scripts remain
-  unchanged in behavior (non-destructive); `DBBYTE_*` vars remain documented
-  as runtime fallback + migration/rollback source.
-- Local `.env` has no `DBBYTE_*` vars, so production old-file fallback requires
-  either adding them temporarily or completing the Tigris migration.
-
-## Files modified
-
-- `backend/src/services/storageService.js`
-  - legacy DBByte provider restored for signing/reading/deleting when
-    configured; otherwise active Tigris fallback;
-  - virtual-hosted Tigris URL recognition;
-  - `isLegacyDbbyteStorageConfigured()`;
-  - provider-aware `headStorageObject(key, { provider })`;
-  - `AbortController` timeouts around server-side S3 commands
-    (`StorageTimeoutError`).
-- `backend/src/routes/upload.js`
-  - `/upload/download-url` uses `resolveStorageLocation`, validates keys,
-    preserves authorization, verifies existence with `HeadObject`, signs with
-    resolved provider;
-  - avatar GET legacy provider fallback;
-  - `/upload/presign` single-PUT fallback + shared
-    `respondSinglePutPresign()`;
-  - sanitized storage error logging helper.
-- `backend/src/server.js`
-  - final JSON error handler preserving CORS headers.
-- `frontend/src/lib/uploadManager.js`
-  - multipart only for files >= 10 MiB;
-  - single-PUT retry on 501/502/proxy network failure.
-- `backend/scripts/test-storage-logic.js`
-  - added virtual-hosted URL, DBByte-configured provider fallback, and
-    presigned Tigris upload URL shape tests; isolated DBByte env per test.
-- `backend/.env.example`, `docs/STORAGE_MIGRATION_TIGRIS.md`
-  - clarified DBByte runtime fallback, multipart fallback, troubleshooting.
-
-## Tests actually performed
-
-| Test | Result | Details |
-|---|---|---|
-| `node --check` all backend `src` + `scripts` JS (49 files) | PASS | Syntax OK |
-| `npm run storage:test` | PASS 10/10 | Key validation/traversal rejection; canonical Tigris URL round-trip; virtual-hosted Tigris URL resolution; legacy DBByte URL resolution without creds → active Tigris; legacy DBByte provider when creds configured; avatar temp key validation; upload owner access primitive; invalid-key signing rejection; presigned Tigris upload URL virtual-hosted host + `X-Amz-Expires=600` + SigV4 + Content-Type header; legacy URL signing active provider |
-| Frontend `npm run build` | PASS | Vite production build success |
-| `npx eslint src/lib/uploadManager.js` | PASS | 0 problems on modified file |
-| Local isolated Express CORS test | PASS | OPTIONS allowed origin → 204 + ACAO; POST no-auth → 401 + ACAO; OPTIONS disallowed origin → 403 |
-| Production CORS probes (OPTIONS + unauthenticated POSTs) | PASS | Both `/upload/presign` and `/upload/download-url` return ACAO for production Workers origin |
-| `npm run storage:verify` (live Tigris) | FAIL (blocked) | Still `403 Access Denied` on presigned PUT/GET, Head, multipart, Sharp avatar put/delete with configured runtime key; `ListBuckets` works. No test objects created. |
-| Production authenticated upload/download E2E | NOT RUN | No production credentials/token used; not deployed yet |
-| DBByte migration live run | NOT RUN | No DBByte source credentials in local env; old-file fallback test only |
-
-## Production deployment requirements / remaining issues
-
-1. **Tigris bucket permission (blocking):** grant the configured access key
-   ReadWrite access to `bms-chat-storage` (or equivalent policy: GetObject,
-   PutObject, DeleteObject, multipart actions, ListBucket optional). Then run
-   `cd backend && npm run storage:verify` and require exit 0.
-2. **Bucket CORS on Tigris:** allow production frontend origin
-   `https://bms-chat.borhan13.workers.dev` for `PUT`, `GET`, `HEAD` with
-   `Content-Type`, `Content-Length`, `Range` (see `docs/STORAGE_MIGRATION_TIGRIS.md`).
-3. **Deploy backend + frontend** built from this working tree (commit/push
-   then deploy Suga and Cloudflare Worker). Production currently still runs the
-   previous build.
-4. **Legacy files:** either set `DBBYTE_*` in the production backend env to
-   serve old DBByte URLs/avatars via runtime fallback, or finish
-   `npm run migrate:dbbyte -- --verify-db` and rely on active Tigris. Do not
-   delete DBByte bucket until verified.
-5. Verify authenticated production flow after deploy:
-   - `POST /upload/presign` for a small image (single PUT), upload directly to
-     Tigris, `POST /upload/complete`, send message, open/download it;
-   - same for a >10 MiB video (multipart, with single-PUT fallback);
-   - avatar crop upload (`/upload/avatar/presign` → PUT → complete) and avatar
-     GET;
-   - old DBByte-era message file and old avatar;
-   - unauthorized `POST /upload/download-url` → 403;
-   - missing object → 404; invalid key/URL → 400;
-   - remove a test message and confirm object deletion.
-6. Check Suga runtime logs after deploy for `[Upload] multipart create storage
-   error` / `[Upload] download-url` entries; logs are sanitized (no secrets).
-7. Frontend full `npm run lint` still has pre-existing unrelated failures
-   (generated `public/draco` etc.); modified `uploadManager.js` passes lint.
+1. Sync host clock (NTP) and rerun `npm run storage:verify`; require exit 0.
+2. Configure Tigris bucket CORS for `https://bms-chat.borhan13.workers.dev`
+   (GET/PUT/HEAD; Content-Type, Content-Length, Range).
+3. Provide legacy source credentials + MongoDB access to a migration job, run
+   `migrate:dbbyte -- --dry-run --verify-db`, then full `--verify-db`. Report
+   actual migrated/failed/skipped counts.
+4. Deploy backend with only `TIGRIS_*`; verify authenticated E2E flows.
+5. Remove legacy source credentials from all runtime configs; delete legacy
+   source objects only after rollback window.
