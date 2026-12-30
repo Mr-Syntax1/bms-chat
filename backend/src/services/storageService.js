@@ -16,6 +16,7 @@ import {
   getS3Client,
   getBucketName,
   getLegacyDbbyteConfig,
+  getLegacyDbbyteClient,
   getLegacyS3Config,
   getLegacyStorageBaseUrl,
   getLegacyS3Client,
@@ -25,9 +26,32 @@ export const UPLOAD_URL_TTL_SECONDS = 600;
 export const DOWNLOAD_URL_TTL_SECONDS = 3600;
 
 const STORAGE_KEY_RE = /^[A-Za-z0-9._/-]+$/;
+const STORAGE_CONTROL_TIMEOUT_MS = 30000;
+const MULTIPART_CREATE_TIMEOUT_MS = 8000;
+
+class StorageTimeoutError extends Error {
+  constructor(ms) {
+    super(`Storage operation timed out after ${ms}ms`);
+    this.name = 'StorageTimeoutError';
+    this.code = 'ETIMEDOUT';
+  }
+}
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function sendStorageCommand(client, command, timeoutMs = STORAGE_CONTROL_TIMEOUT_MS) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await client.send(command, { abortSignal: controller.signal });
+  } catch (err) {
+    if (controller.signal.aborted) throw new StorageTimeoutError(timeoutMs);
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export function isValidStorageKey(key) {
@@ -65,10 +89,45 @@ export function isManagedStorageUrl(fileUrl) {
   return Boolean(resolveStorageLocation(fileUrl));
 }
 
+export function isLegacyDbbyteStorageConfigured() {
+  return getLegacyDbbyteConfig().configured;
+}
+
+/**
+ * Recognizes Tigris virtual-hosted-style URLs (bucket.t3.storage.dev/key).
+ * Stored identifiers use the path-style base, but presigned/direct URLs use
+ * virtual-hosted style; accepting both keeps resolution robust.
+ */
+function extractTigrisVirtualHostedKey(fileUrl) {
+  let url;
+  try {
+    url = new URL(fileUrl);
+  } catch {
+    return null;
+  }
+  const config = getTigrisConfig();
+  if (!config.endpoint || !config.bucket) return null;
+
+  let endpointUrl;
+  try {
+    endpointUrl = new URL(config.endpoint);
+  } catch {
+    return null;
+  }
+
+  const expectedHost = `${config.bucket}.${endpointUrl.host}`.toLowerCase();
+  if (url.host.toLowerCase() !== expectedHost) return null;
+
+  const key = url.pathname.replace(/^\/+/, '');
+  return isValidStorageKey(key) ? key : null;
+}
+
 /**
  * Recognizes legacy DBByte URLs even after DBBYTE_* credentials are removed
  * from the runtime. Existing objects are migrated to Tigris with the same key,
- * so the resolved key can be signed/deleted against the active provider.
+ * so when DBByte credentials are unavailable the resolved key is served by the
+ * active Tigris provider. When DBByte credentials are still configured, old
+ * URLs are served directly from DBByte so un-migrated files keep working.
  *
  * Old DBByte public URLs look like: https://s3.dbbyte.com/<bucket>/<key>
  */
@@ -105,11 +164,14 @@ function extractLegacyDbbyteKey(fileUrl) {
 export function resolveStorageLocation(fileUrl) {
   if (typeof fileUrl !== 'string' || !fileUrl) return null;
 
-  const primaryKey = extractStorageKey(fileUrl);
+  const primaryKey = extractStorageKey(fileUrl) || extractTigrisVirtualHostedKey(fileUrl);
   if (primaryKey) return { provider: 'tigris', key: primaryKey };
 
   const dbbyteKey = extractLegacyDbbyteKey(fileUrl);
-  if (dbbyteKey) return { provider: 'tigris', key: dbbyteKey, legacy: 'dbbyte' };
+  if (dbbyteKey) {
+    const provider = isLegacyDbbyteStorageConfigured() ? 'dbbyte' : 'tigris';
+    return { provider, key: dbbyteKey, legacy: 'dbbyte' };
+  }
 
   const legacyBase = getLegacyStorageBaseUrl();
   if (legacyBase && fileUrl.startsWith(`${legacyBase}/`)) {
@@ -185,11 +247,15 @@ export async function signFileUrls(fileUrls = []) {
 
 export async function createMultipartUpload({ key, contentType }) {
   if (!isValidStorageKey(key)) throw new Error('Invalid storage key');
-  const result = await getS3Client().send(new CreateMultipartUploadCommand({
-    Bucket: getBucketName(),
-    Key: key,
-    ContentType: contentType,
-  }));
+  const result = await sendStorageCommand(
+    getS3Client(),
+    new CreateMultipartUploadCommand({
+      Bucket: getBucketName(),
+      Key: key,
+      ContentType: contentType,
+    }),
+    MULTIPART_CREATE_TIMEOUT_MS,
+  );
   if (!result.UploadId) throw new Error('Multipart upload id missing');
   return { uploadId: result.UploadId };
 }
@@ -216,7 +282,7 @@ export async function listMultipartParts({ key, uploadId }) {
   let marker;
   let guard = 0;
   do {
-    const result = await getS3Client().send(new ListPartsCommand({
+    const result = await sendStorageCommand(getS3Client(), new ListPartsCommand({
       Bucket: getBucketName(),
       Key: key,
       UploadId: uploadId,
@@ -233,7 +299,7 @@ export async function listMultipartParts({ key, uploadId }) {
 export async function completeMultipartUpload({ key, uploadId, parts }) {
   if (!isValidStorageKey(key)) throw new Error('Invalid storage key');
   if (!uploadId) throw new Error('Multipart upload id missing');
-  return getS3Client().send(new CompleteMultipartUploadCommand({
+  return sendStorageCommand(getS3Client(), new CompleteMultipartUploadCommand({
     Bucket: getBucketName(),
     Key: key,
     UploadId: uploadId,
@@ -245,7 +311,7 @@ export async function abortMultipartUpload({ key, uploadId }) {
   if (!key || !uploadId) return { aborted: false, skipped: true };
   if (!isValidStorageKey(key)) throw new Error('Invalid storage key');
   try {
-    await getS3Client().send(new AbortMultipartUploadCommand({
+    await sendStorageCommand(getS3Client(), new AbortMultipartUploadCommand({
       Bucket: getBucketName(),
       Key: key,
       UploadId: uploadId,
@@ -262,7 +328,7 @@ export async function abortMultipartUpload({ key, uploadId }) {
 
 export async function putStorageObject({ key, body, contentType }) {
   if (!isValidStorageKey(key)) throw new Error('Invalid storage key');
-  await getS3Client().send(new PutObjectCommand({
+  await sendStorageCommand(getS3Client(), new PutObjectCommand({
     Bucket: getBucketName(),
     Key: key,
     Body: body,
@@ -272,7 +338,7 @@ export async function putStorageObject({ key, body, contentType }) {
 
 export async function getStorageObjectBuffer(key) {
   if (!isValidStorageKey(key)) throw new Error('Invalid storage key');
-  const result = await getS3Client().send(new GetObjectCommand({
+  const result = await sendStorageCommand(getS3Client(), new GetObjectCommand({
     Bucket: getBucketName(),
     Key: key,
   }));
@@ -281,11 +347,12 @@ export async function getStorageObjectBuffer(key) {
   return Buffer.from(bytes);
 }
 
-export async function headStorageObject(key) {
+export async function headStorageObject(key, { provider = 'tigris' } = {}) {
   if (!isValidStorageKey(key)) throw new Error('Invalid storage key');
+  const { client, bucket } = providerClient(provider);
   try {
-    const result = await getS3Client().send(new HeadObjectCommand({
-      Bucket: getBucketName(),
+    const result = await sendStorageCommand(client, new HeadObjectCommand({
+      Bucket: bucket,
       Key: key,
     }));
     return {
@@ -308,9 +375,14 @@ function providerClient(provider) {
     if (!config.configured) throw new Error('Legacy S3 storage is not configured');
     return { client: getLegacyS3Client(), bucket: config.bucket };
   }
-  // Both active Tigris keys and keys parsed from legacy DBByte URLs resolve to
-  // the active bucket: the migration copies objects without changing keys.
-  // Runtime operations never delete from the DBByte source bucket.
+  if (provider === 'dbbyte') {
+    const config = getLegacyDbbyteConfig();
+    if (!config.configured) {
+      // Fallback to active Tigris for keys migrated from DBByte.
+      return { client: getS3Client(), bucket: getBucketName() };
+    }
+    return { client: getLegacyDbbyteClient(), bucket: config.bucket };
+  }
   return { client: getS3Client(), bucket: getBucketName() };
 }
 
@@ -322,7 +394,7 @@ export async function deleteStorageObject(key, { fileUrl = null, provider = null
   let lastError = null;
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
-      await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
+      await sendStorageCommand(client, new DeleteObjectCommand({ Bucket: bucket, Key: key }));
       return { deleted: true, provider: resolvedProvider };
     } catch (err) {
       const status = err?.$metadata?.httpStatusCode;

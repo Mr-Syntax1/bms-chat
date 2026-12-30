@@ -3518,4 +3518,212 @@ No real credentials were written to any tracked file or printed.
 6. Only after verification remove DBByte runtime credentials / old bucket per
    manual cleanup plan.
 
+---
 
+# Production Debugging — Tigris Upload/Download Issues
+
+Last updated: 2026-12-30
+
+## Status / outcome
+
+- **400 on `POST /upload/download-url`: root cause found and fixed in code.**
+- **502 on `POST /upload/presign`: code-level root cause fixed (unconditional
+  multipart request + no fallback/timeout); the remaining blocker is Tigris
+  bucket permission (`403 Access Denied`) which must be fixed in the Tigris
+  console/IAM and deployed env.**
+- **CORS: Express allowlist already includes the production Workers origin and
+  emits CORS headers on OPTIONS/401/application responses (verified against
+  production and a local isolated server).** The browser CORS error on a 502 is
+  a consequence of the 502 being generated before/by the platform proxy, not an
+  allowlist bug. Added a final JSON error handler so Express error responses
+  remain CORS-enabled JSON.
+- **Production deployment NOT verified after these changes** (code is local,
+  not deployed to Suga/Cloudflare). Live Tigris `storage:verify` still fails
+  with `403 Access Denied` using the configured runtime key.
+
+## Investigation evidence
+
+Live probes against production backend
+(`https://ebxh6cw8k0fy-production-ie00nenq.us-central1.suga.run`):
+
+- `OPTIONS /upload/presign` with `Origin: https://bms-chat.borhan13.workers.dev`
+  → `204`, `access-control-allow-origin: https://bms-chat.borhan13.workers.dev`,
+  credentials/methods/headers present.
+- `POST /upload/presign` and `POST /upload/download-url` without auth →
+  `401 Unauthorized` JSON with the same `access-control-allow-origin` header.
+- Disallowed origin rejected (`403`), no wildcard CORS.
+- Local isolated Express server test (no production DB) reproduced the same
+  CORS behavior on 204/401 and 403 for disallowed origins.
+- Live `npm run storage:verify` with runtime `TIGRIS_*` config:
+  `ListBuckets` succeeds and returns `bms-chat-storage`, but
+  `HeadBucket`/`ListObjectsV2`/presigned PUT/GET, multipart create, Sharp
+  avatar put and delete all return `403 Access Denied`. No test objects were
+  created because writes were denied.
+
+Payload/field trace:
+
+- Frontend `uploadManager.createUploadSession()` sends
+  `roomId`, `roomName`, `fileName`, `fileType`, `fileSize` (and previously
+  always `multipart: true`).
+- Backend `/upload/presign` expects the same fields; validation was not the
+  502 cause.
+- Frontend `fileAccess.resolveFileAccessUrl()` sends `{ fileUrl }` to
+  `/upload/download-url`; backend expects `fileUrl | key`.
+
+## Exact root causes
+
+### 1) 400 on `POST /upload/download-url`
+
+`backend/src/routes/upload.js` used only
+`extractStorageKey(fileUrl)` against the active Tigris base. For existing
+MongoDB messages whose `fileUrl` is a legacy DBByte URL
+(`https://s3.dbbyte.com/<bucket>/<key>`) — or older Lexoya/S3 URLs — this
+returned `null` and the route returned 400 `لینک یا کلید فایل نامعتبر است.`
+before authorization. The storage compatibility resolver existed in
+`storageService.resolveStorageLocation()` but was not used by this route.
+
+**Fix:** `/upload/download-url` now uses `resolveStorageLocation()` (Tigris
+path-style and virtual-hosted URLs, legacy DBByte URLs, legacy `S3_*` URLs)
+and raw `key` input; rejects truly invalid keys with 400; keeps `Upload`
+lookup and `canUserAccessUpload()` ownership/room authorization unchanged;
+verifies object existence via `HeadObject` (returns 404 if missing, 502 on
+storage access error); signs with the resolved provider (legacy DBByte when
+its credentials are configured, otherwise active Tigris).
+
+### 2) 502 on `POST /upload/presign`
+
+- The frontend requested `multipart: true` on every upload.
+- `startMultipartRoomUpload()` calls server-side `CreateMultipartUpload`
+  before responding. When Tigris returns an error (confirmed `403 Access
+  Denied` with the configured key), the route returned `502` for all errors
+  except 400/501/NotImplemented.
+- There was no timeout around the server-side storage call; a hanging request
+  could also hit the Suga/proxy gateway timeout and produce a platform-level
+  502 without Express CORS headers.
+- There was no single-PUT fallback even though the app supports presigned
+  single-PUT uploads for all allowed file sizes.
+
+**Fix (code):**
+- Backend `/upload/presign` with `multipart: true` now falls back to the
+  normal single-PUT presign response if multipart creation fails/times out
+  (`respondSinglePutPresign`), logging only sanitized storage error fields
+  (`name`, `code`, `status`, `message`). `/upload/multipart/create` retains
+  explicit 501/502 behavior.
+- Server-side storage control calls now use `AbortController` timeouts in
+  `storageService` (`createMultipartUpload` 8s; other control operations 30s)
+  so errors return from Express instead of hanging into a proxy 502.
+- Frontend only requests multipart for files >= 10 MiB; small images/voice/
+  ordinary attachments use single PUT. On 501/502/proxy network failure for a
+  large file it retries the presign request as a single PUT.
+
+**Remaining root cause requiring manual configuration:** grant the Tigris
+access key **ReadWrite** permission/role on `bms-chat-storage`. Until this is
+done, presigned browser PUTs and multipart/avatar server puts will still be
+denied by Tigris (403), even though `/upload/presign` no longer 502s on the
+multipart path.
+
+### 3) CORS error and 502 relationship
+
+- **Not independent.** Current backend CORS config already allows
+  `https://bms-chat.borhan13.workers.dev` in `DEFAULT_ALLOWED_ORIGINS`, and
+  production probes confirm Express returns `Access-Control-Allow-Origin` on
+  OPTIONS and error responses.
+- The browser's "No ACAO" error on a 502 indicates that specific 502 was
+  generated outside Express (Suga/proxy/platform 502 after backend error,
+  crash, or timeout) and therefore bypassed Express CORS middleware.
+- Fixing the multipart timeout/fallback reduces/eliminates the Express 502
+  path; platform stability still requires correct backend env/permissions and
+  Suga logs. No wildcard CORS or credential weakening was added.
+- Added a final Express JSON error handler in `server.js` so errors thrown
+  from routes/middleware still return JSON while retaining earlier CORS
+  headers.
+
+## DBByte compatibility / existing files
+
+- Runtime legacy support restored: when `DBBYTE_*` credentials are configured,
+  legacy `https://s3.dbbyte.com/<bucket>/<key>` URLs resolve to the `dbbyte`
+  provider and are signed directly from DBByte, so un-migrated old message
+  files continue to work. When `DBBYTE_*` creds are removed after migration,
+  the same URLs resolve to the active Tigris bucket (same key).
+- Avatar GET (`/upload/avatar/:userId`) now checks Tigris first and falls back
+  to legacy DBByte for the same key when DBByte is configured, so old avatars
+  work before migration.
+- Old DBByte files/references were NOT deleted. Migration scripts remain
+  unchanged in behavior (non-destructive); `DBBYTE_*` vars remain documented
+  as runtime fallback + migration/rollback source.
+- Local `.env` has no `DBBYTE_*` vars, so production old-file fallback requires
+  either adding them temporarily or completing the Tigris migration.
+
+## Files modified
+
+- `backend/src/services/storageService.js`
+  - legacy DBByte provider restored for signing/reading/deleting when
+    configured; otherwise active Tigris fallback;
+  - virtual-hosted Tigris URL recognition;
+  - `isLegacyDbbyteStorageConfigured()`;
+  - provider-aware `headStorageObject(key, { provider })`;
+  - `AbortController` timeouts around server-side S3 commands
+    (`StorageTimeoutError`).
+- `backend/src/routes/upload.js`
+  - `/upload/download-url` uses `resolveStorageLocation`, validates keys,
+    preserves authorization, verifies existence with `HeadObject`, signs with
+    resolved provider;
+  - avatar GET legacy provider fallback;
+  - `/upload/presign` single-PUT fallback + shared
+    `respondSinglePutPresign()`;
+  - sanitized storage error logging helper.
+- `backend/src/server.js`
+  - final JSON error handler preserving CORS headers.
+- `frontend/src/lib/uploadManager.js`
+  - multipart only for files >= 10 MiB;
+  - single-PUT retry on 501/502/proxy network failure.
+- `backend/scripts/test-storage-logic.js`
+  - added virtual-hosted URL, DBByte-configured provider fallback, and
+    presigned Tigris upload URL shape tests; isolated DBByte env per test.
+- `backend/.env.example`, `docs/STORAGE_MIGRATION_TIGRIS.md`
+  - clarified DBByte runtime fallback, multipart fallback, troubleshooting.
+
+## Tests actually performed
+
+| Test | Result | Details |
+|---|---|---|
+| `node --check` all backend `src` + `scripts` JS (49 files) | PASS | Syntax OK |
+| `npm run storage:test` | PASS 10/10 | Key validation/traversal rejection; canonical Tigris URL round-trip; virtual-hosted Tigris URL resolution; legacy DBByte URL resolution without creds → active Tigris; legacy DBByte provider when creds configured; avatar temp key validation; upload owner access primitive; invalid-key signing rejection; presigned Tigris upload URL virtual-hosted host + `X-Amz-Expires=600` + SigV4 + Content-Type header; legacy URL signing active provider |
+| Frontend `npm run build` | PASS | Vite production build success |
+| `npx eslint src/lib/uploadManager.js` | PASS | 0 problems on modified file |
+| Local isolated Express CORS test | PASS | OPTIONS allowed origin → 204 + ACAO; POST no-auth → 401 + ACAO; OPTIONS disallowed origin → 403 |
+| Production CORS probes (OPTIONS + unauthenticated POSTs) | PASS | Both `/upload/presign` and `/upload/download-url` return ACAO for production Workers origin |
+| `npm run storage:verify` (live Tigris) | FAIL (blocked) | Still `403 Access Denied` on presigned PUT/GET, Head, multipart, Sharp avatar put/delete with configured runtime key; `ListBuckets` works. No test objects created. |
+| Production authenticated upload/download E2E | NOT RUN | No production credentials/token used; not deployed yet |
+| DBByte migration live run | NOT RUN | No DBByte source credentials in local env; old-file fallback test only |
+
+## Production deployment requirements / remaining issues
+
+1. **Tigris bucket permission (blocking):** grant the configured access key
+   ReadWrite access to `bms-chat-storage` (or equivalent policy: GetObject,
+   PutObject, DeleteObject, multipart actions, ListBucket optional). Then run
+   `cd backend && npm run storage:verify` and require exit 0.
+2. **Bucket CORS on Tigris:** allow production frontend origin
+   `https://bms-chat.borhan13.workers.dev` for `PUT`, `GET`, `HEAD` with
+   `Content-Type`, `Content-Length`, `Range` (see `docs/STORAGE_MIGRATION_TIGRIS.md`).
+3. **Deploy backend + frontend** built from this working tree (commit/push
+   then deploy Suga and Cloudflare Worker). Production currently still runs the
+   previous build.
+4. **Legacy files:** either set `DBBYTE_*` in the production backend env to
+   serve old DBByte URLs/avatars via runtime fallback, or finish
+   `npm run migrate:dbbyte -- --verify-db` and rely on active Tigris. Do not
+   delete DBByte bucket until verified.
+5. Verify authenticated production flow after deploy:
+   - `POST /upload/presign` for a small image (single PUT), upload directly to
+     Tigris, `POST /upload/complete`, send message, open/download it;
+   - same for a >10 MiB video (multipart, with single-PUT fallback);
+   - avatar crop upload (`/upload/avatar/presign` → PUT → complete) and avatar
+     GET;
+   - old DBByte-era message file and old avatar;
+   - unauthorized `POST /upload/download-url` → 403;
+   - missing object → 404; invalid key/URL → 400;
+   - remove a test message and confirm object deletion.
+6. Check Suga runtime logs after deploy for `[Upload] multipart create storage
+   error` / `[Upload] download-url` entries; logs are sanitized (no secrets).
+7. Frontend full `npm run lint` still has pre-existing unrelated failures
+   (generated `public/draco` etc.); modified `uploadManager.js` passes lint.

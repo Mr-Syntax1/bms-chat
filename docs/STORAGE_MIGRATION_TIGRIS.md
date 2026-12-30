@@ -44,10 +44,15 @@ cleanup continue to call the same service functions.
 - **Multipart upload:** `POST /upload/presign` with `multipart: true` creates a
   Tigris multipart upload; `POST /upload/multipart/part-url` returns a fresh
   presigned part URL; `POST /upload/multipart/complete` lists parts server-side
-  and completes the upload.
+  and completes the upload. If multipart creation fails/unsupported/times out,
+  the backend falls back to a normal single-PUT presign for the same request.
+  The frontend only requests multipart for files >= 10 MiB and also retries
+  with a single PUT after 501/502/proxy-network failures.
 - **File download:** stored `fileUrl` is an opaque identifier. The frontend
-  calls `POST /upload/download-url`; the backend checks `Upload` ownership/room
-  membership and returns a short-lived presigned GET URL (3600 seconds).
+  calls `POST /upload/download-url`; the backend accepts canonical Tigris URLs,
+  legacy DBByte URLs, legacy S3 URLs and raw keys, validates `Upload`
+  ownership/room membership, verifies the object exists in the selected
+  provider, and returns a short-lived presigned GET URL (3600 seconds).
 - **Avatars:** `POST /upload/avatar/presign` → direct PUT to a per-user temp
   prefix → `POST /upload/avatar/complete` downloads the temp object, validates
   and resizes with Sharp to 256×256 and 48×48 WebP, uploads both objects to
@@ -62,12 +67,17 @@ cleanup continue to call the same service functions.
 
 Existing DBByte file URLs were stored in MongoDB as
 `https://s3.dbbyte.com/<bucket>/<key>` (constructor: `${endpoint}/${bucket}/${key}`).
-The backend now recognizes this URL shape (and a custom `DBBYTE_ENDPOINT` when
-configured) and maps it to the same object key in the active Tigris bucket.
-MongoDB records therefore do **not** need URL rewrites.
+The backend recognizes this URL shape (and a custom `DBBYTE_ENDPOINT` when
+configured), maps it to the same object key, and does **not** require MongoDB
+URL rewrites. It also recognizes Tigris virtual-hosted URLs
+(`bucket.t3.storage.dev/key`) and the older `S3_*` legacy base.
 
-This works because the migration copies objects with the **same key**. After
-migration, old messages and avatars resolve to the active Tigris bucket.
+- **When `DBBYTE_*` credentials are configured at runtime:** old DBByte URLs
+  (and old avatar keys that are not found in Tigris) are signed/read directly
+  from DBByte, so un-migrated legacy files keep working immediately.
+- **When `DBBYTE_*` credentials are removed after migration:** old URLs resolve
+  to the same key in the active Tigris bucket (objects were copied with the
+  same key).
 
 The older `S3_*` legacy provider support is retained only for stored URLs from
 before DBByte; leave `S3_*` unset unless those old URLs exist.
@@ -87,8 +97,8 @@ Required for the active Tigris provider:
 | `TIGRIS_ACCESS_KEY_ID` | `tid_...` | Tigris access key ID |
 | `TIGRIS_SECRET_ACCESS_KEY` | `tsec_...` | Tigris secret access key |
 
-Legacy DBByte source variables (needed only to run the migration script and to
-keep rollback possible):
+Legacy DBByte source variables (used by the migration script, for rollback,
+and as the runtime fallback for old DBByte URLs/avatars):
 
 | Variable | Example | Notes |
 |---|---|---|
@@ -274,16 +284,17 @@ npm run lint
 3. Ensure the DBByte source variables are available to the migration job. Run
    `npm run migrate:dbbyte -- --dry-run`, then the full migration with
    `--verify-db`. Confirm no missing references and no failures/conflicts.
-4. Deploy the updated backend (DBByte remains configured only if you need it
-   for the old deployment; it is not used as the active provider by the new
-   code).
+4. Deploy the updated backend. New uploads always target Tigris. If legacy
+   DBByte files are not migrated yet, keep `DBBYTE_*` configured at runtime so
+   old DBByte URLs/avatars continue to be served from DBByte; otherwise ensure
+   the full migration has completed and remove/omit `DBBYTE_*`.
 5. Keep the previous backend deployment and DBByte credentials/bucket intact
    for rollback.
 6. Verify:
-   - new file upload (single PUT and, if used, multipart) shows in chat and
-     downloads via signed URL;
-   - an old DBByte-era message file and an old avatar load correctly from
-     Tigris;
+   - new file upload (small files single PUT; large files multipart with
+     single-PUT fallback) shows in chat and downloads via signed URL;
+   - an old DBByte-era message file and an old avatar load correctly (from
+     DBByte while `DBBYTE_*` is configured, or from Tigris after migration);
    - avatar crop upload produces `image/webp` objects and replaces the old
      avatar;
    - an unauthorized user cannot download another user's private file through
@@ -326,3 +337,6 @@ MongoDB changes.
 | `Tigris storage is not configured` (503) | One of the five `TIGRIS_*` variables is missing | Set all five backend variables and restart. |
 | Migration reports `conflict` | Destination already has an object with different size/ETag | Inspect report; verify which version is correct before using `--overwrite`. |
 | `storage:verify` exits 2 | Credentials not present in the selected env file | Pass `--env-file=<path>` or set `TIGRIS_*` in the environment. |
+| `POST /upload/download-url` returns 400 for old messages | Legacy URL format not recognized | Update backend to the current resolver (accepts Tigris path/virtual-hosted URLs, `s3.dbbyte.com/<bucket>/<key>`, legacy `S3_*`, and raw keys). If it persists, log the `fileUrl` and key; do not bypass validation. |
+| `POST /upload/presign` returns 502 | Multipart creation failed (permissions/timeout/provider error) | The backend now falls back to single-PUT presign on the same request; check Suga logs for `multipart create storage error` and fix Tigris permissions (`ReadWrite`). Single-PUT still requires bucket `PutObject`. |
+| Browser reports CORS error only on 502 | Proxy/platform-generated 502 bypasses Express CORS headers | Express emits CORS headers on all its responses (verify with OPTIONS/POST unauthenticated probes). Investigate backend errors/timeouts in Suga logs; eliminate 502s rather than weakening CORS. |

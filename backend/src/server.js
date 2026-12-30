@@ -113,6 +113,22 @@ app.get('*', pageLimiter, (req, res, next) => {
   res.sendFile(path.join(distPath, 'index.html'));
 });
 
+// Final JSON error handler. CORS headers are set earlier by the cors middleware;
+// this ensures application errors still return a consistent JSON response.
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+  if (err && /not allowed by cors/i.test(err.message || '')) {
+    return res.status(403).json({ error: 'Origin not allowed' });
+  }
+  console.error('[Server] unhandled error:', {
+    name: err?.name,
+    message: err?.message || String(err),
+    method: req.method,
+    path: req.originalUrl,
+  });
+  return res.status(500).json({ error: 'خطای سرور' });
+});
+
 
 async function start() {
   await connectDB();

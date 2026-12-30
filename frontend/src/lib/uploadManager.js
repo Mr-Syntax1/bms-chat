@@ -266,6 +266,8 @@ export function enqueueUploadTask({
   return id;
 }
 
+const MULTIPART_MIN_BYTES = 10 * 1024 * 1024;
+
 async function createUploadSession(id) {
   const task = getTask(id);
   if (!task) return;
@@ -278,20 +280,27 @@ async function createUploadSession(id) {
     fileType: task.fileType,
     fileSize: task.fileSize,
   };
+  const wantsMultipart = task.fileSize >= MULTIPART_MIN_BYTES;
 
   let data;
   try {
-    // Same existing endpoint for both old and new backends: old deployments
-    // ignore `multipart` and return a single-PUT presign (no 404), while new
-    // deployments return a resumable multipart session.
+    // Small files use a simple presigned PUT. Large files request a resumable
+    // multipart session; older deployments ignore the flag and return a
+    // single-PUT presign, and backends/providers that cannot create a
+    // multipart session return 501/502 (or a proxy error), so retry as a
+    // normal single-PUT presign before failing the upload.
     data = await apiJson('/upload/presign', {
       signal: rt.controller?.signal,
-      body: { ...baseBody, multipart: true },
+      body: wantsMultipart ? { ...baseBody, multipart: true } : baseBody,
     });
   } catch (err) {
     if (err?.name === 'AbortError') throw err;
-    if (err?.status !== 501) throw err;
-    // Storage does not support multipart: retry as a normal single PUT.
+    const canFallbackToSingle = wantsMultipart && (
+      err?.status === 501
+      || err?.status === 502
+      || err?.network === true
+    );
+    if (!canFallbackToSingle) throw err;
     data = await apiJson('/upload/presign', {
       signal: rt.controller?.signal,
       body: baseBody,

@@ -12,6 +12,7 @@ import dotenv from 'dotenv';
 import {
   buildStorageUrl,
   createDownloadUrl,
+  createUploadUrl,
   extractStorageKey,
   getStorageBaseUrl,
   isManagedStorageUrl,
@@ -89,17 +90,71 @@ async function main() {
     return 'build/extract/resolve agree';
   });
 
+  check('virtual-hosted Tigris URL compatibility', () => {
+    const endpointHost = new URL(process.env.TIGRIS_ENDPOINT).host;
+    const virtualUrl = `https://${process.env.TIGRIS_BUCKET}.${endpointHost}/uploads/room_1/virtual.png`;
+    const location = resolveStorageLocation(virtualUrl);
+    assert(location?.provider === 'tigris', 'virtual-hosted Tigris URL not recognized');
+    assert(location.key === 'uploads/room_1/virtual.png', `unexpected key: ${location.key}`);
+    return 'presigned/virtual-hosted style URL resolves to same key';
+  });
+
   check('legacy DBByte URL compatibility', () => {
-    const oldUrl = 'https://s3.dbbyte.com/legacy-bucket/uploads/room_1/old_file.png?x=1';
-    const location = resolveStorageLocation(oldUrl);
-    assert(location, 'old DBByte URL was not recognized');
-    assert(location.provider === 'tigris', 'legacy key must target active provider');
-    assert(location.key === 'uploads/room_1/old_file.png', `unexpected key: ${location.key}`);
-    assert(location.legacy === 'dbbyte', 'legacy marker missing');
-    assert(isManagedStorageUrl(oldUrl), 'legacy URL should be managed');
-    assert(!resolveStorageLocation('https://example.com/legacy-bucket/uploads/room_1/old_file.png'), 'foreign host accepted');
-    assert(!resolveStorageLocation('https://s3.dbbyte.com/only-bucket'), 'bucket-only URL accepted');
-    return 'old keys resolve to the active bucket without DB changes';
+    const previous = {
+      endpoint: process.env.DBBYTE_ENDPOINT,
+      accessKeyId: process.env.DBBYTE_ACCESS_KEY_ID,
+      apiKey: process.env.DBBYTE_API_KEY,
+      bucket: process.env.DBBYTE_BUCKET_NAME,
+    };
+    delete process.env.DBBYTE_ACCESS_KEY_ID;
+    delete process.env.DBBYTE_API_KEY;
+    delete process.env.DBBYTE_BUCKET_NAME;
+    try {
+      const oldUrl = 'https://s3.dbbyte.com/legacy-bucket/uploads/room_1/old_file.png?x=1';
+      const location = resolveStorageLocation(oldUrl);
+      assert(location, 'old DBByte URL was not recognized');
+      assert(location.provider === 'tigris', 'legacy key must target active provider without DBByte creds');
+      assert(location.key === 'uploads/room_1/old_file.png', `unexpected key: ${location.key}`);
+      assert(location.legacy === 'dbbyte', 'legacy marker missing');
+      assert(isManagedStorageUrl(oldUrl), 'legacy URL should be managed');
+      assert(!resolveStorageLocation('https://example.com/legacy-bucket/uploads/room_1/old_file.png'), 'foreign host accepted');
+      assert(!resolveStorageLocation('https://s3.dbbyte.com/only-bucket'), 'bucket-only URL accepted');
+      return 'old keys resolve to the active bucket without DB changes';
+    } finally {
+      if (previous.endpoint === undefined) delete process.env.DBBYTE_ENDPOINT; else process.env.DBBYTE_ENDPOINT = previous.endpoint;
+      if (previous.accessKeyId === undefined) delete process.env.DBBYTE_ACCESS_KEY_ID; else process.env.DBBYTE_ACCESS_KEY_ID = previous.accessKeyId;
+      if (previous.apiKey === undefined) delete process.env.DBBYTE_API_KEY; else process.env.DBBYTE_API_KEY = previous.apiKey;
+      if (previous.bucket === undefined) delete process.env.DBBYTE_BUCKET_NAME; else process.env.DBBYTE_BUCKET_NAME = previous.bucket;
+    }
+  });
+
+  await checkAsync('legacy DBByte provider used when runtime DBByte creds exist', async () => {
+    const previous = {
+      endpoint: process.env.DBBYTE_ENDPOINT,
+      accessKeyId: process.env.DBBYTE_ACCESS_KEY_ID,
+      apiKey: process.env.DBBYTE_API_KEY,
+      bucket: process.env.DBBYTE_BUCKET_NAME,
+    };
+    process.env.DBBYTE_ENDPOINT = 'https://s3.dbbyte.com';
+    process.env.DBBYTE_ACCESS_KEY_ID = 'test-access-key';
+    process.env.DBBYTE_API_KEY = 'test-secret-key';
+    process.env.DBBYTE_BUCKET_NAME = 'legacy-bucket';
+    try {
+      const oldUrl = 'https://s3.dbbyte.com/legacy-bucket/uploads/room_1/old_file.png';
+      const location = resolveStorageLocation(oldUrl);
+      assert(location?.provider === 'dbbyte', 'configured DBByte URL should resolve to dbbyte provider');
+      assert(location.key === 'uploads/room_1/old_file.png', 'unexpected key');
+      if (!isStorageConfigured()) return 'provider dbbyte resolved (Tigris not configured for signing)';
+      const signed = await signFileUrl(oldUrl);
+      assert(signed, 'legacy URL did not produce a signed URL');
+      assert(new URL(signed).host === 's3.dbbyte.com', 'legacy URL was not signed against DBByte');
+      return 'old URLs served directly from DBByte while creds remain configured';
+    } finally {
+      if (previous.endpoint === undefined) delete process.env.DBBYTE_ENDPOINT; else process.env.DBBYTE_ENDPOINT = previous.endpoint;
+      if (previous.accessKeyId === undefined) delete process.env.DBBYTE_ACCESS_KEY_ID; else process.env.DBBYTE_ACCESS_KEY_ID = previous.accessKeyId;
+      if (previous.apiKey === undefined) delete process.env.DBBYTE_API_KEY; else process.env.DBBYTE_API_KEY = previous.apiKey;
+      if (previous.bucket === undefined) delete process.env.DBBYTE_BUCKET_NAME; else process.env.DBBYTE_BUCKET_NAME = previous.bucket;
+    }
   });
 
   check('avatar temporary key validation', () => {
@@ -127,14 +182,48 @@ async function main() {
     return 'traversal key rejected';
   });
 
+  await checkAsync('presigned Tigris upload URL shape', async () => {
+    if (!isStorageConfigured()) return 'SKIPPED (Tigris credentials not configured)';
+    const key = 'uploads/room_1/self_test.png';
+    const { uploadUrl, headers, expiresIn } = await createUploadUrl({
+      key,
+      mimeType: 'image/png',
+      fileSize: 1234,
+    });
+    const url = new URL(uploadUrl);
+    const endpointHost = new URL(process.env.TIGRIS_ENDPOINT).host;
+    const expectedHost = `${process.env.TIGRIS_BUCKET}.${endpointHost}`;
+    assert(url.host === expectedHost, `unexpected presigned host: ${url.host}`);
+    assert(url.pathname === `/${key}`, `unexpected presigned path: ${url.pathname}`);
+    assert(url.searchParams.get('X-Amz-Expires') === '600', 'unexpected upload URL expiry');
+    assert(uploadUrl.includes('X-Amz-Algorithm=AWS4-HMAC-SHA256'), 'not SigV4');
+    assert(headers['Content-Type'] === 'image/png', 'missing content-type header');
+    assert(expiresIn === 600, 'unexpected TTL return');
+    return `virtual-hosted presigned PUT, TTL ${expiresIn}s`;
+  });
+
   await checkAsync('legacy URL signs against active provider', async () => {
     if (!isStorageConfigured()) return 'SKIPPED (Tigris credentials not configured)';
-    const signed = await signFileUrl('https://s3.dbbyte.com/legacy-bucket/uploads/room_1/old_file.png');
-    assert(signed, 'legacy URL did not produce a signed URL');
-    assert(/^https?:\/\//.test(signed), 'signed URL is not absolute');
-    assert(signed.includes('X-Amz-Algorithm=AWS4-HMAC-SHA256'), 'signed URL is not SigV4');
-    assert(!signed.includes('s3.dbbyte.com'), 'legacy URL was signed against DBByte');
-    return 'legacy key signed by active Tigris client';
+    const previous = {
+      accessKeyId: process.env.DBBYTE_ACCESS_KEY_ID,
+      apiKey: process.env.DBBYTE_API_KEY,
+      bucket: process.env.DBBYTE_BUCKET_NAME,
+    };
+    delete process.env.DBBYTE_ACCESS_KEY_ID;
+    delete process.env.DBBYTE_API_KEY;
+    delete process.env.DBBYTE_BUCKET_NAME;
+    try {
+      const signed = await signFileUrl('https://s3.dbbyte.com/legacy-bucket/uploads/room_1/old_file.png');
+      assert(signed, 'legacy URL did not produce a signed URL');
+      assert(/^https?:\/\//.test(signed), 'signed URL is not absolute');
+      assert(signed.includes('X-Amz-Algorithm=AWS4-HMAC-SHA256'), 'signed URL is not SigV4');
+      assert(!signed.includes('s3.dbbyte.com'), 'legacy URL was signed against DBByte');
+      return 'legacy key signed by active Tigris client';
+    } finally {
+      if (previous.accessKeyId === undefined) delete process.env.DBBYTE_ACCESS_KEY_ID; else process.env.DBBYTE_ACCESS_KEY_ID = previous.accessKeyId;
+      if (previous.apiKey === undefined) delete process.env.DBBYTE_API_KEY; else process.env.DBBYTE_API_KEY = previous.apiKey;
+      if (previous.bucket === undefined) delete process.env.DBBYTE_BUCKET_NAME; else process.env.DBBYTE_BUCKET_NAME = previous.bucket;
+    }
   });
 
   const failed = results.filter((item) => !item.ok);
