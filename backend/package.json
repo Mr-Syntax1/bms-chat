@@ -6,7 +6,10 @@
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "dev": "nodemon -q src/server.js",
-    "start": "node src/server.js"
+    "start": "node src/server.js",
+    "storage:verify": "node scripts/verify-storage.js",
+    "storage:test": "node scripts/test-storage-logic.js",
+    "migrate:dbbyte": "node scripts/migrate-dbbyte-to-tigris.js"
   },
   "author": "",
   "license": "ISC",

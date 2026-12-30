@@ -1,5 +1,8 @@
 import { S3Client } from '@aws-sdk/client-s3';
 
+const DEFAULT_TIGRIS_REGION = 'auto';
+const DEFAULT_DBBYTE_ENDPOINT = 'https://s3.dbbyte.com';
+
 function normalizeEndpoint(value) {
   return String(value || '').trim().replace(/\/+$/, '');
 }
@@ -8,13 +11,89 @@ function normalizeValue(value) {
   return String(value || '').trim();
 }
 
+function createS3Client(config) {
+  return new S3Client({
+    region: config.region,
+    endpoint: config.endpoint,
+    credentials: {
+      accessKeyId: config.accessKeyId,
+      secretAccessKey: config.secretAccessKey,
+    },
+    // Tigris is used with virtual-hosted-style addressing (bucket.t3.storage.dev/key).
+    forcePathStyle: false,
+    // Keep presigned URLs free of SDK-added checksum parameters.
+    requestChecksumCalculation: 'WHEN_REQUIRED',
+    responseChecksumValidation: 'WHEN_REQUIRED',
+  });
+}
+
 /**
- * DBByte S3-compatible configuration.
- * DBByte's S3 secret access key is the API key created in the dashboard
- * (the REST API and S3 API share the same credential pair).
+ * Active object storage: Tigris (S3-compatible).
+ *
+ * The project already uses the AWS SDK v3 and depends on features that the
+ * Tigris Storage SDK does not expose (presigned multipart part uploads,
+ * server-listed parts, HeadObject, AbortMultipartUpload). Tigris documents the
+ * AWS SDK as the supported S3-compatible path, so we keep a single SDK.
+ *
+ * Environment mapping is explicit because Tigris expects its own variable
+ * names, not the AWS_* names used by the official examples.
  */
-export function getDbbyteConfig() {
-  const endpoint = normalizeEndpoint(process.env.DBBYTE_ENDPOINT);
+export function getTigrisConfig() {
+  const endpoint = normalizeEndpoint(process.env.TIGRIS_ENDPOINT);
+  const region = normalizeValue(process.env.TIGRIS_REGION) || DEFAULT_TIGRIS_REGION;
+  const bucket = normalizeValue(process.env.TIGRIS_BUCKET);
+  const accessKeyId = normalizeValue(process.env.TIGRIS_ACCESS_KEY_ID);
+  const secretAccessKey = normalizeValue(process.env.TIGRIS_SECRET_ACCESS_KEY);
+  return {
+    endpoint,
+    region,
+    bucket,
+    accessKeyId,
+    secretAccessKey,
+    configured: Boolean(endpoint && accessKeyId && secretAccessKey && bucket),
+  };
+}
+
+let primaryClient = null;
+let primaryClientSignature = '';
+
+export function getS3Client() {
+  const config = getTigrisConfig();
+  if (!config.configured) {
+    throw new Error('Tigris storage is not configured');
+  }
+  const signature = `${config.endpoint}|${config.region}|${config.accessKeyId}|${config.bucket}`;
+  if (!primaryClient || primaryClientSignature !== signature) {
+    primaryClient = createS3Client(config);
+    primaryClientSignature = signature;
+  }
+  return primaryClient;
+}
+
+export function getBucketName() {
+  return getTigrisConfig().bucket;
+}
+
+/**
+ * Canonical identifier base for newly stored file URLs. These URLs are not
+ * fetched directly (the bucket is private); the frontend exchanges them for a
+ * short-lived presigned GET URL. Presigned URLs themselves use Tigris's
+ * virtual-hosted style.
+ */
+export function getTigrisStorageBaseUrl() {
+  const config = getTigrisConfig();
+  if (!config.endpoint || !config.bucket) return '';
+  return `${config.endpoint}/${config.bucket}`;
+}
+
+/**
+ * Legacy DBByte configuration. DBByte is no longer the active provider. These
+ * values are used by the one-off migration script and to recognize existing
+ * DBByte object URLs. Existing objects are copied to Tigris with the same key,
+ * so runtime reads/deletes of old URLs target the active Tigris bucket.
+ */
+export function getLegacyDbbyteConfig() {
+  const endpoint = normalizeEndpoint(process.env.DBBYTE_ENDPOINT) || DEFAULT_DBBYTE_ENDPOINT;
   const accessKeyId = normalizeValue(process.env.DBBYTE_ACCESS_KEY_ID);
   const secretAccessKey = normalizeValue(process.env.DBBYTE_API_KEY);
   const bucket = normalizeValue(process.env.DBBYTE_BUCKET_NAME);
@@ -24,50 +103,46 @@ export function getDbbyteConfig() {
     secretAccessKey,
     bucket,
     region: 'auto',
-    configured: Boolean(endpoint && accessKeyId && secretAccessKey && bucket),
+    configured: Boolean(accessKeyId && secretAccessKey && bucket),
   };
 }
 
-let primaryClient = null;
-let primaryClientSignature = '';
+let legacyDbbyteClient = null;
+let legacyDbbyteClientSignature = '';
 
-export function getS3Client() {
-  const config = getDbbyteConfig();
+export function getLegacyDbbyteClient() {
+  const config = getLegacyDbbyteConfig();
   if (!config.configured) {
-    throw new Error('DBByte storage is not configured');
+    throw new Error('Legacy DBByte storage is not configured');
   }
   const signature = `${config.endpoint}|${config.accessKeyId}|${config.bucket}`;
-  if (!primaryClient || primaryClientSignature !== signature) {
-    primaryClient = new S3Client({
+  if (!legacyDbbyteClient || legacyDbbyteClientSignature !== signature) {
+    legacyDbbyteClient = new S3Client({
       region: config.region,
       endpoint: config.endpoint,
       credentials: {
         accessKeyId: config.accessKeyId,
         secretAccessKey: config.secretAccessKey,
       },
+      // DBByte's S3 API was used with path-style addressing.
       forcePathStyle: true,
-      // Keep presigned URLs free of SDK-added checksum parameters.
       requestChecksumCalculation: 'WHEN_REQUIRED',
       responseChecksumValidation: 'WHEN_REQUIRED',
     });
-    primaryClientSignature = signature;
+    legacyDbbyteClientSignature = signature;
   }
-  return primaryClient;
+  return legacyDbbyteClient;
 }
 
-export function getBucketName() {
-  return getDbbyteConfig().bucket;
-}
-
-export function getDbbyteStorageBaseUrl() {
-  const config = getDbbyteConfig();
-  if (!config.endpoint || !config.bucket) return '';
+export function getLegacyDbbyteStorageBaseUrl() {
+  const config = getLegacyDbbyteConfig();
+  if (!config.bucket) return '';
   return `${config.endpoint}/${config.bucket}`;
 }
 
 /**
- * Optional legacy S3-compatible provider (kept so existing stored file URLs
- * can still be deleted safely after the DBByte migration).
+ * Optional older S3-compatible provider (kept so stored file URLs from before
+ * DBByte can still be signed and deleted safely).
  */
 export function getLegacyS3Config() {
   const endpoint = normalizeEndpoint(process.env.S3_ENDPOINT);

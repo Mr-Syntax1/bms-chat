@@ -11,10 +11,11 @@ import {
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import {
-  getDbbyteConfig,
-  getDbbyteStorageBaseUrl,
+  getTigrisConfig,
+  getTigrisStorageBaseUrl,
   getS3Client,
   getBucketName,
+  getLegacyDbbyteConfig,
   getLegacyS3Config,
   getLegacyStorageBaseUrl,
   getLegacyS3Client,
@@ -37,11 +38,11 @@ export function isValidStorageKey(key) {
 }
 
 export function isStorageConfigured() {
-  return getDbbyteConfig().configured;
+  return getTigrisConfig().configured;
 }
 
 export function getStorageBaseUrl() {
-  return getDbbyteStorageBaseUrl();
+  return getTigrisStorageBaseUrl();
 }
 
 export function buildStorageUrl(key) {
@@ -61,13 +62,54 @@ export function extractStorageKey(fileUrl, baseUrl = getStorageBaseUrl()) {
 }
 
 export function isManagedStorageUrl(fileUrl) {
-  return Boolean(extractStorageKey(fileUrl));
+  return Boolean(resolveStorageLocation(fileUrl));
+}
+
+/**
+ * Recognizes legacy DBByte URLs even after DBBYTE_* credentials are removed
+ * from the runtime. Existing objects are migrated to Tigris with the same key,
+ * so the resolved key can be signed/deleted against the active provider.
+ *
+ * Old DBByte public URLs look like: https://s3.dbbyte.com/<bucket>/<key>
+ */
+function extractLegacyDbbyteKey(fileUrl) {
+  let url;
+  try {
+    url = new URL(fileUrl);
+  } catch {
+    return null;
+  }
+
+  let endpointHost = '';
+  try {
+    endpointHost = new URL(getLegacyDbbyteConfig().endpoint).host;
+  } catch {
+    endpointHost = '';
+  }
+
+  const isDbbyteHost = url.host === 's3.dbbyte.com'
+    || (endpointHost && url.host === endpointHost);
+  if (!isDbbyteHost) return null;
+
+  const segments = url.pathname.split('/').filter(Boolean);
+  if (segments.length < 2) return null;
+
+  const [bucket, ...keySegments] = segments;
+  const legacyConfig = getLegacyDbbyteConfig();
+  if (legacyConfig.bucket && bucket !== legacyConfig.bucket) return null;
+
+  const key = keySegments.join('/');
+  return isValidStorageKey(key) ? key : null;
 }
 
 export function resolveStorageLocation(fileUrl) {
   if (typeof fileUrl !== 'string' || !fileUrl) return null;
+
   const primaryKey = extractStorageKey(fileUrl);
-  if (primaryKey) return { provider: 'dbbyte', key: primaryKey };
+  if (primaryKey) return { provider: 'tigris', key: primaryKey };
+
+  const dbbyteKey = extractLegacyDbbyteKey(fileUrl);
+  if (dbbyteKey) return { provider: 'tigris', key: dbbyteKey, legacy: 'dbbyte' };
 
   const legacyBase = getLegacyStorageBaseUrl();
   if (legacyBase && fileUrl.startsWith(`${legacyBase}/`)) {
@@ -100,20 +142,28 @@ export async function createUploadUrl({ key, mimeType, fileSize }) {
   };
 }
 
-export async function createDownloadUrl({ key, expiresIn = DOWNLOAD_URL_TTL_SECONDS }) {
+export async function createDownloadUrl({
+  key,
+  expiresIn = DOWNLOAD_URL_TTL_SECONDS,
+  provider = 'tigris',
+}) {
   if (!isValidStorageKey(key)) throw new Error('Invalid storage key');
+  const { client, bucket } = providerClient(provider);
   const command = new GetObjectCommand({
-    Bucket: getBucketName(),
+    Bucket: bucket,
     Key: key,
   });
-  const url = await getSignedUrl(getS3Client(), command, { expiresIn });
+  const url = await getSignedUrl(client, command, { expiresIn });
   return { url, expiresIn };
 }
 
 export async function signFileUrl(fileUrl) {
-  const key = extractStorageKey(fileUrl);
-  if (!key || !isStorageConfigured()) return null;
-  const { url } = await createDownloadUrl({ key });
+  const location = resolveStorageLocation(fileUrl);
+  if (!location || !isStorageConfigured()) return null;
+  const { url } = await createDownloadUrl({
+    key: location.key,
+    provider: location.provider,
+  });
   return url;
 }
 
@@ -258,12 +308,15 @@ function providerClient(provider) {
     if (!config.configured) throw new Error('Legacy S3 storage is not configured');
     return { client: getLegacyS3Client(), bucket: config.bucket };
   }
+  // Both active Tigris keys and keys parsed from legacy DBByte URLs resolve to
+  // the active bucket: the migration copies objects without changing keys.
+  // Runtime operations never delete from the DBByte source bucket.
   return { client: getS3Client(), bucket: getBucketName() };
 }
 
 export async function deleteStorageObject(key, { fileUrl = null, provider = null } = {}) {
   if (!isValidStorageKey(key)) throw new Error('Invalid storage key');
-  const resolvedProvider = provider || resolveProvider(fileUrl) || 'dbbyte';
+  const resolvedProvider = provider || resolveProvider(fileUrl) || 'tigris';
   const { client, bucket } = providerClient(resolvedProvider);
 
   let lastError = null;

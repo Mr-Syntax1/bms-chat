@@ -305,7 +305,7 @@ sequenceDiagram
 Want to make BMS Chat your own? You can deploy a completely independent instance using your own hosting, database, storage, realtime, and TURN-credential accounts. This chapter is the production runbook: it explains what each service does, where to obtain its credentials, which environment variables receive them, and how to launch the frontend and backend.
 
 > [!IMPORTANT]
-> Use **your own** accounts, credentials, domains, buckets, database, and Ably application. Do not reuse the original developer's deployment, API keys, database, storage bucket, or domains. The provider walkthrough below follows the repository's actual Cloudflare Worker + Suga + Lexoya architecture.
+> Use **your own** accounts, credentials, domains, buckets, database, and Ably application. Do not reuse the original developer's deployment, API keys, database, storage bucket, or domains. The provider walkthrough below follows the repository's actual Cloudflare Worker + Suga + Tigris architecture.
 
 ### Recommended production infrastructure
 
@@ -315,7 +315,7 @@ Want to make BMS Chat your own? You can deploy a completely independent instance
 | Backend hosting | [Suga](https://dashboard.suga.app/) | Runs the Node.js / Express REST API backend |
 | Real-time infrastructure | [Ably](https://ably.com/) | Realtime channels, presence, notifications, and signaling |
 | Database | [MongoDB Atlas](https://cloud.mongodb.com/) | Persistent users, rooms, messages, calls, and placements |
-| Object storage | [Lexoya S3](https://console.lexoya.com/s3) | S3-compatible bucket for file and voice-message uploads |
+| Object storage | [Tigris](https://www.tigrisdata.com/) | Private S3-compatible bucket with presigned uploads/downloads |
 | TURN credentials | [Hugging Face](https://huggingface.co/) | Access token used by the backend's FastRTC TURN credential integration |
 
 Other providers may work, but this walkthrough is aligned with the repository's actual deployment configuration. The backend has no Socket.IO dependency; Ably, not Socket.IO, provides realtime delivery.
@@ -329,7 +329,7 @@ flowchart TB
   Suga[Suga<br/>Express REST API]
   Mongo[(MongoDB Atlas)]
   Ably[Ably Pub/Sub]
-  Lexoya[(Lexoya S3)]
+  Tigris[(Tigris Object Storage)]
   HF[Hugging Face account<br/>HF_TOKEN]
   FastRTC[FastRTC credential endpoints]
   TURN[TURN / STUN servers returned as ICE config]
@@ -342,8 +342,8 @@ flowchart TB
   Suga -->|Mongoose| Mongo
   Suga <-->|token + publish| Ably
   Browser <-->|channels + presence| Ably
-  Suga -.->|signs browser PUT| Lexoya
-  Browser -->|direct presigned PUT| Lexoya
+  Suga -.->|signs browser PUT/GET| Tigris
+  Browser -->|direct presigned PUT/GET| Tigris
   HF -.->|token configured in Suga| Suga
   Suga -->|Bearer HF_TOKEN| FastRTC
   FastRTC -->|temporary ICE credentials| Suga
@@ -392,7 +392,7 @@ The browser talks to the Cloudflare origin. The Worker serves `frontend/dist` an
 
 ### 6.2 Suga — Backend Hosting
 
-**What it does:** Suga runs the Express backend, connects to MongoDB, issues Ably tokens, signs S3 uploads, coordinates calls, optionally issues LiveKit tokens, and serves the REST API.
+**What it does:** Suga runs the Express backend, connects to MongoDB, issues Ably tokens, signs Tigris uploads/downloads, coordinates calls, optionally issues LiveKit tokens, and serves the REST API.
 
 **Why it is needed:** The Cloudflare Worker only serves the frontend and proxies API paths. All durable app logic runs in `backend/`.
 
@@ -413,7 +413,7 @@ The browser talks to the Cloudflare origin. The Worker serves `frontend/dist` an
 > Verify that the Suga runtime you select supports Node 22. If the available runtime selection differs, use a compatible Node 22 runtime or deployment path; an older Node major may fail because of the Ably SDK engine requirement.
 
 4. Let Suga inject its port into `PORT` if it does. The backend falls back to `3000` when `PORT` is absent. Do not start the backend from the repository root; the root `npm start` script is not valid.
-5. Add the backend environment variables in Suga's environment/secrets settings. At minimum: `MONGODB_URI`, `JWT_SECRET`, `ABLY_API_KEY`, and the five `S3_*` values if uploads are enabled.
+5. Add the backend environment variables in Suga's environment/secrets settings. At minimum: `MONGODB_URI`, `JWT_SECRET`, `ABLY_API_KEY`, and the five `TIGRIS_*` values if uploads are enabled.
 6. Set `CORS_ORIGIN` to the exact Cloudflare frontend origin(s), for example `https://chat.example.com`. Use a comma-separated list if you expose both a custom domain and a `workers.dev` origin. `CORS_ORIGINS` and `FRONTEND_URL` are fallback variables. Do not rely on the built-in default origins; they belong to the original deployment.
 7. Deploy and obtain the public Suga backend URL. Use that exact HTTPS origin as the Cloudflare Worker's `BACKEND_ORIGIN`.
 8. Verify startup logs show a successful MongoDB connection and the server listening on the platform port. The backend does not expose a general-purpose health endpoint; `/api/livekit/health` only reports LiveKit configuration.
@@ -451,31 +451,31 @@ The browser talks to the Cloudflare origin. The Worker serves `frontend/dist` an
 6. Set `MONGODB_URI` in Suga to your own connection string. Do not use the original BMS Chat database.
 7. Restart/redeploy the backend and confirm the connection succeeds. Mongoose creates/uses the required collections; startup also runs a best-effort legacy room-membership migration.
 
-### 6.5 Lexoya S3 — Object Storage
+### 6.5 Tigris — Object Storage
 
-**What it does:** Lexoya provides S3-compatible object storage for chat file uploads and recorded voice messages. The backend signs a short-lived PUT URL; the browser uploads bytes directly.
+**What it does:** Tigris provides private S3-compatible object storage for chat file uploads, voice messages, video posters and processed avatars. The backend signs short-lived PUT/GET URLs while keeping the bucket private and credentials server-side.
 
-**Why it is needed:** The upload flow depends on a working bucket and credentials. Without it, text chat still works but file uploads fail.
+**Why it is needed:** The upload flow depends on a working private bucket and credentials with ReadWrite access to it. Without it, text chat still works but file uploads fail.
 
-1. Create an account and open the S3 console at [console.lexoya.com/s3](https://console.lexoya.com/s3). The logged-in console labels could not be inspected from this environment; use the equivalent bucket, access-key, endpoint, and region fields. The backend requirements below are source-verified.
-2. Create an S3-compatible bucket for your own deployment.
-3. Create an access key/secret with permission to upload into that bucket. Use least-privilege credentials where the provider supports it.
-4. Obtain the S3 endpoint and region from the Lexoya console. Do not assume AWS defaults. The backend's S3 client uses `forcePathStyle: true`, so the provider must support path-style S3 addressing.
-5. Configure these variables in Suga:
+1. Create an account at [Tigris](https://console.storage.dev), then create a private bucket (for example `bms-chat-storage`).
+2. Create an access key in the Tigris console and grant it **ReadWrite** access to that bucket. Keep the access key and secret server-side only.
+3. Configure these backend variables in Suga:
    ```text
-   S3_BUCKET_NAME=<your-bucket>
-   S3_ACCESS_KEY=<your-access-key>
-   S3_SECRET_KEY=<your-secret-key>
-   S3_ENDPOINT=https://<your-lexoya-s3-endpoint>
-   S3_REGION=<region-from-lexoya-console>
+   TIGRIS_ENDPOINT=https://t3.storage.dev
+   TIGRIS_REGION=auto
+   TIGRIS_BUCKET=<your-bucket>
+   TIGRIS_ACCESS_KEY_ID=<tid_...>
+   TIGRIS_SECRET_ACCESS_KEY=<tsec_...>
    ```
-6. Set `S3_ENDPOINT` without a trailing slash. The upload route constructs the public file URL as `${S3_ENDPOINT}/${S3_BUCKET_NAME}/${key}`.
-7. Configure bucket CORS so the browser can send a `PUT` with `Content-Type` from your Cloudflare frontend origin.
-8. Ensure uploaded objects are publicly readable at that constructed URL, or front the bucket with an appropriate public/CDN endpoint. A private bucket will produce message URLs that cannot be opened.
-9. Verify by uploading a small file in the deployed app. Check the presign response, the direct `PUT` result, and that the returned `publicUrl` loads in a browser.
+   The backend maps these names explicitly to its AWS SDK v3 S3 client. It uses Tigris virtual-hosted-style addressing (`forcePathStyle: false`) as documented at [Tigris S3 compatibility](https://www.tigrisdata.com/docs/sdks/s3/).
+4. Configure bucket CORS so the browser can perform presigned `PUT`/`GET`/`HEAD` requests from your Cloudflare frontend origin (including `Content-Type`, `Content-Length` and `Range` headers). Keep the bucket private.
+5. New file URLs are stored as `${TIGRIS_ENDPOINT}/${TIGRIS_BUCKET}/${key}` identifiers. They are not fetched directly: the frontend exchanges them through `POST /upload/download-url` for short-lived presigned GET URLs after authorization.
+6. Verify storage connectivity with `cd backend && npm run storage:verify`, then upload a small file in the deployed app and confirm the presigned upload, completion, message display and download all work.
 
 > [!NOTE]
-> Upload presigning requires the application JWT and membership in the target room. The backend also enforces an allowed MIME list, per-type size limits, per-user hourly/daily quotas, random storage keys and signed `Content-Type`/`Content-Length` headers.
+> Upload presigning requires the application JWT and membership in the target room. The backend also enforces an allowed MIME list, per-type size limits, per-user hourly/daily quotas, random storage keys and signed `Content-Type`/`Content-Length` headers. Bucket CORS is required for browser direct uploads/downloads.
+>
+> **Migrating from DBByte:** existing objects must be copied from DBByte to Tigris with the same keys before deploying this backend. The backend recognizes legacy `https://s3.dbbyte.com/<bucket>/<key>` URLs and resolves them to the active Tigris bucket, so MongoDB records do not need URL rewrites. See [docs/STORAGE_MIGRATION_TIGRIS.md](docs/STORAGE_MIGRATION_TIGRIS.md) for the migration script, verification steps, deployment order and rollback plan. Do not delete DBByte objects or credentials until the migration is verified.
 
 ### 6.6 Hugging Face — TURN Credential Integration
 
@@ -498,7 +498,7 @@ The browser talks to the Cloudflare origin. The Worker serves `frontend/dist` an
 
 1. **MongoDB Atlas:** create the cluster, database user, network rule, and `MONGODB_URI`.
 2. **Ably:** create the application and obtain `ABLY_API_KEY`.
-3. **Lexoya S3:** create the bucket, access credentials, endpoint/region, CORS, and public-read/URL behavior.
+3. **Tigris:** create a private bucket, grant the access key ReadWrite for that bucket, configure CORS, and run the DBByte migration if you are migrating existing data (see [docs/STORAGE_MIGRATION_TIGRIS.md](docs/STORAGE_MIGRATION_TIGRIS.md)).
 4. **Hugging Face:** optionally create `HF_TOKEN` for TURN credentials.
 5. **Suga backend:** deploy `backend/`, set the backend environment variables, and deploy.
 6. **Suga public URL:** copy the HTTPS backend origin.
@@ -523,11 +523,12 @@ If the final Cloudflare origin is not known before the first deployment, deploy 
 | `PORT` | Optional | Use the port injected by Suga; defaults to `3000` |
 | `CORS_ORIGIN` | Required in practice | Exact Cloudflare frontend origin(s), comma-separated if needed |
 | `CORS_ORIGINS` / `FRONTEND_URL` | Optional | Fallback origin settings only |
-| `S3_BUCKET_NAME` | Required for uploads | Lexoya bucket |
-| `S3_ACCESS_KEY` | Required for uploads | Lexoya access key |
-| `S3_SECRET_KEY` | Required for uploads | Lexoya secret key |
-| `S3_ENDPOINT` | Required for uploads | Lexoya endpoint without a trailing slash |
-| `S3_REGION` | Required for uploads | Region from Lexoya, not assumed AWS defaults |
+| `TIGRIS_ENDPOINT` | Required for uploads | `https://t3.storage.dev` |
+| `TIGRIS_REGION` | Required for uploads | `auto` |
+| `TIGRIS_BUCKET` | Required for uploads | Private Tigris bucket name |
+| `TIGRIS_ACCESS_KEY_ID` | Required for uploads | Tigris access key ID (`tid_...`); backend only |
+| `TIGRIS_SECRET_ACCESS_KEY` | Required for uploads | Tigris secret access key (`tsec_...`); backend only |
+| `DBBYTE_ENDPOINT`, `DBBYTE_ACCESS_KEY_ID`, `DBBYTE_API_KEY`, `DBBYTE_BUCKET_NAME` | Migration/rollback only | Legacy DBByte source for `npm run migrate:dbbyte`; do not remove until migration is verified |
 | `VAPID_PUBLIC_KEY` | Optional | Enables Web Push with private key |
 | `VAPID_PRIVATE_KEY` | Optional | Private VAPID key; never expose |
 | `VAPID_SUBJECT` | Optional | `mailto:` or HTTPS contact URI |
@@ -549,7 +550,7 @@ If the final Cloudflare origin is not known before the first deployment, deploy 
 - Never put private credentials in `VITE_*` variables; Vite compiles them into browser JavaScript.
 - Never commit populated `.env` files. Use `.env.example` only as a template.
 - Store production secrets in Suga/Cloudflare environment settings.
-- Generate your own JWT secret, Ably key, MongoDB credentials, Lexoya keys, VAPID keys, and Hugging Face token.
+- Generate your own JWT secret, Ably key, MongoDB credentials, Tigris keys, VAPID keys, and Hugging Face token.
 - Keep the original developer's deployment, database, bucket, and domains out of your instance.
 
 ### 6.9 Verify the production instance
@@ -557,7 +558,7 @@ If the final Cloudflare origin is not known before the first deployment, deploy 
 - Open the Cloudflare URL over HTTPS and check that the frontend loads.
 - Register a new user and log in; verify cookies/session restore through `/auth/me`.
 - Send a room message and a DM; verify realtime updates arrive.
-- Upload a file; verify the S3 `PUT` succeeds and the returned `publicUrl` opens.
+- Upload a file; verify the presigned Tigris `PUT` succeeds and the returned `publicUrl` renders/downloads after signing.
 - Test a 1:1 WebRTC call and, if desired, a group call; check TURN/STUN connectivity.
 - Optionally verify Web Push, the 3D campsite, and LiveKit voice.
 - If a request returns CORS or cookie errors, compare `CORS_ORIGIN` with the exact Cloudflare origin and confirm HTTPS is active.
@@ -565,7 +566,7 @@ If the final Cloudflare origin is not known before the first deployment, deploy 
 
 ## 7. Running Locally
 
-**Production deployment** means a publicly accessible instance using Cloudflare, Suga, Atlas, Lexoya, and Ably. **Local development** means running the two npm projects on your own computer for testing. You do not need a production domain to develop locally, but you do need MongoDB and an Ably account for realtime behavior.
+**Production deployment** means a publicly accessible instance using Cloudflare, Suga, Atlas, Tigris, and Ably. **Local development** means running the two npm projects on your own computer for testing. You do not need a production domain to develop locally, but you do need MongoDB and an Ably account for realtime behavior.
 
 ### 7.1 Prerequisites
 
@@ -573,7 +574,7 @@ If the final Cloudflare origin is not known before the first deployment, deploy 
 - npm and Git.
 - MongoDB, local or Atlas.
 - An Ably API key for realtime features.
-- Optional: Lexoya/S3 credentials for uploads, VAPID keys for Push, LiveKit for game voice, and `HF_TOKEN` for TURN.
+- Optional: Tigris credentials for uploads, VAPID keys for Push, LiveKit for game voice, and `HF_TOKEN` for TURN.
 
 ### 7.2 Clone and install
 
@@ -608,7 +609,7 @@ JWT_SECRET=<your-own-local-secret>
 ABLY_API_KEY=<your-own-ably-key>
 ```
 
-Add the `S3_*` values if you want to test file uploads. Optional integrations use `VAPID_*`, `LIVEKIT_*`, and `HF_TOKEN`.
+Add the `TIGRIS_*` values if you want to test file uploads. Optional integrations use `VAPID_*`, `LIVEKIT_*`, and `HF_TOKEN`.
 
 Create `frontend/.env` only if you need to override defaults:
 
@@ -658,7 +659,7 @@ This uses `concurrently` to start the backend and Vite. Two terminals are still 
 - Open `http://localhost:5001`.
 - Register/login, create or join a room, send a message, and open a DM.
 - Confirm Ably realtime events arrive.
-- Upload a file if `S3_*` is configured.
+- Upload a file if `TIGRIS_*` is configured.
 - Test a 1:1 call; browser media permissions and a secure context are required.
 - Run `npm run lint` and `npm run build` from `frontend/`. There is no automated test suite.
 - Cookies are always `Secure`; `SameSite` is configurable via `COOKIE_SAMESITE` (default `none` for cross-origin; use `lax` for same-site). Local HTTP browser cookie behavior can vary, and the client also supports a Bearer token.
@@ -718,7 +719,7 @@ For core local chat, configure MongoDB, a private `JWT_SECRET`, and an Ably API 
 
 - MongoDB Atlas: [Atlas signup](https://www.mongodb.com/cloud/atlas/register), [connection string documentation](https://www.mongodb.com/docs/manual/reference/connection-string/).
 - Ably: [create an account or app](https://ably.com/), [official token-authentication documentation](https://ably.com/docs/auth/token).
-- Lexoya S3: [S3 console](https://console.lexoya.com/s3). Verify the endpoint, region, and bucket settings in your own console.
+- Tigris: [console](https://console.storage.dev), [documentation](https://www.tigrisdata.com/docs/), [S3 compatibility](https://www.tigrisdata.com/docs/sdks/s3/). Verify the endpoint, region, bucket, and bucket CORS in your own console.
 - LiveKit: [LiveKit Cloud dashboard](https://cloud.livekit.io/), [token and grants documentation](https://docs.livekit.io/frontends/reference/tokens-grants/).
 - Hugging Face: [access-token settings](https://huggingface.co/settings/tokens).
 - FastRTC TURN credential endpoints are source-defined in `backend/src/routes/turnCredentials.js` and are called server-side with `HF_TOKEN`; they are not public registration links.
@@ -769,11 +770,13 @@ The templates contain every runtime environment variable verified in backend/fro
 | `CORS_ORIGINS` | Optional | Fallback comma-separated extra origins. |
 | `FRONTEND_URL` | Optional | Last fallback origin setting. Built-in origins remain allowed. |
 | `ABLY_API_KEY` | Required for realtime app operation | Server-side Ably API key for token issuance, publishing and presence. Create an app/key at [Ably](https://ably.com/). Never expose it to the browser. |
-| `S3_BUCKET_NAME` | Required for file uploads | Bucket/container name in the configured S3-compatible provider. |
-| `S3_ACCESS_KEY` | Required for file uploads | Storage access key. Obtain from the selected provider. |
-| `S3_SECRET_KEY` | Required for file uploads | Storage secret. Obtain from the selected provider; keep private. |
-| `S3_ENDPOINT` | Required for file uploads | S3-compatible endpoint from your [Lexoya S3 console](https://console.lexoya.com/s3), without a trailing slash. The backend uses path-style addressing and builds public URLs from this endpoint. |
-| `S3_REGION` | Required for file uploads | Region from your Lexoya S3 console (or the chosen S3-compatible provider). |
+| `TIGRIS_ENDPOINT` | Required for file uploads | Tigris S3 endpoint (`https://t3.storage.dev`). The backend uses it as the S3 client endpoint. |
+| `TIGRIS_REGION` | Required for file uploads | Tigris signing region; keep `auto`. |
+| `TIGRIS_BUCKET` | Required for file uploads | Private Tigris bucket name. |
+| `TIGRIS_ACCESS_KEY_ID` | Required for file uploads | Tigris access key ID (`tid_...`). Backend only. |
+| `TIGRIS_SECRET_ACCESS_KEY` | Required for file uploads | Tigris secret access key (`tsec_...`). Backend only. |
+| `DBBYTE_ENDPOINT`, `DBBYTE_ACCESS_KEY_ID`, `DBBYTE_API_KEY`, `DBBYTE_BUCKET_NAME` | Migration/rollback only | Legacy DBByte source used by the one-off migration script; do not remove until migration is verified. Backend/script only. |
+| `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET_NAME`, `S3_REGION` | Optional legacy | Older S3-compatible provider kept only to sign/delete file URLs created before DBByte. |
 | `VAPID_PUBLIC_KEY` | Optional; together with private key enables Web Push | Generate using the linked `web-push` command-line tool. Also set the same public key in frontend `VITE_VAPID_PUBLIC_KEY`. |
 | `VAPID_PRIVATE_KEY` | Optional; paired with public key | Private VAPID signing key generated alongside public key. Backend only. |
 | `VAPID_SUBJECT` | Optional | VAPID contact URI (`mailto:` or HTTPS); defaults to `mailto:admin@example.com`. Use a real contact URI for production. |
@@ -795,12 +798,12 @@ The local `VITE_SOCKET_URL` setting is not consumed by current frontend code and
 
 1. **MongoDB:** create an Atlas account/deployment at [MongoDB Atlas](https://www.mongodb.com/cloud/atlas/register), configure a database user and network access for your backend, then copy the connection string from the deployment's connect flow into `MONGODB_URI`. For fully local development, run MongoDB locally instead. Atlas free-tier availability/limits vary; review current [pricing](https://www.mongodb.com/pricing).
 2. **Ably:** create an account/application at [Ably](https://ably.com/), create/copy an API key from its dashboard, and set `ABLY_API_KEY`. The application requests short-lived credentials through its API. Do not send the API key to Vite/browser code. No free-tier quota is claimed here; check the provider's current plan details.
-3. **Lexoya S3 (or another S3-compatible provider):** open the [Lexoya S3 console](https://console.lexoya.com/s3), create a bucket and least-privilege upload credentials, then map endpoint, region, bucket and credentials to the five `S3_*` variables. Configure bucket CORS to allow browser `PUT` from your frontend origin and ensure uploaded `publicUrl` values are retrievable. Other S3-compatible providers may work if they support path-style addressing.
+3. **Tigris:** open the [Tigris console](https://console.storage.dev), create a private bucket and an access key with **ReadWrite** access to that bucket, then map endpoint, region, bucket and credentials to the five `TIGRIS_*` variables. Configure bucket CORS to allow browser presigned `PUT`/`GET`/`HEAD` requests from your frontend origin. New uploads are private; the backend issues short-lived presigned URLs after authorization. To migrate existing DBByte objects, follow [docs/STORAGE_MIGRATION_TIGRIS.md](docs/STORAGE_MIGRATION_TIGRIS.md) before switching the backend.
 4. **LiveKit (optional game voice):** create a project at [LiveKit Cloud](https://cloud.livekit.io/), copy its API key and secret to `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET`, and set its WebSocket URL as `LIVEKIT_URL`. Missing keys disable token issuance; the game can otherwise run without LiveKit voice. Review current [pricing](https://livekit.com/pricing); no quota assumptions are made here.
 5. **Web Push (optional):** generate a VAPID pair locally with `npx web-push generate-vapid-keys --json`; put the public/private values in backend variables and copy only the public key into `VITE_VAPID_PUBLIC_KEY`. Use `VAPID_SUBJECT` for a real `mailto:`/HTTPS contact. This flow does not require a separate BMS-owned provider account. Web Push requires browser permission, a working service worker and a secure deployed origin (localhost is treated as a secure development context by browsers).
 6. **TURN credentials (optional enhancement):** `HF_TOKEN` is a Hugging Face access token configured at [Hugging Face token settings](https://huggingface.co/settings/tokens). The backend requests temporary credentials from the FastRTC endpoints embedded in its source. Without it, Google STUN-only configuration is returned. The external endpoint's availability/quotas are not guaranteed by this repository.
 
-No email delivery provider or email configuration is implemented. For the production walkthrough, use your own [Lexoya S3](https://console.lexoya.com/s3) bucket and credentials as described in [Chapter 6](#6-deploy-your-own-production-instance).
+No email delivery provider or email configuration is implemented. For the production walkthrough, use your own [Tigris](https://www.tigrisdata.com/) bucket and credentials as described in [Chapter 6](#6-deploy-your-own-production-instance).
 
 ## 13. Frontend Setup
 
@@ -1005,7 +1008,7 @@ The game asset manifest and optimization scripts are under `frontend/src/game/` 
 |---|---|---|---|
 | MongoDB (local or Atlas) | Persistent app data | Yes | `MONGODB_URI`; Atlas connection string or local URI |
 | Ably | Realtime pub/sub and presence | Required for realtime features | `ABLY_API_KEY` server-side |
-| Lexoya S3 (or another S3-compatible provider) | File uploads | Only for uploads | Five `S3_*` settings; [Lexoya console](https://console.lexoya.com/s3) |
+| Tigris | File uploads | Only for uploads | Five `TIGRIS_*` settings; [Tigris console](https://console.storage.dev) |
 | LiveKit | Optional game spatial voice | No for chat/game core | Three `LIVEKIT_*` settings |
 | Hugging Face + configured FastRTC endpoints | Optional temporary TURN credential retrieval | No; STUN fallback exists | `HF_TOKEN` |
 | Web Push/VAPID | Browser push delivery | Optional | VAPID key pair generated locally; public key also in Vite |
@@ -1013,7 +1016,7 @@ The game asset manifest and optimization scripts are under `frontend/src/game/` 
 | Suga | Recommended backend hosting | Recommended production path | [Suga dashboard](https://dashboard.suga.app/); backend environment variables |
 | Vercel | Optional frontend rewrites config present | No | Existing `frontend/vercel.json`; its backend target is hard-coded |
 
-Hosting links: [Suga dashboard](https://dashboard.suga.app/), [Cloudflare Workers dashboard](https://dash.cloudflare.com/?to=/:account/workers-and-pages/templates), [Lexoya S3 console](https://console.lexoya.com/s3), [Vercel signup](https://vercel.com/signup). No email integration is implemented. `@upstash/blob` is an unused declared dependency, not an active external integration. The project has no application-specific Redis integration. Service-plan limits/pricing can change; follow provider links above rather than relying on unverified quota claims.
+Hosting links: [Suga dashboard](https://dashboard.suga.app/), [Cloudflare Workers dashboard](https://dash.cloudflare.com/?to=/:account/workers-and-pages/templates), [Tigris console](https://console.storage.dev), [Vercel signup](https://vercel.com/signup). No email integration is implemented. `@upstash/blob` is an unused declared dependency, not an active external integration. The project has no application-specific Redis integration. Service-plan limits/pricing can change; follow provider links above rather than relying on unverified quota claims.
 
 ## 25. Troubleshooting
 
@@ -1021,7 +1024,7 @@ Hosting links: [Suga dashboard](https://dashboard.suga.app/), [Cloudflare Worker
 - **Realtime/chat appears disconnected:** verify `ABLY_API_KEY` on backend and that frontend can reach `VITE_API_URL` and `/api/ably/auth`.
 - **Login cookie is not retained locally:** cookies are always `Secure` and `SameSite` defaults to `none` for cross-origin; use `lax` for same-site deployments. Check browser policy and use Bearer-token fallback behavior. Production must use HTTPS and correct credentialed CORS origins.
 - **Frontend API requests hit the wrong host:** `VITE_API_URL` is used at build time by direct API helpers. Set it before `npm run build`; Vercel/Worker rewrites do not override absolute requests to another host.
-- **Uploads fail:** confirm all five `S3_*` settings, bucket CORS for browser PUT, credentials, endpoint/region, bucket policy and public URL accessibility.
+- **Uploads fail:** confirm all five `TIGRIS_*` settings, the access key's ReadWrite role on the bucket, bucket CORS for browser `PUT`/`GET`/`HEAD`, endpoint/region, and that legacy DBByte objects were migrated if old messages show 404. Run `cd backend && npm run storage:verify` for a diagnostic smoke test.
 - **Calls fail on restrictive networks:** check microphone/camera permission, HTTPS, TURN service access and NAT/firewall. The STUN-only fallback is not sufficient for every network.
 - **Game voice is unavailable:** check all three `LIVEKIT_*` settings and `/api/livekit/health`; core game functionality does not require LiveKit voice.
 - **Push is unavailable:** check matching VAPID public/private keys, frontend public key, HTTPS, permission and service worker registration.

@@ -6,7 +6,7 @@ import {
 
 /**
  * آدرس پایه‌ی عمومی فایل‌ها؛ دقیقاً همان چیزی که presign به کلاینت می‌دهد.
- * مثال: https://s3.dbbyte.com/bucket-name
+ * مثال: https://t3.storage.dev/bms-chat-storage
  */
 export { getStorageBaseUrl };
 

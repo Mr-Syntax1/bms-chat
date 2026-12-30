@@ -15,6 +15,9 @@ dist-ssr
 
 .env*
 
+# One-off storage migration reports (may contain object keys)
+migration-*-report.json
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

@@ -307,7 +307,7 @@ sequenceDiagram
 می‌خواهید BMS Chat را متعلق به خودتان کنید؟ می‌توانید با حساب‌های میزبانی، دیتابیس، ذخیره‌سازی و سرویس‌های بلادرنگ خودتان یک نسخهٔ کاملاً مستقل راه‌اندازی کنید. این فصل راهنمای Production است: هر سرویس چه کاری انجام می‌دهد، اعتبارنامه‌ها را از کجا بگیرید، در کدام متغیر محیطی قرار دهید و چطور فرانت‌اند و بک‌اند را منتشر کنید.
 
 > [!IMPORTANT]
-> از حساب‌ها، اعتبارنامه‌ها، دامنه‌ها، Bucket، دیتابیس و برنامهٔ Ably **خودتان** استفاده کنید. از استقرار، API key، دیتابیس، فضای ذخیره‌سازی یا دامنهٔ توسعه‌دهندهٔ اصلی استفاده نکنید. مسیر زیر بر پایهٔ معماری واقعی Cloudflare Worker + Suga + Lexoya در همین مخزن است.
+> از حساب‌ها، اعتبارنامه‌ها، دامنه‌ها، Bucket، دیتابیس و برنامهٔ Ably **خودتان** استفاده کنید. از استقرار، API key، دیتابیس، فضای ذخیره‌سازی یا دامنهٔ توسعه‌دهندهٔ اصلی استفاده نکنید. مسیر زیر بر پایهٔ معماری واقعی Cloudflare Worker + Suga + Tigris در همین مخزن است.
 
 ### زیرساخت پیشنهادی Production
 
@@ -317,7 +317,7 @@ sequenceDiagram
 | میزبانی بک‌اند | [Suga](https://dashboard.suga.app/) | اجرای API مبتنی بر Node.js / Express |
 | زیرساخت بلادرنگ | [Ably](https://ably.com/) | کانال‌ها، Presence، اعلان‌ها و سیگنالینگ |
 | دیتابیس | [MongoDB Atlas](https://cloud.mongodb.com/) | ذخیرهٔ کاربران، اتاق‌ها، پیام‌ها، تماس‌ها و چیدمان |
-| ذخیره‌سازی اشیا | [Lexoya S3](https://console.lexoya.com/s3) | Bucket سازگار با S3 برای فایل و پیام صوتی |
+| ذخیره‌سازی اشیا | [Tigris](https://www.tigrisdata.com/) | Bucket خصوصی سازگار با S3 با آپلود/دانلود امضاشده |
 | اعتبارنامهٔ TURN | [Hugging Face](https://huggingface.co/) | Access Token برای یکپارچه‌سازی FastRTC |
 
 ارائه‌دهندگان دیگر هم ممکن است کار کنند، اما این مسیر با تنظیمات استقرار واقعی مخزن هم‌خوان است. بک‌اند وابستگی Socket.IO ندارد؛ Ably لایهٔ بلادرنگ است.
@@ -331,7 +331,7 @@ flowchart TB
   Suga[Suga<br/>Express REST API]
   Mongo[(MongoDB Atlas)]
   Ably[Ably Pub/Sub]
-  Lexoya[(Lexoya S3)]
+  Tigris[(Tigris Object Storage)]
   HF[حساب Hugging Face<br/>HF_TOKEN]
   FastRTC[FastRTC credential endpoints]
   TURN[TURN / STUN برگشتی در ICE]
@@ -344,8 +344,8 @@ flowchart TB
   Suga -->|Mongoose| Mongo
   Suga <-->|توکن + انتشار| Ably
   Browser <-->|کانال‌ها + Presence| Ably
-  Suga -.->|امضای PUT مرورگر| Lexoya
-  Browser -->|PUT مستقیم و امضاشده| Lexoya
+  Suga -.->|امضای PUT/GET مرورگر| Tigris
+  Browser -->|PUT/GET مستقیم و امضاشده| Tigris
   HF -.->|توکن در Suga| Suga
   Suga -->|Bearer HF_TOKEN| FastRTC
   FastRTC -->|ICE موقت| Suga
@@ -415,7 +415,7 @@ flowchart TB
 > بررسی کنید Runtime انتخاب‌شده در Suga از Node 22 پشتیبانی می‌کند. اگر انتخاب نسخه متفاوت است، از Runtime سازگار با Node 22 یا مسیر استقرار مناسب استفاده کنید؛ Node قدیمی‌تر ممکن است به دلیل الزام Engine در SDK مربوط به Ably شکست بخورد.
 
 4. اگر Suga پورت را تزریق می‌کند، `PORT` را خودکار بپذیرید. در نبود `PORT`، بک‌اند روی `3000` گوش می‌دهد. بک‌اند را از ریشهٔ مخزن اجرا نکنید؛ `npm start` ریشه معتبر نیست.
-5. متغیرهای محیطی بک‌اند را در بخش Environment/Secrets سرویس Suga وارد کنید. حداقل: `MONGODB_URI`، `JWT_SECRET`، `ABLY_API_KEY` و در صورت فعال بودن آپلود، پنج متغیر `S3_*`.
+5. متغیرهای محیطی بک‌اند را در بخش Environment/Secrets سرویس Suga وارد کنید. حداقل: `MONGODB_URI`، `JWT_SECRET`، `ABLY_API_KEY` و در صورت فعال بودن آپلود، پنج متغیر `TIGRIS_*`.
 6. `CORS_ORIGIN` را روی origin دقیق فرانت‌اند Cloudflare تنظیم کنید، مثلاً `https://chat.example.com`. اگر هم دامنهٔ اختصاصی و هم `workers.dev` فعال است، هر دو را با کاما جدا کنید. `CORS_ORIGINS` و `FRONTEND_URL` جایگزین‌های fallback هستند. به originهای پیش‌فرض داخلی اتکا نکنید؛ آن‌ها متعلق به استقرار اصلی هستند.
 7. Deploy کنید و URL عمومی Suga را بردارید. همان origin امن (HTTPS) را در `BACKEND_ORIGIN` کلادفلر قرار دهید.
 8. لاگ‌های شروع باید اتصال موفق MongoDB و گوش‌دادن روی پورت را نشان دهند. بک‌اند endpoint سلامت عمومی ندارد؛ `/api/livekit/health` فقط وضعیت LiveKit را برمی‌گرداند.
@@ -453,31 +453,31 @@ flowchart TB
 6. `MONGODB_URI` را در Suga روی رشتهٔ اتصال خودتان تنظیم کنید. از دیتابیس اصلی BMS Chat استفاده نکنید.
 7. بک‌اند را Restart/Redeploy کنید و موفقیت اتصال را بررسی کنید. Mongoose collectionها را ایجاد/استفاده می‌کند و در شروع، مهاجرت قدیمی اعضای اتاق را نیز اجرا می‌کند.
 
-### 6.5 Lexoya S3 — ذخیره‌سازی اشیا
+### 6.5 Tigris — ذخیره‌سازی اشیا
 
-**چه می‌کند:** Lexoya فضای سازگار با S3 برای فایل‌های چت و پیام‌های صوتی فراهم می‌کند. بک‌اند یک URL کوتاه‌عمر PUT امضا می‌کند؛ مرورگر بایت‌های فایل را مستقیم آپلود می‌کند.
+**چه می‌کند:** Tigris فضای خصوصی و سازگار با S3 برای فایل‌های چت، پیام‌های صوتی، کاور ویدیو و آواتارهای پردازش‌شده فراهم می‌کند. بک‌اند URLهای کوتاه‌عمر PUT/GET را امضا می‌کند و Bucket خصوصی می‌ماند.
 
-**چرا لازم است:** جریان آپلود به Bucket و اعتبارنامهٔ سالم وابسته است. بدون آن چت متنی کار می‌کند ولی ارسال فایل شکست می‌خورد.
+**چرا لازم است:** جریان آپلود به Bucket و اعتبارنامهٔ سالم با دسترسی ReadWrite وابسته است. بدون آن چت متنی کار می‌کند ولی ارسال فایل شکست می‌خورد.
 
-1. حساب بسازید و کنسول S3 را در [console.lexoya.com/s3](https://console.lexoya.com/s3) باز کنید. برچسب‌های کنسول پس از ورود در این محیط قابل بررسی نبود؛ از فیلدهای متناظر Bucket، Access key، Endpoint و Region استفاده کنید. الزامات بک‌اند در ادامه از سورس تأیید شده‌اند.
-2. یک Bucket سازگار با S3 برای استقرار خودتان بسازید.
-3. Access key/secret با مجوز آپلود در همان Bucket بسازید. در صورت امکان از حداقل دسترسی استفاده کنید.
-4. Endpoint و Region را از کنسول Lexoya بردارید. تنظیمات AWS را فرض نکنید. کلاینت S3 بک‌اند از `forcePathStyle: true` استفاده می‌کند، بنابراین ارائه‌دهنده باید آدرس‌دهی path-style را پشتیبانی کند.
-5. این متغیرها را در Suga تنظیم کنید:
+1. در [Tigris](https://console.storage.dev) حساب بسازید و یک Bucket خصوصی (مثلاً `bms-chat-storage`) ایجاد کنید.
+2. یک Access key در کنسول Tigris بسازید و به همان Bucket دسترسی **ReadWrite** بدهید. کلیدها فقط سمت سرور نگه داشته شوند.
+3. این متغیرها را در Suga تنظیم کنید:
    ```text
-   S3_BUCKET_NAME=<your-bucket>
-   S3_ACCESS_KEY=<your-access-key>
-   S3_SECRET_KEY=<your-secret-key>
-   S3_ENDPOINT=https://<your-lexoya-s3-endpoint>
-   S3_REGION=<region-from-lexoya-console>
+   TIGRIS_ENDPOINT=https://t3.storage.dev
+   TIGRIS_REGION=auto
+   TIGRIS_BUCKET=<your-bucket>
+   TIGRIS_ACCESS_KEY_ID=<tid_...>
+   TIGRIS_SECRET_ACCESS_KEY=<tsec_...>
    ```
-6. `S3_ENDPOINT` را بدون اسلش انتهایی بگذارید. مسیر آپلود، URL عمومی را به شکل `${S3_ENDPOINT}/${S3_BUCKET_NAME}/${key}` می‌سازد.
-7. CORS باکت را طوری تنظیم کنید که مرورگر از origin فرانت‌اند Cloudflare بتواند `PUT` با `Content-Type` بفرستد.
-8. مطمئن شوید شیءهای آپلودشده در همان URL عمومی قابل خواندن هستند، یا Bucket را با یک endpoint عمومی/CDN مناسب جلوه دهید. Bucket خصوصی باعث می‌شود لینک فایل در پیام باز نشود.
-9. با آپلود یک فایل کوچک در نسخهٔ Deploy‌شده تست کنید: پاسخ presign، نتیجهٔ `PUT` مستقیم و بازشدن `publicUrl` را بررسی کنید.
+   بک‌اند این نام‌ها را صریحاً به کلاینت AWS SDK v3 نگاشت می‌کند و مطابق مستندات [سازگاری S3 تیگریس](https://www.tigrisdata.com/docs/sdks/s3/) از آدرس‌دهی virtual-hosted (`forcePathStyle: false`) استفاده می‌کند.
+4. CORS باکت را طوری تنظیم کنید که مرورگر از origin فرانت‌اند Cloudflare بتواند درخواست‌های امضاشدهٔ `PUT`/`GET`/`HEAD` (شامل هدرهای `Content-Type`، `Content-Length` و `Range`) بفرستد. Bucket خصوصی بماند.
+5. URL فایل‌های جدید به شکل `${TIGRIS_ENDPOINT}/${TIGRIS_BUCKET}/${key}` ذخیره می‌شود؛ اما مستقیماً واکشی نمی‌شود و فرانت‌اند پس از احراز هویت از طریق `POST /upload/download-url` لینک امضاشدهٔ کوتاه‌عمر می‌گیرد.
+6. با `cd backend && npm run storage:verify` اتصال را بررسی کنید، سپس در نسخهٔ Deploy‌شده یک فایل کوچک آپلود و نمایش/دانلود آن را تأیید کنید.
 
 > [!NOTE]
-> مسیر presign آپلود به JWT برنامه و عضویت در اتاق مقصد نیاز دارد. بک‌اند همچنین allowlist نوع فایل، سقف حجم هر نوع، سهمیهٔ ساعتی/روزانهٔ هر کاربر، کلید تصادفی ذخیره‌سازی و هدرهای امضاشدهٔ `Content-Type`/`Content-Length` را اعمال می‌کند.
+> مسیر presign آپلود به JWT برنامه و عضویت در اتاق مقصد نیاز دارد. بک‌اند همچنین allowlist نوع فایل، سقف حجم هر نوع، سهمیهٔ ساعتی/روزانهٔ هر کاربر، کلید تصادفی ذخیره‌سازی و هدرهای امضاشدهٔ `Content-Type`/`Content-Length` را اعمال می‌کند. CORS باکت برای آپلود/دانلود مستقیم مرورگر الزامی است.
+>
+> **مهاجرت از DBByte:** شیءهای موجود باید پیش از فعال‌سازی این بک‌اند با همان key از DBByte به Tigris کپی شوند. بک‌اند URLهای قدیمی `https://s3.dbbyte.com/<bucket>/<key>` را می‌شناسد و به Bucket فعال Tigris نگاشت می‌کند؛ بنابراین نیازی به تغییر URLها در MongoDB نیست. اسکریپت مهاجرت، بررسی، ترتیب Deploy و بازگشت در [docs/STORAGE_MIGRATION_TIGRIS.md](docs/STORAGE_MIGRATION_TIGRIS.md) آمده است. تا تأیید مهاجرت، شیءها و اعتبارنامه‌های DBByte را حذف نکنید.
 
 ### 6.6 Hugging Face — یکپارچه‌سازی TURN
 
@@ -500,7 +500,7 @@ flowchart TB
 
 1. **MongoDB Atlas:** Cluster، کاربر دیتابیس، قانون شبکه و `MONGODB_URI` را بسازید.
 2. **Ably:** برنامه و `ABLY_API_KEY` را بسازید.
-3. **Lexoya S3:** Bucket، اعتبارنامه، endpoint/region، CORS و رفتار URL عمومی را تنظیم کنید.
+3. **Tigris:** Bucket خصوصی بسازید، به Access key دسترسی ReadWrite همان Bucket بدهید، CORS را تنظیم کنید و در صورت مهاجرت دادهٔ موجود اسکریپت [docs/STORAGE_MIGRATION_TIGRIS.md](docs/STORAGE_MIGRATION_TIGRIS.md) را اجرا کنید.
 4. **Hugging Face:** در صورت نیاز `HF_TOKEN` برای TURN بسازید.
 5. **Suga backend:** `backend/` را Deploy و متغیرهای محیطی را تنظیم کنید.
 6. **URL عمومی Suga:** origin HTTPS بک‌اند را بردارید.
@@ -525,11 +525,12 @@ flowchart TB
 | `PORT` | اختیاری | پورت تزریقی Suga؛ پیش‌فرض `3000` |
 | `CORS_ORIGIN` | عملاً الزامی | origin دقیق فرانت‌اند Cloudflare؛ در صورت نیاز جداشده با کاما |
 | `CORS_ORIGINS` / `FRONTEND_URL` | اختیاری | تنظیمات origin جایگزین |
-| `S3_BUCKET_NAME` | برای آپلود الزامی | Bucket در Lexoya |
-| `S3_ACCESS_KEY` | برای آپلود الزامی | Access key در Lexoya |
-| `S3_SECRET_KEY` | برای آپلود الزامی | Secret در Lexoya |
-| `S3_ENDPOINT` | برای آپلود الزامی | Endpoint در Lexoya بدون اسلش انتهایی |
-| `S3_REGION` | برای آپلود الزامی | Region از کنسول Lexoya؛ پیش‌فرض AWS را فرض نکنید |
+| `TIGRIS_ENDPOINT` | برای آپلود الزامی | `https://t3.storage.dev` |
+| `TIGRIS_REGION` | برای آپلود الزامی | `auto` |
+| `TIGRIS_BUCKET` | برای آپلود الزامی | نام Bucket خصوصی Tigris |
+| `TIGRIS_ACCESS_KEY_ID` | برای آپلود الزامی | Access key تیگریس (`tid_...`)؛ فقط بک‌اند |
+| `TIGRIS_SECRET_ACCESS_KEY` | برای آپلود الزامی | Secret key تیگریس (`tsec_...`)؛ فقط بک‌اند |
+| `DBBYTE_ENDPOINT`, `DBBYTE_ACCESS_KEY_ID`, `DBBYTE_API_KEY`, `DBBYTE_BUCKET_NAME` | فقط مهاجرت/بازگشت | منبع قدیمی DBByte برای اسکریپت مهاجرت؛ تا تأیید مهاجرت حذف نشود |
 | `VAPID_PUBLIC_KEY` | اختیاری | برای Web Push همراه کلید خصوصی |
 | `VAPID_PRIVATE_KEY` | اختیاری | کلید خصوصی VAPID؛ هرگز افشا نشود |
 | `VAPID_SUBJECT` | اختیاری | نشانی `mailto:` یا HTTPS |
@@ -551,7 +552,7 @@ flowchart TB
 - هرگز اعتبارنامهٔ خصوصی را در متغیر `VITE_*` قرار ندهید؛ Vite آن را در JavaScript مرورگر کامپایل می‌کند.
 - فایل `.env` دارای مقدار واقعی را Commit نکنید. `.env.example` فقط قالب است.
 - Secretهای Production را در تنظیمات محیطی Suga/Cloudflare نگه دارید.
-- JWT secret، کلید Ably، اعتبارنامهٔ MongoDB، کلیدهای Lexoya، کلیدهای VAPID و توکن Hugging Face خودتان را بسازید.
+- JWT secret، کلید Ably، اعتبارنامهٔ MongoDB، کلیدهای Tigris، کلیدهای VAPID و توکن Hugging Face خودتان را بسازید.
 - استقرار، دیتابیس، Bucket و دامنهٔ توسعه‌دهندهٔ اصلی را در نسخهٔ خودتان به کار نبرید.
 
 ### 6.9 بررسی نسخهٔ Production
@@ -559,7 +560,7 @@ flowchart TB
 - URL کلادفلر را با HTTPS باز کنید و بارگذاری فرانت‌اند را بررسی کنید.
 - کاربر جدید بسازید و وارد شوید؛ کوکی و بازیابی نشست با `/auth/me` را بررسی کنید.
 - پیام اتاق و DM بفرستید و رسیدن رویدادهای بلادرنگ را ببینید.
-- فایل آپلود کنید؛ موفقیت `PUT` در S3 و بازشدن `publicUrl` را بررسی کنید.
+- فایل آپلود کنید؛ موفقیت `PUT` امضاشدهٔ Tigris و نمایش/دانلود `publicUrl` پس از امضا را بررسی کنید.
 - تماس WebRTC ۱:۱ و در صورت نیاز تماس گروهی را تست کنید و اتصال TURN/STUN را بررسی کنید.
 - در صورت نیاز Web Push، کمپ سه‌بعدی و صدای LiveKit را تست کنید.
 - اگر خطای CORS یا کوکی دیدید، `CORS_ORIGIN` را با origin دقیق Cloudflare مقایسه و فعال بودن HTTPS را تأیید کنید.
@@ -567,7 +568,7 @@ flowchart TB
 
 ## 7. اجرای محلی
 
-**Production Deployment** یعنی نسخهٔ عمومی با Cloudflare، Suga، Atlas، Lexoya و Ably. **توسعهٔ محلی** یعنی اجرای دو پروژهٔ npm روی کامپیوتر خودتان برای تست. برای توسعهٔ محلی به دامنهٔ Production نیاز ندارید، ولی برای رفتار بلادرنگ به MongoDB و حساب Ably نیاز دارید.
+**Production Deployment** یعنی نسخهٔ عمومی با Cloudflare، Suga، Atlas، Tigris و Ably. **توسعهٔ محلی** یعنی اجرای دو پروژهٔ npm روی کامپیوتر خودتان برای تست. برای توسعهٔ محلی به دامنهٔ Production نیاز ندارید، ولی برای رفتار بلادرنگ به MongoDB و حساب Ably نیاز دارید.
 
 ### 7.1 پیش‌نیازها
 
@@ -575,7 +576,7 @@ flowchart TB
 - npm و Git.
 - MongoDB محلی یا Atlas.
 - کلید API سرویس Ably برای قابلیت‌های بلادرنگ.
-- اختیاری: اعتبارنامهٔ Lexoya/S3 برای آپلود، کلیدهای VAPID برای Push، LiveKit برای صدای بازی و `HF_TOKEN` برای TURN.
+- اختیاری: اعتبارنامهٔ Tigris برای آپلود، کلیدهای VAPID برای Push، LiveKit برای صدای بازی و `HF_TOKEN` برای TURN.
 
 ### 7.2 Clone و نصب
 
@@ -610,7 +611,7 @@ JWT_SECRET=<your-own-local-secret>
 ABLY_API_KEY=<your-own-ably-key>
 ```
 
-اگر می‌خواهید آپلود فایل را تست کنید، مقادیر `S3_*` را اضافه کنید. یکپارچه‌سازی‌های اختیاری از `VAPID_*`، `LIVEKIT_*` و `HF_TOKEN` استفاده می‌کنند.
+اگر می‌خواهید آپلود فایل را تست کنید، مقادیر `TIGRIS_*` را اضافه کنید. یکپارچه‌سازی‌های اختیاری از `VAPID_*`، `LIVEKIT_*` و `HF_TOKEN` استفاده می‌کنند.
 
 `frontend/.env` را فقط در صورت نیاز به تغییر پیش‌فرض‌ها بسازید:
 
@@ -660,7 +661,7 @@ npm start
 - `http://localhost:5001` را باز کنید.
 - ثبت‌نام/ورود، ساخت یا ورود به اتاق، ارسال پیام و بازکردن DM را تست کنید.
 - رسیدن رویدادهای بلادرنگ Ably را بررسی کنید.
-- اگر `S3_*` تنظیم شده، فایل آپلود کنید.
+- اگر `TIGRIS_*` تنظیم شده، فایل آپلود کنید.
 - تماس ۱:۱ را تست کنید؛ مجوز رسانهٔ مرورگر و secure context لازم است.
 - در `frontend/` دستورهای `npm run lint` و `npm run build` را اجرا کنید. مجموعه تست خودکار وجود ندارد.
 - کوکی‌ها همیشه `Secure` هستند؛ مقدار `SameSite` با `COOKIE_SAMESITE` قابل تنظیم است (پیش‌فرض `none` برای cross-origin؛ برای same-site از `lax` استفاده کنید). رفتار کوکی روی HTTP محلی ممکن است متفاوت باشد و کلاینت از Bearer token هم پشتیبانی می‌کند.
@@ -720,7 +721,7 @@ npm start
 
 - MongoDB Atlas: [ثبت‌نام Atlas](https://www.mongodb.com/cloud/atlas/register)، [مستندات Connection String](https://www.mongodb.com/docs/manual/reference/connection-string/).
 - Ably: [ساخت حساب/برنامه](https://ably.com/)، [مستندات رسمی احراز هویت توکنی](https://ably.com/docs/auth/token).
-- Lexoya S3: [کنسول S3](https://console.lexoya.com/s3). Endpoint، Region و تنظیمات Bucket را در کنسول خودتان بررسی کنید.
+- Tigris: [کنسول](https://console.storage.dev)، [مستندات](https://www.tigrisdata.com/docs/)، [سازگاری S3](https://www.tigrisdata.com/docs/sdks/s3/). Endpoint، Region، Bucket و CORS را در کنسول خودتان بررسی کنید.
 - LiveKit: [داشبورد LiveKit Cloud](https://cloud.livekit.io/)، [مستندات توکن و مجوزها](https://docs.livekit.io/frontends/reference/tokens-grants/).
 - Hugging Face: [تنظیمات Access Token](https://huggingface.co/settings/tokens).
 - endpointهای FastRTC برای اعتبارنامهٔ TURN در `backend/src/routes/turnCredentials.js` تعریف شده‌اند و با `HF_TOKEN` به‌صورت سمت سرور فراخوانی می‌شوند؛ لینک ثبت‌نام عمومی نیستند.
@@ -771,11 +772,13 @@ frontend/.env.example -> frontend/.env
 | `CORS_ORIGINS` | اختیاری | فهرست جایگزین originهای اضافی، جداشده با کاما. |
 | `FRONTEND_URL` | اختیاری | آخرین متغیر جایگزین برای تنظیم origin. originهای پیش‌فرض همچنان مجازند. |
 | `ABLY_API_KEY` | برای عملکرد بلادرنگ برنامه الزامی | کلید API سمت سرور Ably برای صدور توکن، انتشار و بررسی حضور. در [Ably](https://ably.com/) برنامه/کلید بسازید. هرگز به مرورگر ندهید. |
-| `S3_BUCKET_NAME` | برای آپلود فایل الزامی | نام Bucket/Container در سرویس سازگار با S3. |
-| `S3_ACCESS_KEY` | برای آپلود فایل الزامی | کلید دسترسی Object Storage؛ از ارائه‌دهنده دریافت کنید. |
-| `S3_SECRET_KEY` | برای آپلود فایل الزامی | راز ذخیره‌سازی؛ از ارائه‌دهنده دریافت و خصوصی نگه دارید. |
-| `S3_ENDPOINT` | برای آپلود فایل الزامی | Endpoint از [کنسول Lexoya S3](https://console.lexoya.com/s3)، بدون اسلش انتهایی. بک‌اند از path-style استفاده می‌کند و URL عمومی را از این Endpoint می‌سازد. |
-| `S3_REGION` | برای آپلود فایل الزامی | Region از کنسول Lexoya S3 (یا ارائه‌دهندهٔ سازگار انتخاب‌شده). |
+| `TIGRIS_ENDPOINT` | برای آپلود فایل الزامی | Endpoint سازگار با S3 تیگریس (`https://t3.storage.dev`)؛ بک‌اند از آن به‌عنوان endpoint کلاینت S3 استفاده می‌کند. |
+| `TIGRIS_REGION` | برای آپلود فایل الزامی | Region امضای تیگریس؛ `auto` بماند. |
+| `TIGRIS_BUCKET` | برای آپلود فایل الزامی | نام Bucket خصوصی تیگریس. |
+| `TIGRIS_ACCESS_KEY_ID` | برای آپلود فایل الزامی | Access key تیگریس (`tid_...`)؛ فقط بک‌اند. |
+| `TIGRIS_SECRET_ACCESS_KEY` | برای آپلود فایل الزامی | Secret key تیگریس (`tsec_...`)؛ فقط بک‌اند. |
+| `DBBYTE_ENDPOINT`, `DBBYTE_ACCESS_KEY_ID`, `DBBYTE_API_KEY`, `DBBYTE_BUCKET_NAME` | فقط مهاجرت/بازگشت | منبع قدیمی DBByte برای اسکریپت مهاجرت؛ تا تأیید مهاجرت حذف نشود. |
+| `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET_NAME`, `S3_REGION` | Legacy اختیاری | ارائه‌دهندهٔ قدیمی‌تر S3 فقط برای امضا/حذف URLهای پیش از DBByte. |
 | `VAPID_PUBLIC_KEY` | اختیاری؛ همراه کلید خصوصی Web Push را فعال می‌کند | با ابزار خط فرمان `web-push` تولید کنید. همین کلید عمومی را در `VITE_VAPID_PUBLIC_KEY` فرانت‌اند هم قرار دهید. |
 | `VAPID_PRIVATE_KEY` | اختیاری؛ جفت کلید عمومی | کلید امضای خصوصی VAPID که همراه کلید عمومی تولید می‌شود. فقط در بک‌اند. |
 | `VAPID_SUBJECT` | اختیاری | URI تماس VAPID (`mailto:` یا HTTPS)؛ پیش‌فرض `mailto:admin@example.com` است. در Production از نشانی تماس واقعی استفاده کنید. |
@@ -797,12 +800,12 @@ frontend/.env.example -> frontend/.env
 
 1. **MongoDB:** در [MongoDB Atlas](https://www.mongodb.com/cloud/atlas/register) حساب/Deployment بسازید، کاربر دیتابیس و دسترسی شبکهٔ بک‌اند را تنظیم کنید و رشتهٔ اتصال Node.js را از روند اتصال Deployment در `MONGODB_URI` بگذارید. برای توسعهٔ کاملاً محلی، MongoDB را محلی اجرا کنید. دسترسی و محدودیت‌های Free Tier متغیر است؛ [قیمت‌گذاری فعلی](https://www.mongodb.com/pricing) را بررسی کنید.
 2. **Ably:** در [Ably](https://ably.com/) حساب/برنامه بسازید، API key را از داشبورد کپی و در `ABLY_API_KEY` قرار دهید. برنامه از طریق API خود اعتبارنامهٔ کوتاه‌عمر می‌گیرد. کلید API را به کد مرورگر/Vite ندهید. دربارهٔ سهمیهٔ رایگان ادعایی نمی‌شود؛ جزئیات طرح جاری ارائه‌دهنده را بررسی کنید.
-3. **Lexoya S3 (یا ارائه‌دهندهٔ دیگر سازگار با S3):** [کنسول Lexoya S3](https://console.lexoya.com/s3) را باز کنید، Bucket و اعتبارنامهٔ حداقل‌دسترسی بسازید و Endpoint، Region، Bucket و کلیدها را به پنج متغیر `S3_*` نگاشت کنید. CORS باکت را برای `PUT` مرورگر از origin فرانت‌اند تنظیم کنید و دسترسی URL عمومی را فراهم کنید. ارائه‌دهندگان دیگر در صورت پشتیبانی از path-style ممکن است کار کنند.
+3. **Tigris:** [کنسول Tigris](https://console.storage.dev) را باز کنید، Bucket خصوصی و Access key با دسترسی **ReadWrite** همان Bucket بسازید و Endpoint، Region، Bucket و کلیدها را به پنج متغیر `TIGRIS_*` نگاشت کنید. CORS باکت را برای درخواست‌های امضاشدهٔ `PUT`/`GET`/`HEAD` مرورگر از origin فرانت‌اند تنظیم کنید. فایل‌های جدید خصوصی‌اند و بک‌اند پس از احراز هویت URL امضاشدهٔ کوتاه‌عمر می‌دهد. برای مهاجرت شیءهای DBByte پیش از تغییر بک‌اند، [docs/STORAGE_MIGRATION_TIGRIS.md](docs/STORAGE_MIGRATION_TIGRIS.md) را ببینید.
 4. **LiveKit (صدای بازی اختیاری):** در [LiveKit Cloud](https://cloud.livekit.io/) پروژه بسازید، API key و secret را در `LIVEKIT_API_KEY` و `LIVEKIT_API_SECRET` بگذارید و WebSocket URL را در `LIVEKIT_URL` تنظیم کنید. نبودن کلیدها صدور توکن را غیرفعال می‌کند؛ بازی بدون صدای LiveKit هم قابل اجراست. [قیمت‌گذاری جاری](https://livekit.com/pricing) را ببینید؛ سهمیه‌ای فرض نشده است.
 5. **Web Push (اختیاری):** با `npx web-push generate-vapid-keys --json` یک جفت VAPID به‌صورت محلی تولید کنید؛ مقادیر عمومی/خصوصی را در متغیرهای بک‌اند بگذارید و فقط کلید عمومی را در `VITE_VAPID_PUBLIC_KEY` قرار دهید. برای `VAPID_SUBJECT` از نشانی تماس واقعی `mailto:` یا HTTPS استفاده کنید. این روند به حساب جداگانه‌ای متعلق به BMS نیاز ندارد. Web Push به اجازهٔ مرورگر، Service Worker فعال و origin امن در استقرار نیاز دارد (مرورگرها localhost را در توسعه محیط امن محسوب می‌کنند).
 6. **اعتبارنامهٔ TURN (بهبود اختیاری):** `HF_TOKEN` یک Hugging Face access token است که در [تنظیمات Token](https://huggingface.co/settings/tokens) ساخته می‌شود. بک‌اند از endpointهای FastRTC تعریف‌شده در سورس برای اعتبارنامهٔ موقت استفاده می‌کند. بدون آن فقط Google STUN برمی‌گردد. این مخزن دسترس‌پذیری/سهمیهٔ endpointهای خارجی را تضمین نمی‌کند.
 
-یکپارچه‌سازی ارسال ایمیل یا پیکربندی ایمیل وجود ندارد. برای مسیر Production، Bucket و اعتبارنامهٔ [Lexoya S3](https://console.lexoya.com/s3) خودتان را مطابق [فصل ۶](#6-استقرار-نسخهٔ-تولیدی-خودتان) استفاده کنید.
+یکپارچه‌سازی ارسال ایمیل یا پیکربندی ایمیل وجود ندارد. برای مسیر Production، Bucket و اعتبارنامهٔ [Tigris](https://www.tigrisdata.com/) خودتان را مطابق [فصل ۶](#6-استقرار-نسخهٔ-تولیدی-خودتان) استفاده کنید.
 
 ## 13. راه‌اندازی فرانت‌اند
 
@@ -1007,7 +1010,7 @@ flowchart LR
 |---|---|---|---|
 | MongoDB (محلی یا Atlas) | دادهٔ پایدار برنامه | بله | `MONGODB_URI`؛ رشتهٔ Atlas یا URI محلی |
 | Ably | Pub/Sub و Presence بلادرنگ | برای قابلیت بلادرنگ لازم است | `ABLY_API_KEY` فقط سمت سرور |
-| Lexoya S3 (یا ارائه‌دهندهٔ سازگار دیگر) | آپلود فایل | فقط برای آپلود | پنج تنظیم `S3_*`؛ [کنسول Lexoya](https://console.lexoya.com/s3) |
+| Tigris | آپلود فایل | فقط برای آپلود | پنج تنظیم `TIGRIS_*`؛ [کنسول Tigris](https://console.storage.dev) |
 | LiveKit | صدای مکانی اختیاری بازی | خیر | سه تنظیم `LIVEKIT_*` |
 | Hugging Face و endpointهای FastRTC تعریف‌شده | دریافت اختیاری اعتبارنامهٔ موقت TURN | خیر؛ STUN جایگزین دارد | `HF_TOKEN` |
 | Web Push/VAPID | تحویل Push مرورگر | اختیاری | جفت VAPID تولیدشدهٔ محلی؛ کلید عمومی در Vite نیز قرار می‌گیرد |
@@ -1015,7 +1018,7 @@ flowchart LR
 | Suga | میزبانی پیشنهادی بک‌اند | مسیر Production پیشنهادی | [داشبورد Suga](https://dashboard.suga.app/)؛ متغیرهای محیطی بک‌اند |
 | Vercel | تنظیم rewrite اختیاری فرانت‌اند موجود در مخزن | خیر | `frontend/vercel.json` موجود؛ مقصد بک‌اند آن hard-coded است |
 
-لینک‌های میزبانی: [داشبورد Suga](https://dashboard.suga.app/)، [داشبورد Cloudflare Workers](https://dash.cloudflare.com/?to=/:account/workers-and-pages/templates)، [کنسول Lexoya S3](https://console.lexoya.com/s3)، [ثبت‌نام Vercel](https://vercel.com/signup). یکپارچه‌سازی ایمیل وجود ندارد. `@upstash/blob` وابستگی اعلام‌شده اما استفاده‌نشده است، نه سرویس خارجی فعال. پروژه یکپارچه‌سازی کاربردی Redis ندارد. محدودیت/قیمت سرویس‌ها ممکن است تغییر کند؛ به‌جای اتکا به سهمیهٔ تأییدنشده، لینک‌های ارائه‌دهنده را بررسی کنید.
+لینک‌های میزبانی: [داشبورد Suga](https://dashboard.suga.app/)، [داشبورد Cloudflare Workers](https://dash.cloudflare.com/?to=/:account/workers-and-pages/templates)، [کنسول Tigris](https://console.storage.dev)، [ثبت‌نام Vercel](https://vercel.com/signup). یکپارچه‌سازی ایمیل وجود ندارد. `@upstash/blob` وابستگی اعلام‌شده اما استفاده‌نشده است، نه سرویس خارجی فعال. پروژه یکپارچه‌سازی کاربردی Redis ندارد. محدودیت/قیمت سرویس‌ها ممکن است تغییر کند؛ به‌جای اتکا به سهمیهٔ تأییدنشده، لینک‌های ارائه‌دهنده را بررسی کنید.
 
 ## 25. عیب‌یابی
 
@@ -1023,7 +1026,7 @@ flowchart LR
 - **بلادرنگ/چت متصل نیست:** `ABLY_API_KEY` بک‌اند و دسترسی فرانت‌اند به `VITE_API_URL` و `/api/ably/auth` را بررسی کنید.
 - **کوکی ورود ذخیره نمی‌شود:** کوکی‌ها همیشه `Secure` هستند و `SameSite` برای cross-origin پیش‌فرض `none` است؛ برای same-site از `lax` استفاده کنید. سیاست مرورگر و رفتار جایگزین Bearer token را بررسی کنید. Production باید HTTPS و CORS دارای credentials درست داشته باشد.
 - **درخواست API به میزبان اشتباه می‌رود:** helperهای مستقیم از `VITE_API_URL` زمان Build استفاده می‌کنند. پیش از `npm run build` آن را تنظیم کنید؛ rewriteهای Vercel/Worker درخواست مطلق به میزبان دیگر را تغییر نمی‌دهند.
-- **آپلود ناموفق است:** هر پنج تنظیم `S3_*`، CORS برای PUT مرورگر، اعتبارنامه، endpoint/region، policy باکت و دسترسی URL عمومی را بررسی کنید.
+- **آپلود ناموفق است:** هر پنج تنظیم `TIGRIS_*`، دسترسی ReadWrite کلید روی Bucket، CORS باکت برای `PUT`/`GET`/`HEAD` مرورگر، endpoint/region و مهاجرت شیءهای DBByte در صورت 404 بودن فایل‌های قدیمی را بررسی کنید. برای تست تشخیصی `cd backend && npm run storage:verify` را اجرا کنید.
 - **تماس در شبکه‌های محدود شکست می‌خورد:** مجوز دوربین/میکروفون، HTTPS، دسترسی سرویس TURN و NAT/Firewall را بررسی کنید. STUN تنها برای همهٔ شبکه‌ها کافی نیست.
 - **صدای بازی در دسترس نیست:** هر سه تنظیم `LIVEKIT_*` و `/api/livekit/health` را بررسی کنید؛ عملکرد اصلی بازی به صدای LiveKit وابسته نیست.
 - **Push در دسترس نیست:** تطابق کلید عمومی/خصوصی VAPID، کلید عمومی فرانت‌اند، HTTPS، مجوز و ثبت Service Worker را بررسی کنید.
