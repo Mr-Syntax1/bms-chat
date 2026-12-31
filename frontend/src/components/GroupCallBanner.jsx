@@ -103,7 +103,7 @@ export default function GroupCallBanner({
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-y-0 start-0 w-24 opacity-40 blur-2xl"
-          style={{ background: isJoined ? 'radial-gradient(circle at 0% 50%, rgba(16,185,129,.55), transparent 70%)' : 'radial-gradient(circle at 0% 50%, rgba(99,102,241,.55), transparent 70%)' }}
+          style={{ background: isJoined ? 'radial-gradient(circle at 0% 50%, rgba(16,185,129,.55), transparent 70%)' : 'radial-gradient(circle at 0% 50%, rgb(var(--app-primary-rgb) / 0.55), transparent 70%)' }}
         />
 
         <div className="relative flex flex-wrap items-center gap-2 sm:gap-3">

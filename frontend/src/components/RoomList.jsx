@@ -161,14 +161,14 @@ const RoomItem = memo(function RoomItem({
         style={{ WebkitTouchCallout: 'none', WebkitUserSelect: 'none', userSelect: 'none' }}
         className={`group relative flex touch-manipulation select-none items-center gap-0.5 rounded-2xl border px-1.5 transition-colors duration-200 ${
           isActive
-            ? 'border-primary-400/30 bg-primary-500/15 shadow-[0_10px_30px_-20px_rgba(99,102,241,0.95)]'
+            ? 'room-item-active border-primary-400/30 bg-primary-500/15'
             : 'border-transparent hover:border-white/[0.07] hover:bg-white/[0.05]'
         }`}
       >
         {isActive && (
           <span
             aria-hidden="true"
-            className="absolute inset-y-2.5 right-0 w-1 rounded-l-full bg-primary-400 shadow-[0_0_12px_rgba(129,140,248,0.9)]"
+            className="room-item-active-bar absolute inset-y-2.5 right-0 w-1 rounded-l-full bg-primary-400"
           />
         )}
 
@@ -538,11 +538,6 @@ export default function RoomList({
     onClose?.();
   }, [onOpenDM, clearSearch, onClose]);
 
-  const openCreateForm = useCallback(() => {
-    setShowCreate(true);
-    setError('');
-  }, []);
-
   const toggleCreateForm = useCallback(() => {
     setShowCreate((prev) => !prev);
     setError('');
@@ -689,12 +684,11 @@ export default function RoomList({
     else handleLeave(currentRoom);
   }, [currentRoom, isCurrentRoomCreator, handleDelete, handleLeave]);
 
-  const onlineCount = onlineUsers.length;
   const hasRooms = displayRooms.length > 0;
   const showSearchEmpty = showSearch && !searching && !hasSearchResults && !hasUserResults && !searchError;
 
   return (
-    <div dir="rtl" className="relative flex h-full min-h-0 flex-col overflow-hidden bg-surface-950/45">
+    <div dir="rtl" className="relative flex h-full min-h-0 flex-col overflow-hidden bg-transparent">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 h-36 bg-linear-to-b from-primary-500/10 via-transparent to-transparent"
@@ -1004,7 +998,7 @@ export default function RoomList({
       </div>
 
       {(canManageInvite || (currentRoom && !currentRoomIsDm)) && (
-        <footer className="relative z-10 shrink-0 space-y-2 border-t border-white/[0.08] bg-surface-950/55 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
+        <footer className="relative z-10 shrink-0 space-y-2 border-t border-white/[0.08] bg-surface-950/30 backdrop-blur-md px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
           {canManageInvite && (
             <button
               type="button"

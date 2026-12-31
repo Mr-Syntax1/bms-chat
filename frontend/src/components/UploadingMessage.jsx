@@ -238,7 +238,7 @@ function MediaPreview({ task }) {
           className="absolute inset-0 h-full w-full object-cover"
         />
       ) : (
-        <span className="absolute inset-0 grid place-items-center bg-[radial-gradient(70%_60%_at_24%_24%,rgba(99,102,241,0.32),transparent_62%),radial-gradient(60%_55%_at_82%_78%,rgba(217,70,239,0.2),transparent_60%),linear-gradient(145deg,#0c0d16,#1a1530)]">
+        <span className="chat-media-fallback absolute inset-0 grid place-items-center">
           <span className="msg-skeleton-shimmer block h-full w-full opacity-40" />
         </span>
       )}
@@ -323,7 +323,7 @@ export default function UploadingMessage({ task }) {
     <div className="message-row animate-message-appear" dir="ltr">
       <div className="flex justify-end mr-1">
         <div className="flex max-w-[85%] flex-col items-end sm:max-w-[75%]">
-          <div className="relative max-w-full overflow-hidden rounded-2xl rounded-tr-sm bg-linear-to-br from-primary-600 to-primary-700 px-4 py-2.5 text-sm text-white shadow-lg">
+          <div className="chat-bubble chat-bubble-mine relative max-w-full overflow-hidden rounded-[20px] rounded-tr-md px-4 py-2.5 text-sm text-white">
             {task.kind === 'image' && <MediaPreview task={task} />}
             {task.kind === 'video' && <MediaPreview task={task} />}
             {task.kind === 'voice' && <VoicePreview task={task} />}

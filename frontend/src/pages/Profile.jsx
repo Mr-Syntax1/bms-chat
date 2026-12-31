@@ -95,7 +95,7 @@ function IconButton({ icon, label, onClick, className = '' }) {
       aria-label={label}
       title={label}
       className={`grid place-items-center w-10 h-10 sm:w-9 sm:h-9 rounded-full cursor-pointer transition-all
-                  bg-[#0d0d10]/85 text-white/85 ring-1 ring-white/10
+                  bg-surface-900/85 text-white/85 ring-1 ring-white/10
                   hover:bg-[#17171b] hover:text-white active:scale-95
                   focus-visible:outline-2 focus-visible:outline-primary-400 ${className}`}
     >
@@ -141,10 +141,10 @@ function ProfileSkeleton() {
         <div className="h-6 w-40 rounded-lg bg-[#141418]" />
         <div className="h-4 w-28 rounded-lg bg-[#121215]" />
         <div className="flex flex-col sm:flex-row gap-3 pt-2">
-          <div className="h-16 flex-1 rounded-xl bg-[#111114]" />
-          <div className="h-16 flex-1 rounded-xl bg-[#111114]" />
+          <div className="h-16 flex-1 rounded-xl bg-surface-900" />
+          <div className="h-16 flex-1 rounded-xl bg-surface-900" />
         </div>
-        <div className="h-28 rounded-xl bg-[#111114]" />
+        <div className="h-28 rounded-xl bg-surface-900" />
       </div>
     </div>
   );
@@ -332,7 +332,7 @@ export default function Profile({ onClose, currentUser }) {
           />
 
           {/* bottom fade */}
-          <div className="absolute inset-x-0 bottom-0 h-12 bg-linear-to-t from-[#0a0c14] to-transparent pointer-events-none" />
+          <div className="absolute inset-x-0 bottom-0 h-12 bg-linear-to-t from-surface-950 to-transparent pointer-events-none" />
 
           {/* floating actions */}
           <div className="absolute top-3 inset-x-3 sm:top-4 sm:inset-x-4 flex items-center justify-between z-20">

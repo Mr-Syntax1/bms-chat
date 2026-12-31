@@ -8,14 +8,14 @@ export default function TypingIndicator({ users }) {
       : `${users.length} نفر در حال تایپ...`;
 
   return (
-    <div className="px-4 py-2 animate-slide-up">
-      <div className="flex items-center gap-2 text-xs text-surface-400">
-        <div className="flex gap-1">
-          <span className="w-2 h-2 bg-primary-500 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} aria-hidden="true" />
-          <span className="w-2 h-2 bg-primary-500 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} aria-hidden="true" />
-          <span className="w-2 h-2 bg-primary-500 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} aria-hidden="true" />
-        </div>
-        <span className="font-medium">{text}</span>
+    <div className="px-4 py-1.5 animate-slide-up sm:px-6">
+      <div className="chat-typing-pill inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[11px] font-medium text-surface-300">
+        <span className="flex items-center gap-1" aria-hidden="true">
+          <span className="h-1.5 w-1.5 rounded-full bg-primary-400 animate-bounce" style={{ animationDelay: '0ms' }} />
+          <span className="h-1.5 w-1.5 rounded-full bg-primary-400 animate-bounce" style={{ animationDelay: '150ms' }} />
+          <span className="h-1.5 w-1.5 rounded-full bg-primary-400 animate-bounce" style={{ animationDelay: '300ms' }} />
+        </span>
+        <span dir="auto">{text}</span>
       </div>
     </div>
   );

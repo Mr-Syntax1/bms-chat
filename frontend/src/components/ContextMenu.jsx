@@ -121,7 +121,7 @@ export default function ContextMenu({
       <div
         ref={panelRef}
         className={`
-          bg-surface-800/95 backdrop-blur-md rounded-xl border border-white/10 shadow-2xl p-1 min-w-[180px]
+          chat-context-menu backdrop-blur-xl rounded-2xl border shadow-2xl p-1.5 min-w-[190px]
           context-menu-animating
           transition-all duration-200 ease-out origin-top
           ${isVisible ? 'opacity-100 scale-100 translate-y-0' : 'opacity-0 scale-95 -translate-y-2'}
@@ -130,7 +130,7 @@ export default function ContextMenu({
       >
         {/* بخش ایموجی‌ها — div مستقل با گوشه‌های گرد */}
         {reactionItems.length > 0 && (
-          <div className="rounded-lg bg-surface-900/40 border border-white/5 p-1">
+          <div className="rounded-xl bg-white/[0.035] border border-white/[0.06] p-1">
             {reactionItems.map((item, index) => {
               const pickerKey = `reactions-${index}`;
               const pickerOpen = openPickerFor === pickerKey;
@@ -155,7 +155,7 @@ export default function ContextMenu({
                     {Array.isArray(item.moreEmojis) && item.moreEmojis.length > 0 && (
                       <button
                         onClick={() => setOpenPickerFor((prev) => (prev === pickerKey ? null : pickerKey))}
-                        className={`text-lg leading-none w-8 h-8 grid place-items-center rounded-lg transition-all cursor-pointer active:scale-90 ${pickerOpen ? 'bg-surface-700 text-white' : 'text-surface-300 hover:bg-white/10'
+                        className={`text-lg leading-none w-8 h-8 grid place-items-center rounded-lg transition-all cursor-pointer active:scale-90 ${pickerOpen ? 'bg-primary-500/20 text-primary-100' : 'text-surface-300 hover:bg-white/10'
                           }`}
                         role="menuitem"
                         tabIndex={-1}

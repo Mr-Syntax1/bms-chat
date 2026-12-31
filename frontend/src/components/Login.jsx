@@ -361,7 +361,7 @@ export default function Login({ onAuth }) {
         className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] sm:w-[820px] sm:h-[820px] md:w-[1000px] md:h-[1000px] lg:w-[1200px] lg:h-[1200px] max-w-none pointer-events-none transition-all duration-700"
         style={{
           background:
-            'radial-gradient(closest-side, rgba(99,102,241,0.20), rgba(168,85,247,0.08) 55%, transparent)',
+            'radial-gradient(closest-side, rgb(var(--app-primary-rgb) / 0.20), rgb(var(--app-accent-rgb) / 0.10) 55%, transparent)',
         }}
         aria-hidden="true"
       />

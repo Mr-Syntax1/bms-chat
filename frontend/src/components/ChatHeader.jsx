@@ -54,7 +54,7 @@ export default function ChatHeader({
   };
 
   return (
-    <header className="glass-panel-strong border-b border-white/10 px-3 sm:px-4 py-2 sm:py-2.5 lg:py-3 flex items-center justify-between gap-1.5 sm:gap-2 lg:gap-3 animate-slide-down sticky top-0 z-30 w-full min-h-[52px] sm:min-h-[56px] lg:min-h-[60px] shrink-0">
+    <header className="chat-header glass-panel-strong border-b border-white/10 px-3 sm:px-4 py-2 sm:py-2.5 lg:py-3 flex items-center justify-between gap-1.5 sm:gap-2 lg:gap-3 animate-slide-down sticky top-0 z-30 w-full min-h-[52px] sm:min-h-[56px] lg:min-h-[60px] shrink-0">
 
       {/* سمت چپ: اطلاعات اتاق */}
       <div className="flex items-center gap-1.5 sm:gap-2 lg:gap-3 min-w-0 flex-1">
@@ -62,7 +62,7 @@ export default function ChatHeader({
         <button
           type="button"
           onClick={onGoHome}
-          className="group ms-1 sm:ms-0 relative p-1.5 sm:p-2 rounded-lg sm:rounded-xl bg-surface-900 ring-2 ring-primary-500/50 shadow-[0_0_20px_-4px] shadow-primary-500/60 hover:ring-primary-600 hover:shadow-primary-400/80 transition-all duration-200 cursor-pointer shrink-0"
+          className="group ms-1 sm:ms-0 relative p-1.5 sm:p-2 rounded-lg sm:rounded-xl bg-surface-900/80 ring-2 ring-primary-500/50 shadow-[0_0_20px_-4px] shadow-primary-500/60 hover:ring-primary-400 hover:shadow-primary-400/80 transition-all duration-200 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-4"
         >
           <img
             className="w-7 h-7 sm:w-9 sm:h-9 rounded-md sm:rounded-lg object-contain drop-shadow"

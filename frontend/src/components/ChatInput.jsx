@@ -360,7 +360,7 @@ export default function ChatInput({ onSend, onTyping, room = null }) {
       onDragLeave={onDragLeave}
       onDrop={onDrop}
       dir="rtl"
-      className="relative w-full px-2 sm:px-4 lg:px-6 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-linear-to-t from-surface-950 via-surface-950/80 to-surface-950/40 border-t border-white/[0.08] flex-shrink-0"
+      className="chat-composer relative w-full px-2 pt-3 sm:px-4 lg:px-6 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:pb-[max(1rem,env(safe-area-inset-bottom))] flex-shrink-0"
 
     >
       <style>{`
@@ -408,7 +408,7 @@ export default function ChatInput({ onSend, onTyping, room = null }) {
             <div className="w-full bg-surface-900 border border-white/10 shadow-2xl shadow-black/50
                     rounded-2xl flex flex-col overflow-hidden
                     max-h-[50vh] sm:max-h-[420px]
-                    pb-[env(safe-area-inset-bottom)] sm:pb-0">
+                    pb-[env(safe-area-inset-bottom)] sm:pb-0 chat-emoji-panel">
 
               {/* هندل موبایل (برای حس کشیدن از پایین در موبایل، اختیاری است) */}
               <div className="sm:hidden flex justify-center pt-2.5 pb-1 shrink-0">
@@ -469,10 +469,7 @@ export default function ChatInput({ onSend, onTyping, room = null }) {
           </div>
         ) : (
           <div
-            className={`relative flex items-end gap-1 sm:gap-2 rounded-2xl sm:rounded-3xl border p-1.5 sm:p-2 transition-all duration-300 w-full
-              ${isFocused
-                ? 'border-primary-500/40 bg-surface-900 shadow-[0_0_0_4px_rgba(99,102,241,0.08)]'
-                : 'border-white/10 bg-surface-900/85 hover:bg-surface-900 hover:border-white/20'}`}
+            className={`chat-input-shell relative flex w-full items-end gap-1 rounded-[26px] p-1.5 transition-all duration-300 sm:gap-2 sm:p-2 ${isFocused ? 'is-focused' : ''}`}
           >
             <IconButton label="ارسال فایل" onClick={() => fileInputRef.current?.click()}>
               <Icon d={ICONS.clip} />

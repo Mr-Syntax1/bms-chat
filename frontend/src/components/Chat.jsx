@@ -466,7 +466,7 @@ export default function Chat({ chat, user, onLogout }) {
         )}
 
         {/* بخش اصلی چت */}
-        <main className="flex-1 flex flex-col min-w-0 min-h-0 relative bg-surface-950/30">
+        <main className="flex-1 flex flex-col min-w-0 min-h-0 relative bg-transparent">
           {/* 🔑 قانون ۴: کانتینر داخلی باید flex-col و min-h-0 باشد تا فرزندانش درست رفتار کنند */}
           <div className="flex-1 flex flex-col min-h-0 transition-opacity duration-200 opacity-100">
             {currentRoom ? (

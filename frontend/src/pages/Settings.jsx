@@ -114,7 +114,7 @@ function IconButton({ icon, label, onClick, className = '' }) {
             aria-label={label}
             title={label}
             className={`grid place-items-center w-10 h-10 sm:w-9 sm:h-9 rounded-full cursor-pointer transition-all
-                  bg-[#0d0d10]/85 text-white/85 ring-1 ring-white/10
+                  bg-surface-900/85 text-white/85 ring-1 ring-white/10
                   hover:bg-[#17171b] hover:text-white active:scale-95
                   focus-visible:outline-2 focus-visible:outline-primary-400 ${className}`}
         >
@@ -290,7 +290,7 @@ function Modal({ open, onClose, title, description, icon = 'warning', tone = 'da
     return (
         <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-label={title}>
             <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-            <div className="relative w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl bg-[#111114] ring-1 ring-white/[0.08] shadow-2xl
+            <div className="relative w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl bg-surface-900 ring-1 ring-white/[0.08] shadow-2xl
                       p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] animate-slide-up">
                 <div className="sm:hidden mx-auto mb-4 h-1.5 w-10 rounded-full bg-white/20" />
                 <div className="flex items-start gap-3 mb-4">
@@ -774,10 +774,10 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
                                 'url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27120%27 height=%27120%27%3E%3Cfilter id=%27n%27%3E%3CfeTurbulence baseFrequency=%27.9%27 numOctaves=%272%27/%3E%3C/filter%3E%3Crect width=%27100%25%27 height=%27100%25%27 filter=%27url(%23n)%27/%3E%3C/svg%3E")',
                         }}
                     />
-                    <div className="absolute inset-x-0 bottom-0 h-12 bg-linear-to-t from-[#0a0c14] to-transparent pointer-events-none" />
+                    <div className="absolute inset-x-0 bottom-0 h-12 bg-linear-to-t from-surface-950 to-transparent pointer-events-none" />
 
                     <div className="absolute top-3 inset-x-3 sm:top-4 sm:inset-x-4 flex items-center justify-between z-20">
-                        <h1 className="text-sm font-bold text-white/90 px-3 py-1.5 rounded-full bg-[#0d0d10]/80 ring-1 ring-white/10">
+                        <h1 className="text-sm font-bold text-white/90 px-3 py-1.5 rounded-full bg-surface-900/80 ring-1 ring-white/10">
                             تنظیمات
                         </h1>
 
@@ -800,7 +800,7 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
                     <div className="relative z-10 px-4 sm:px-6">
                         <div className="flex items-end gap-3 sm:gap-4 -mt-14 sm:-mt-16">
                             <div className="relative shrink-0">
-                                    <div className="rounded-full p-[3px] bg-[#0a0c14]">
+                                    <div className="rounded-full p-[3px] bg-surface-950">
                                         <AvatarWithPreview
                                             username={user.username}
                                             avatarIndex={user.avatarIndex}
@@ -882,7 +882,7 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
                             <div className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-lg surface-control p-3">
                                 <div className="flex items-center gap-3 min-w-0 flex-1">
                                     <div className="relative shrink-0">              
-                                            <div className="rounded-full p-[2px] bg-[#0a0c14]">
+                                            <div className="rounded-full p-[2px] bg-surface-950">
                                                 <AvatarWithPreview
                                                     username={user.username}
                                                     avatarIndex={selectedAvatar}
@@ -1030,7 +1030,7 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
                                                     <span className={`flex items-center justify-between gap-1.5 px-2.5 py-2 border-t transition-colors ${
                                                         selected
                                                             ? 'bg-primary-500/10 border-primary-500/25'
-                                                            : 'bg-[#0f0f12] border-white/[0.06]'
+                                                            : 'bg-surface-900 border-white/[0.06]'
                                                     }`}>
                                                         <span className={`truncate text-[11px] font-medium ${selected ? 'text-primary-100' : 'text-surface-200'}`}>{g.name}</span>
                                                         <span
@@ -1090,7 +1090,7 @@ export default function Settings({ currentUser, onLogout, onUserUpdate }) {
                                                     <span className={`flex items-center justify-between gap-1.5 px-2.5 py-2 border-t transition-colors ${
                                                         selected
                                                             ? 'bg-primary-500/10 border-primary-500/25'
-                                                            : 'bg-[#0f0f12] border-white/[0.06]'
+                                                            : 'bg-surface-900 border-white/[0.06]'
                                                     }`}>
                                                         <span className={`truncate text-[11px] font-medium ${selected ? 'text-primary-100' : 'text-surface-200'}`}>{p.name}</span>
                                                         <span

@@ -88,10 +88,15 @@ function findRowIndexForOffset(offsets, offset) {
 // کامپوننت جداکننده تاریخ (مشابه پیام سیستم)
 function DateSeparator({ label }) {
   return (
-    <div className="flex justify-center py-4 animate-fade-in">
-      <span className="px-4 py-1.5 rounded-full text-xs font-medium bg-surface-800/80 text-surface-400 border border-surface-700/50 shadow-sm backdrop-blur-sm whitespace-nowrap">
+    <div className="flex items-center justify-center gap-3 py-3.5 animate-fade-in">
+      <span className="h-px w-12 bg-linear-to-r from-transparent to-primary-400/35 sm:w-20" aria-hidden="true" />
+      <span className="chat-date-separator inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[11px] font-semibold">
+        <svg className="h-3.5 w-3.5 opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.9} d="M8 3v3m8-3v3M4 8h16M5 6h14a1 1 0 011 1v13a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1z" />
+        </svg>
         {label}
       </span>
+      <span className="h-px w-12 bg-linear-to-l from-transparent to-primary-400/35 sm:w-20" aria-hidden="true" />
     </div>
   );
 }
@@ -103,24 +108,26 @@ function UnreadDivider({ count }) {
   return (
     <div
       data-unread-divider="true"
-      className="flex items-center justify-center gap-2 py-4 animate-fade-in"
+      className="flex items-center justify-center gap-3 py-4 animate-fade-in"
       role="status"
       aria-live="polite"
     >
-      <span className="h-px flex-1 max-w-28 bg-primary-400/35" aria-hidden="true" />
-      <span className="rounded-full border border-primary-400/30 bg-primary-500/10 px-3 py-1 text-[11px] font-semibold text-primary-200 shadow-sm whitespace-nowrap">
+      <span className="h-px max-w-32 flex-1 bg-linear-to-r from-transparent to-primary-400/55" aria-hidden="true" />
+      <span className="chat-unread-badge inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-[11px] font-semibold">
+        <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M19 14l-7 7m0 0l-7-7m7 7V3" />
+        </svg>
         {label}
       </span>
-      <span className="h-px flex-1 max-w-28 bg-primary-400/35" aria-hidden="true" />
+      <span className="h-px max-w-32 flex-1 bg-linear-to-l from-transparent to-primary-400/55" aria-hidden="true" />
     </div>
   );
 }
 
-// نشانگر بارگذاری پیام‌های قدیمی‌تر — سبک و هماهنگ با هویت بصری BMS
 function OlderMessagesLoader({ label = 'در حال بارگذاری پیام‌های قدیمی‌تر' }) {
   return (
     <div className="flex items-center justify-center py-2 animate-fade-in" role="status" aria-live="polite">
-      <span className="inline-flex items-center gap-2 rounded-full border border-white/[0.06] bg-[#111114]/90 px-3 py-1.5 text-[11px] font-medium text-surface-400 shadow-sm">
+      <span className="chat-info-pill inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[11px] font-medium">
         <span className="msg-loading-dots" aria-hidden="true">
           <span />
           <span />
@@ -374,6 +381,7 @@ export default function MessageList({
     let prevDayTime = null;
     let currentDateLabel = 'امروز';
     let prevMsg = null;
+    let lastMessageRowIndex = -1;
 
     for (let i = 0; i < messages.length; i += 1) {
       const msg = messages[i];
@@ -395,6 +403,7 @@ export default function MessageList({
           dateLabel: currentDateLabel,
         });
         prevDayTime = dayTime;
+        prevMsg = null;
       }
 
       if (activeUnread && !unreadDismissed && String(msg.id ?? msg._id) === String(activeUnread.firstUnreadId)) {
@@ -413,6 +422,10 @@ export default function MessageList({
           : prevMsg.sender === msg.sender
       );
 
+      if (lastMessageRowIndex !== -1 && !sameSender) {
+        result[lastMessageRowIndex].isGroupEnd = true;
+      }
+
       const rowKey = msg.id ?? msg._id ?? `idx-${i}`;
       result.push({
         type: 'message',
@@ -420,9 +433,15 @@ export default function MessageList({
         key: rowKey,
         msg,
         dateLabel: currentDateLabel,
-        showHeader: !prevMsg || !sameSender,
+        showHeader: !sameSender,
+        isGroupEnd: false,
       });
+      lastMessageRowIndex = result.length - 1;
       prevMsg = msg;
+    }
+
+    if (lastMessageRowIndex !== -1) {
+      result[lastMessageRowIndex].isGroupEnd = true;
     }
 
     return result;
@@ -734,7 +753,7 @@ export default function MessageList({
           ? 'opacity-100 -translate-y-0'
           : 'opacity-0 -translate-y-2'}`}>
 
-        <div className="px-4 py-1.5 rounded-full bg-surface-800/90 backdrop-blur-md border border-white/10 shadow-lg text-xs font-medium text-surface-200 whitespace-nowrap">
+        <div className="chat-date-separator px-4 py-1.5 text-[11px] font-semibold whitespace-nowrap">
           {floatingDate}
         </div>
       </div>
@@ -742,7 +761,9 @@ export default function MessageList({
       <div
         ref={containerRef}
         onScroll={handleScroll}
-        className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 sm:p-4 bg-surface-900/30 scrollbar-thin lg:px-8 xl:px-12"
+        role="log"
+        aria-label="پیام‌های گفتگو"
+        className="chat-canvas flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 py-2 scrollbar-thin sm:px-5 lg:px-8 xl:px-12"
         style={{ WebkitOverflowScrolling: 'touch' }}
       >
         {loadingMessages && messages.length === 0 && (
@@ -762,9 +783,9 @@ export default function MessageList({
                   onClick={() => {
                     if (!loadLockRef.current) maybeLoadOlder();
                   }}
-                  className="inline-flex items-center gap-2 rounded-full border border-red-500/20 bg-red-500/10 px-3 py-1.5 text-[11px] text-red-200 hover:bg-red-500/15 transition-colors cursor-pointer"
+                  className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-red-400/25 bg-red-500/10 px-3.5 py-1.5 text-[11px] font-medium text-red-200 backdrop-blur-md transition-colors duration-200 hover:bg-red-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400/70"
                 >
-                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h5M20 20v-5h-5M5.6 9A8 8 0 0119 12M18.4 15A8 8 0 015 12" />
                   </svg>
                   بارگذاری ناموفق بود — تلاش دوباره
@@ -772,7 +793,7 @@ export default function MessageList({
               </div>
             ) : !hasMore ? (
               <div className="flex items-center justify-center py-2">
-                <span className="rounded-full border border-white/[0.05] bg-white/[0.02] px-3 py-1 text-[10px] text-surface-500">
+                <span className="chat-info-pill rounded-full px-3 py-1 text-[10px] font-medium">
                   ابتدای گفتگو
                 </span>
               </div>
@@ -783,17 +804,19 @@ export default function MessageList({
         )}
 
         {!loadingMessages && rows.length === 0 && (
-          <div className="flex flex-col items-center justify-center h-full py-12 text-center animate-fade-in">
-            <div className="relative w-20 h-20 rounded-2xl bg-linear-to-br from-primary-500/20 to-accent-500/20 flex items-center justify-center mb-6 animate-pulse-soft">
-              <div className="absolute inset-0 rounded-2xl bg-linear-to-br from-primary-500/30 to-accent-500/30 blur-xl -z-10" />
-              <svg className="w-10 h-10 text-primary-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+          <div className="flex h-full flex-col items-center justify-center py-12 text-center animate-fade-in">
+            <div className="chat-empty-icon relative mb-5 grid h-20 w-20 place-items-center rounded-[28px]">
+              <svg className="relative h-9 w-9 text-primary-200" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.6} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
               </svg>
             </div>
-            <h3 className="text-lg font-semibold text-surface-50 mb-1">هنوز پیامی نیست</h3>
-            <p className="text-surface-400 text-sm">اولین کسی باشید که پیام میفرستد!</p>
-            <div className="mt-6 flex items-center gap-2 text-xs text-surface-500">
-              <span className="px-3 py-1.5 rounded-full bg-surface-800/50 border border-white/5">Enter برای ارسال</span>
+            <h3 className="text-lg font-bold text-surface-50">هنوز پیامی نیست</h3>
+            <p className="mt-1 max-w-xs text-sm leading-6 text-surface-400">اولین کسی باشید که پیام می‌فرستد و گفتگو را شروع می‌کند.</p>
+            <div className="mt-5 flex items-center gap-2 text-[11px] text-surface-400">
+              <span className="chat-info-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1.5">
+                <kbd className="rounded-md bg-white/10 px-1.5 py-0.5 font-sans text-[10px] text-surface-200">Enter</kbd>
+                برای ارسال
+              </span>
             </div>
           </div>
         )}
@@ -822,7 +845,7 @@ export default function MessageList({
                 <div
                   key={row.key}
                   data-row-key={row.key}
-                  className="message-row pb-3"
+                  className="message-row pb-2.5"
                   data-message-date={row.dateLabel}
                   data-flash-id={row.id}
                 >
@@ -831,6 +854,7 @@ export default function MessageList({
                     currentUserId={currentUserId}
                     isMine={isMineMessage(msg)}
                     showHeader={row.showHeader}
+                    isGroupEnd={row.isGroupEnd}
                     onDeleteMessage={onDeleteMessage}
                     onEditMessage={onEditMessage}
                     onOpenContextMenu={openContextMenu}
@@ -859,10 +883,10 @@ export default function MessageList({
             if (!moved) scrollToBottom(true);
             if (unreadKey) setDismissedUnreadKey(unreadKey);
           }}
-          className="absolute bottom-6 left-1/2 -translate-x-1/2 z-10 inline-flex items-center gap-2 rounded-full bg-linear-to-r from-primary-600 to-primary-700 px-4 py-2.5 text-xs font-bold text-white shadow-xl shadow-primary-950/40 ring-1 ring-white/15 transition-all duration-200 hover:brightness-110 active:scale-95 cursor-pointer animate-fade-in"
+          className="chat-unread-btn absolute bottom-6 left-1/2 z-10 inline-flex min-h-11 -translate-x-1/2 cursor-pointer items-center gap-2 rounded-full px-4 py-2.5 text-xs font-bold text-white shadow-xl transition-all duration-200 hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 active:scale-95 animate-fade-in"
           aria-label={`رفتن به پیام‌های ناخوانده (${activeUnread.count})`}
         >
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+          <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M19 14l-7 7m0 0l-7-7m7 7V3" />
           </svg>
           <span>{activeUnread.count.toLocaleString('fa-IR')} پیام ناخوانده</span>
@@ -875,13 +899,14 @@ export default function MessageList({
             scrollToBottom();
             setShowScrollButton(false);
           }}
-          className="go-to-latest-btn absolute bottom-6 left-1/2 -translate-x-1/2 z-10 btn-primary rounded-full p-3 shadow-xl animate-bounce-soft cursor-pointer transition-all duration-200 hover:shadow-primary-500/50 active:scale-95"
+          className="go-to-latest-btn chat-scroll-btn absolute bottom-6 left-1/2 z-10 grid h-12 w-12 -translate-x-1/2 cursor-pointer place-items-center rounded-full text-white shadow-xl transition-all duration-200 hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 active:scale-95 animate-bounce-soft"
           onAnimationStart={animateWillChange}
           onAnimationEnd={clearWillChange}
           aria-label="اسکرول به پایین"
+          title="اسکرول به پایین"
         >
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 14l-7 7m0 0l-7-7m7 7V3" />
+          <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M19 14l-7 7m0 0l-7-7m7 7V3" />
           </svg>
         </button>
       )}
