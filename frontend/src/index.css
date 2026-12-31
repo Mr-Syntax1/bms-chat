@@ -2352,6 +2352,7 @@ body::before {
 }
 
 .chat-canvas {
+  background-color: color-mix(in srgb, var(--color-surface-900) 30%, transparent);
   background-image:
     radial-gradient(65% 42% at 50% 0%, rgb(var(--app-primary-rgb) / 0.08), transparent 72%),
     radial-gradient(55% 38% at 100% 100%, rgb(var(--app-accent-rgb) / 0.05), transparent 72%);

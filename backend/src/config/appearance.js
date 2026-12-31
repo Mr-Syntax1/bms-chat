@@ -9,6 +9,11 @@ export const GRADIENT_PRESET_IDS = [
   'northern-lights',
   'warm-cocoa',
   'arctic-mist',
+  'discord-blurple',
+  'discord-nitro',
+  'discord-oled',
+  'discord-cobalt',
+  'discord-aurora',
 ];
 
 export const PATTERN_PRESET_IDS = [
@@ -22,6 +27,7 @@ export const PATTERN_PRESET_IDS = [
   'space',
   'geometry',
   'everyday',
+  'halloween',
 ];
 
 export const DEFAULT_APPEARANCE = {

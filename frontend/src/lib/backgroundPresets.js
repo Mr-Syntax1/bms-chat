@@ -653,27 +653,27 @@ const PATTERN_DEFINITIONS = [
     tileSize: 300,
     svg: svgWrap(`
       <g ${STROKE}>
-        <g transform="translate(22 18) scale(0.95) rotate(-8)">
+        <g transform="translate(16 10) rotate(-18) scale(1.02)">
           <path d="M24 10C16 10 8 15 8 26C8 37 16 42 24 42C32 42 40 37 40 26C40 15 32 10 24 10Z"/>
           <path d="M15 13C11 20 11 32 15 39M33 13C37 20 37 32 33 39"/>
           <path d="M21.5 10.5C22 7 23 5 25 4L28 5C27 7 27 9 27 10.5"/>
           <path d="M14 24L18 18L21 24ZM27 24L30 18L34 24ZM24 27L22 30H26Z"/>
           <path d="M13 31L17 35L19 31L22 36L24 32L26 36L29 31L31 35L35 31"/>
         </g>
-        <g transform="translate(118 16) scale(0.95)">
+        <g transform="translate(104 2) rotate(14) scale(0.92)">
           <path d="M10 40V22C10 13 16 7 24 7C32 7 38 13 38 22V40L33 36L28.5 40L24 36L19.5 40L15 36Z"/>
           <path d="M10 26C6 26 4 22 5 19M38 26C42 26 44 22 43 19"/>
           <circle cx="19" cy="21" r="2.3" fill="#fff" stroke="none"/>
           <circle cx="29" cy="21" r="2.3" fill="#fff" stroke="none"/>
           <ellipse cx="24" cy="29" rx="3" ry="4"/>
         </g>
-        <g transform="translate(208 18) scale(0.92) rotate(10)">
+        <g transform="translate(202 24) rotate(-22) scale(1.05)">
           <path d="M5 37C5 34 14 32 24 32C34 32 43 34 43 37C43 40 34 42 24 42C14 42 5 40 5 37Z"/>
           <path d="M16 33L21 15C22 11 25 9 31 9C29 12 30 15 32 18L33 33"/>
           <path d="M16.5 29C21 30.5 28 30.5 32.5 29"/>
           <rect x="22" y="26" width="5" height="5.5" rx="1"/>
         </g>
-        <g transform="translate(48 108) scale(0.95) rotate(6)">
+        <g transform="translate(36 82) rotate(-14) scale(1.18)">
           <path d="M27 25C30 17 37 13 45 15C43 18 44 21 42 24C40 22 37 23 36 27C34 25 31 26 28 30"/>
           <g transform="translate(48 0) scale(-1 1)">
             <path d="M27 25C30 17 37 13 45 15C43 18 44 21 42 24C40 22 37 23 36 27C34 25 31 26 28 30"/>
@@ -683,13 +683,13 @@ const PATTERN_DEFINITIONS = [
           <circle cx="22.8" cy="22" r=".9" fill="#fff" stroke="none"/>
           <circle cx="25.2" cy="22" r=".9" fill="#fff" stroke="none"/>
         </g>
-        <g transform="translate(150 104) scale(1) rotate(-6)">
+        <g transform="translate(148 78) rotate(18) scale(0.95)">
           <path d="M12 22C12 13 17 8 24 8C31 8 36 13 36 22C36 26 34 28 32 30V35C32 36 31 37 30 37H18C17 37 16 36 16 35V30C14 28 12 26 12 22Z"/>
           <circle cx="19" cy="22" r="3.2"/>
           <circle cx="29" cy="22" r="3.2"/>
           <path d="M24 27L22.5 30H25.5ZM20 37V33M24 37V33M28 37V33"/>
         </g>
-        <g transform="translate(224 104) scale(0.9) rotate(10)">
+        <g transform="translate(232 94) rotate(-11) scale(0.98)">
           <path d="M24 1V15"/>
           <circle cx="24" cy="19" r="4"/>
           <ellipse cx="24" cy="31" rx="7" ry="9"/>
@@ -699,13 +699,11 @@ const PATTERN_DEFINITIONS = [
           </g>
           <path d="M24 26L22 31L24 36L26 31Z"/>
         </g>
-        <g transform="translate(28 182) scale(0.95) rotate(-12)">
-          <ellipse cx="24" cy="24" rx="9" ry="7.5"/>
-          <path d="M15.3 21.5L5 16V32L15.3 26.5"/>
-          <path d="M32.7 21.5L43 16V32L32.7 26.5"/>
-          <path d="M19.5 17.5C22 22 22 26 19.5 30.5M28.5 17.5C26 22 26 26 28.5 30.5"/>
+        <g transform="translate(18 122) rotate(24) scale(1.12)">
+          <path d="M30 8C20 8 12 16 12 25C12 34 20 42 30 41C24 37 20 32 20 25C20 18 24 12 30 8Z"/>
+          <path d="M37 8V16M33 12H41M40 28V34M37 31H43"/>
         </g>
-        <g transform="translate(100 180) scale(0.95) rotate(4)">
+        <g transform="translate(76 142) rotate(-7) scale(1.08)">
           <path d="M8 22C7 32 11 41 19 42H29C37 41 41 32 40 22"/>
           <ellipse cx="24" cy="22" rx="16" ry="4"/>
           <path d="M8 25C3 25 3 30 8 30M40 25C45 25 45 30 40 30M17 42L15 46M31 42L33 46"/>
@@ -714,41 +712,24 @@ const PATTERN_DEFINITIONS = [
           <circle cx="27" cy="9" r="2"/>
           <circle cx="31" cy="15" r="1.6"/>
         </g>
-        <g transform="translate(196 180) scale(0.95) rotate(-10)">
-          <path d="M30 8C20 8 12 16 12 25C12 34 20 42 30 41C24 37 20 32 20 25C20 18 24 12 30 8Z"/>
-          <path d="M37 8V16M33 12H41M40 28V34M37 31H43"/>
+        <g transform="translate(238 170) rotate(16) scale(0.98)">
+          <path d="M24 6C30 6 36 24 40 38C40 42 36 43 32 42H16C12 43 8 42 8 38C12 24 18 6 24 6Z"/>
+          <path d="M17 22C21 24 27 24 31 22M12.5 33C19 35.5 29 35.5 35.5 33"/>
         </g>
-        <g transform="translate(30 244) scale(0.82) rotate(-10)">
+        <g transform="translate(184 222) rotate(20) scale(0.9)">
           <path d="M24 5V43M5 24H43M10.6 10.6L37.4 37.4M37.4 10.6L10.6 37.4"/>
           <path d="M24 17L29 19L31 24L29 29L24 31L19 29L17 24L19 19Z"/>
           <path d="M24 11L33.2 14.8L37 24L33.2 33.2L24 37L14.8 33.2L11 24L14.8 14.8Z"/>
         </g>
-        <g transform="translate(116 244) scale(0.9) rotate(-8)">
-          <path d="M24 6C30 6 36 24 40 38C40 42 36 43 32 42H16C12 43 8 42 8 38C12 24 18 6 24 6Z"/>
-          <path d="M17 22C21 24 27 24 31 22M12.5 33C19 35.5 29 35.5 35.5 33"/>
-        </g>
-        <g transform="translate(196 240) scale(0.86) rotate(4)">
-          <path d="M12 42V19C12 11 17 7 24 7C31 7 36 11 36 19V42Z"/>
-          <path d="M6 42H42M24 16V29M19 21H29M30 11L28 16L31 19"/>
-          <path d="M15 42L16 38M18 42V39M34 42L33 38"/>
-        </g>
-        <path d="M0 -4C.6 -1.2 1.2 -.6 4 0C1.2 .6 .6 1.2 0 4C-.6 1.2 -1.2 .6 -4 0C-1.2 -.6 -.6 -1.2 0 -4Z" fill="#fff" stroke="none" transform="translate(92 34)"/>
-        <path d="M0 -4C.6 -1.2 1.2 -.6 4 0C1.2 .6 .6 1.2 0 4C-.6 1.2 -1.2 .6 -4 0C-1.2 -.6 -.6 -1.2 0 -4Z" fill="#fff" stroke="none" transform="translate(186 38) scale(0.85)"/>
-        <path d="M0 -4C.6 -1.2 1.2 -.6 4 0C1.2 .6 .6 1.2 0 4C-.6 1.2 -1.2 .6 -4 0C-1.2 -.6 -.6 -1.2 0 -4Z" fill="#fff" stroke="none" transform="translate(272 30)"/>
-        <path d="M0 -4C.6 -1.2 1.2 -.6 4 0C1.2 .6 .6 1.2 0 4C-.6 1.2 -1.2 .6 -4 0C-1.2 -.6 -.6 -1.2 0 -4Z" fill="#fff" stroke="none" transform="translate(30 124) scale(0.8)"/>
-        <path d="M0 -4C.6 -1.2 1.2 -.6 4 0C1.2 .6 .6 1.2 0 4C-.6 1.2 -1.2 .6 -4 0C-1.2 -.6 -.6 -1.2 0 -4Z" fill="#fff" stroke="none" transform="translate(134 114) scale(0.9)"/>
-        <path d="M0 -4C.6 -1.2 1.2 -.6 4 0C1.2 .6 .6 1.2 0 4C-.6 1.2 -1.2 .6 -4 0C-1.2 -.6 -.6 -1.2 0 -4Z" fill="#fff" stroke="none" transform="translate(206 128) "/>
-        <path d="M0 -4C.6 -1.2 1.2 -.6 4 0C1.2 .6 .6 1.2 0 4C-.6 1.2 -1.2 .6 -4 0C-1.2 -.6 -.6 -1.2 0 -4Z" fill="#fff" stroke="none" transform="translate(282 112) scale(0.85)"/>
-        <path d="M0 -4C.6 -1.2 1.2 -.6 4 0C1.2 .6 .6 1.2 0 4C-.6 1.2 -1.2 .6 -4 0C-1.2 -.6 -.6 -1.2 0 -4Z" fill="#fff" stroke="none" transform="translate(84 204) scale(0.8)"/>
-        <path d="M0 -4C.6 -1.2 1.2 -.6 4 0C1.2 .6 .6 1.2 0 4C-.6 1.2 -1.2 .6 -4 0C-1.2 -.6 -.6 -1.2 0 -4Z" fill="#fff" stroke="none" transform="translate(178 198) scale(0.9)"/>
-        <path d="M0 -4C.6 -1.2 1.2 -.6 4 0C1.2 .6 .6 1.2 0 4C-.6 1.2 -1.2 .6 -4 0C-1.2 -.6 -.6 -1.2 0 -4Z" fill="#fff" stroke="none" transform="translate(266 194)"/>
-        <path d="M0 -4C.6 -1.2 1.2 -.6 4 0C1.2 .6 .6 1.2 0 4C-.6 1.2 -1.2 .6 -4 0C-1.2 -.6 -.6 -1.2 0 -4Z" fill="#fff" stroke="none" transform="translate(88 268) scale(0.85)"/>
-        <path d="M0 -4C.6 -1.2 1.2 -.6 4 0C1.2 .6 .6 1.2 0 4C-.6 1.2 -1.2 .6 -4 0C-1.2 -.6 -.6 -1.2 0 -4Z" fill="#fff" stroke="none" transform="translate(174 260) scale(0.75)"/>
-        <path d="M0 -4C.6 -1.2 1.2 -.6 4 0C1.2 .6 .6 1.2 0 4C-.6 1.2 -1.2 .6 -4 0C-1.2 -.6 -.6 -1.2 0 -4Z" fill="#fff" stroke="none" transform="translate(266 266) scale(0.9)"/>
-        <circle cx="18" cy="232" r="2" fill="#fff" stroke="none" opacity=".55"/>
-        <circle cx="102" cy="94" r="1.8" fill="#fff" stroke="none" opacity=".55"/>
-        <circle cx="282" cy="208" r="2" fill="#fff" stroke="none" opacity=".55"/>
-        <circle cx="154" cy="248" r="1.6" fill="#fff" stroke="none" opacity=".5"/>
+        <path d="M0 -4C.6 -1.2 1.2 -.6 4 0C1.2 .6 .6 1.2 0 4C-.6 1.2 -1.2 .6 -4 0C-1.2 -.6 -.6 -1.2 0 -4Z" fill="#fff" stroke="none" transform="translate(88 66) rotate(20) scale(0.9)"/>
+        <path d="M0 -4C.6 -1.2 1.2 -.6 4 0C1.2 .6 .6 1.2 0 4C-.6 1.2 -1.2 .6 -4 0C-1.2 -.6 -.6 -1.2 0 -4Z" fill="#fff" stroke="none" transform="translate(152 58) rotate(-15) scale(0.75)"/>
+        <path d="M0 -4C.6 -1.2 1.2 -.6 4 0C1.2 .6 .6 1.2 0 4C-.6 1.2 -1.2 .6 -4 0C-1.2 -.6 -.6 -1.2 0 -4Z" fill="#fff" stroke="none" transform="translate(290 112) rotate(12) scale(0.8)"/>
+        <path d="M0 -4C.6 -1.2 1.2 -.6 4 0C1.2 .6 .6 1.2 0 4C-.6 1.2 -1.2 .6 -4 0C-1.2 -.6 -.6 -1.2 0 -4Z" fill="#fff" stroke="none" transform="translate(90 214) rotate(18) scale(0.8)"/>
+        <path d="M0 -4C.6 -1.2 1.2 -.6 4 0C1.2 .6 .6 1.2 0 4C-.6 1.2 -1.2 .6 -4 0C-1.2 -.6 -.6 -1.2 0 -4Z" fill="#fff" stroke="none" transform="translate(248 236) rotate(25) scale(0.7)"/>
+        <circle cx="134" cy="86" r="1.8" fill="#fff" stroke="none" opacity=".55"/>
+        <circle cx="228" cy="70" r="2" fill="#fff" stroke="none" opacity=".55"/>
+        <circle cx="16" cy="180" r="1.6" fill="#fff" stroke="none" opacity=".5"/>
+        <circle cx="154" cy="224" r="1.8" fill="#fff" stroke="none" opacity=".55"/>
       </g>
     `),
   },
