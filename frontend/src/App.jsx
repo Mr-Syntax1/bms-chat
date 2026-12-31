@@ -1,15 +1,15 @@
 import { setAblyAuthToken, closeAbly } from './lib/ably';
 import { setApiToken, getApiToken } from './hooks/useChat';
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
-import { useState, useEffect, Component } from 'react';
-import Login from './components/Login';
-import Register from './components/Register';
-import Chat from './components/Chat';
-import Profile from './pages/Profile';
-import Settings from './pages/Settings';
-import InvitePage from './pages/InvitePage';
-import NotFoundPage from './pages/NotFoundPage';
+import { useState, useEffect, useRef, Component, lazy, Suspense } from 'react';
 import OfflinePage from './pages/OfflinePage';
+const Login = lazy(() => import('./components/Login'));
+const Register = lazy(() => import('./components/Register'));
+const Chat = lazy(() => import('./components/Chat'));
+const Profile = lazy(() => import('./pages/Profile'));
+const Settings = lazy(() => import('./pages/Settings'));
+const InvitePage = lazy(() => import('./pages/InvitePage'));
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 import { useChat, setChatNavigator } from './hooks/useChat';
 import ToastProvider from './providers/ToastProvider';
 import LoadingSpinner from './components/LoadingSpinner';
@@ -130,9 +130,14 @@ function App() {
 
   // اتصال Ably یک‌بار در سطح App (نه در Chat) تا با تغییر مسیر قطع نشود.
   // فقط بعد از مشخص شدن کاربر اجرا می‌شود؛ پس currentUserRef پیش از presence پر است.
+  // کاربرِ تأییدشده به connectSocket پاس داده می‌شود تا درخواست تکراری /auth/me حذف شود.
+  const authUserRef = useRef(null);
+  useEffect(() => {
+    authUserRef.current = authUser;
+  }, [authUser]);
   useEffect(() => {
     if (!authUser?.id) return undefined;
-    connectSocket();
+    connectSocket(authUserRef.current);
     return () => disconnectSocket();
   }, [authUser?.id, connectSocket, disconnectSocket]);
 
@@ -270,6 +275,13 @@ function App() {
           <NavigationBridge />
           <NetworkGuard />
           <ErrorBoundary>
+            <Suspense
+              fallback={
+                <div className="h-[100dvh] w-full flex items-center justify-center text-white relative overflow-hidden bg-transparent">
+                  <LoadingSpinner text="در حال بارگذاری..." />
+                </div>
+              }
+            >
             <Routes>
             <Route
               path="/login"
@@ -334,6 +346,7 @@ function App() {
             />
             <Route path="*" element={<NotFoundPage />} />
             </Routes>
+            </Suspense>
           </ErrorBoundary>
         </BrowserRouter>
       </ToastProvider>

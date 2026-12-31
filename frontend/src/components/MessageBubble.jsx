@@ -10,6 +10,18 @@ import { useFileAccessUrl } from '../hooks/useFileAccessUrl';
 import { useCachedMedia } from '../hooks/useCachedMedia';
 import { getMediaCacheKey } from '../lib/mediaCache';
 
+const PERSIAN_TIME_FORMATTER = new Intl.DateTimeFormat('fa-IR', {
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+function formatMessageTime(createdAt) {
+  if (!createdAt) return '';
+  const date = new Date(createdAt);
+  if (Number.isNaN(date.getTime())) return '';
+  return PERSIAN_TIME_FORMATTER.format(date);
+}
+
 function formatBytes(bytes) {
   if (bytes === 0) return '0 Bytes';
   const k = 1024;
@@ -31,7 +43,6 @@ function getFileIcon(fileType, fileName) {
 function FilePreview({ msg, isMine, onImageClick }) {
   const { url, prefetch, onError } = useFileAccessUrl(msg);
   const mediaKey = getMediaCacheKey(msg);
-  const { url: cachedUrl } = useCachedMedia(mediaKey);
   const ext = msg.fileName?.split('.').pop()?.toLowerCase();
   const isImage = msg.fileType?.startsWith('image/');
   const isAudio = msg.fileType?.startsWith('audio/')
@@ -40,6 +51,8 @@ function FilePreview({ msg, isMine, onImageClick }) {
     msg.fileType?.startsWith('video/')
     || ['mp4', 'webm', 'mov', 'm4v', 'ogv'].includes(ext)
   );
+  // فقط برای تصاویر از کش IndexedDB می‌خوانیم؛ صوت/ویدیو مسیر کش خودشان را دارند
+  const { url: cachedUrl } = useCachedMedia(mediaKey, isImage);
   const icon = getFileIcon(msg.fileType, msg.fileName);
   const size = msg.fileSize ? formatBytes(msg.fileSize) : '';
 
@@ -214,12 +227,7 @@ function MessageBubble({ msg, isMine, showHeader, onEditMessage, onOpenContextMe
     );
   }
 
-  const time = msg.createdAt
-    ? new Date(msg.createdAt).toLocaleTimeString('fa-IR', {
-      hour: '2-digit',
-      minute: '2-digit',
-    })
-    : '';
+  const time = formatMessageTime(msg.createdAt);
 
   return (
     <div

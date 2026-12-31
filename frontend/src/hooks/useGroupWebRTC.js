@@ -29,7 +29,7 @@ const DISCONNECT_GRACE = 10000;
 const PRESENCE_LEAVE_GRACE = 1200;
 const SUBSCRIBE_TIMEOUT = 10000;
 const HEARTBEAT_INTERVAL = 6000;
-const ROOM_POLL_INTERVAL = 10000;
+const ROOM_POLL_INTERVAL = 30000;
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -246,11 +246,7 @@ export function useGroupWebRTC({ currentUser, connected = false, currentRoom = n
     privateActiveRef.current = privateCallActive;
   }, [privateCallActive]);
 
-  // اعتبارنامه‌ی TURN را پیش از ساخت peer connection گرم می‌کنیم
-  useEffect(() => {
-    if (!connected || userId == null) return;
-    primeIceServers();
-  }, [connected, userId]);
+  // اعتبارنامه‌ی TURN فقط هنگام برقراری تماس گروهی (openChannel/createPeer) گرفته می‌شود.
 
   // -------------------------------------------------------------------------
   // کمک‌ها
@@ -1368,6 +1364,7 @@ export function useGroupWebRTC({ currentUser, connected = false, currentRoom = n
     let disposed = false;
     const load = () => {
       if (disposed) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
       actionsRef.current.refreshActiveRoomCall?.();
     };
 
@@ -1384,14 +1381,17 @@ export function useGroupWebRTC({ currentUser, connected = false, currentRoom = n
     load();
     const interval = setInterval(load, ROOM_POLL_INTERVAL);
     const onFocus = () => load();
+    const onVisibility = () => {
+      if (typeof document !== 'undefined' && !document.hidden) load();
+    };
     window.addEventListener('focus', onFocus);
-    document.addEventListener('visibilitychange', onFocus);
+    document.addEventListener('visibilitychange', onVisibility);
 
     return () => {
       disposed = true;
       clearInterval(interval);
       window.removeEventListener('focus', onFocus);
-      document.removeEventListener('visibilitychange', onFocus);
+      document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [connected, currentRoom]);
 

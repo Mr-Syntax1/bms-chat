@@ -53,7 +53,6 @@ function Icon({ path, className = 'w-5 h-5', fill = 'none' }) {
 
 export default function VideoMessage({ msg, size }) {
   const { url, prefetch, refresh, original } = useFileAccessUrl(msg);
-  const { url: cachedUrl } = useCachedMedia(getMediaCacheKey(msg));
   const cardRef = useRef(null);
   const posterRetriedRef = useRef(false);
   const extractTriedRef = useRef(false);
@@ -74,6 +73,7 @@ export default function VideoMessage({ msg, size }) {
   const [playerOpen, setPlayerOpen] = useState(false);
   const [resolvedSrc, setResolvedSrc] = useState(null);
   const [loadError, setLoadError] = useState(false);
+  const { url: cachedUrl } = useCachedMedia(getMediaCacheKey(msg), visible || playerOpen);
 
   const fileName = msg.fileName || 'ویدیو';
   const fileSizeLabel = size || '';
@@ -93,7 +93,7 @@ export default function VideoMessage({ msg, size }) {
           observer.disconnect();
         }
       },
-      { rootMargin: '180px 0px' }
+      { rootMargin: '120px 0px' }
     );
     observer.observe(el);
     return () => observer.disconnect();
@@ -112,7 +112,8 @@ export default function VideoMessage({ msg, size }) {
     return () => { cancelled = true; };
   }, [msg.thumbnailUrl, posterSrc, posterFailed, visible]);
 
-  // Older messages have no stored poster: extract the first frame lazily (once).
+  // Older messages have no stored poster: extract the first frame lazily (once),
+  // only when idle so it doesn't compete with active scrolling/rendering.
   useEffect(() => {
     if (!visible || playerOpen || posterSrc || posterFailed || extractTriedRef.current) return undefined;
     if (msg.thumbnailUrl) return undefined;
@@ -120,9 +121,12 @@ export default function VideoMessage({ msg, size }) {
 
     extractTriedRef.current = true;
     let cancelled = false;
+    let idleId = null;
+    let timeoutId = null;
 
-    (async () => {
+    const run = async () => {
       if (cancelled) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
       setExtracting(true);
       try {
         let target = url;
@@ -147,9 +151,19 @@ export default function VideoMessage({ msg, size }) {
       } finally {
         if (!cancelled) setExtracting(false);
       }
-    })();
+    };
 
-    return () => { cancelled = true; };
+    if (typeof requestIdleCallback === 'function') {
+      idleId = requestIdleCallback(run, { timeout: 2000 });
+    } else {
+      timeoutId = setTimeout(run, 250);
+    }
+
+    return () => {
+      cancelled = true;
+      if (idleId != null && typeof cancelIdleCallback === 'function') cancelIdleCallback(idleId);
+      if (timeoutId != null) clearTimeout(timeoutId);
+    };
   }, [visible, playerOpen, posterSrc, posterFailed, msg.thumbnailUrl, cacheKey, original, url, refresh]);
 
   const handlePosterError = async () => {

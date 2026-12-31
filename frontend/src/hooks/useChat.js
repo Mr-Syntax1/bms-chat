@@ -33,7 +33,7 @@ const REQUEST_TIMEOUT = 15000;
 const MAX_MESSAGES = 500;
 const TYPING_SEND_INTERVAL = 1500;
 const TYPING_STOP_DELAY = 2000;
-const PRESENCE_SYNC_INTERVAL = 30000;
+const PRESENCE_SYNC_INTERVAL = 60000;
 
 // ---------------------------------------------------------------------------
 // لایه‌ی API
@@ -437,37 +437,20 @@ export function useChat() {
       channel.on('attached', onAttached);
     }
 
-    //  Sync دوره‌ای با چک connection
+    //  Sync دوره‌ای با چک connection (وقتی تب پنهان است نیازی به درخواست شبکه نیست)
     const syncInterval = setInterval(() => {
       if (disposed) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
       if (!isAblyConnected()) return;
       if (channel.state === 'attached') loadAll();
     }, PRESENCE_SYNC_INTERVAL);
 
-    //  Watch avatar changes برای update فوری
-    let prevAvatarSignature = `${currentUserRef.current?.avatarIndex ?? ''}|${currentUserRef.current?.avatarUrl ?? ''}`;
-    const avatarWatchInterval = setInterval(() => {
-      if (disposed) return;
-      if (!isAblyConnected()) return;
-      if (channel.state !== 'attached') return;
-
-      const current = `${currentUserRef.current?.avatarIndex ?? ''}|${currentUserRef.current?.avatarUrl ?? ''}`;
-      if (current !== prevAvatarSignature) {
-        const username = currentUserRef.current?.username;
-        channel.presence.update({
-          name: username,
-          avatarIndex: currentUserRef.current?.avatarIndex ?? null,
-          avatarUrl: currentUserRef.current?.avatarUrl ?? null,
-          avatarThumbUrl: currentUserRef.current?.avatarThumbUrl ?? null,
-        }).catch(() => { });
-        prevAvatarSignature = current;
-      }
-    }, 5000);
+    // به‌روزرسانی آواتار از مسیر updateCurrentUser/presence.update فوری انجام می‌شود؛
+    // polling هر ۵ ثانیه صرفاً مصرف CPU/شبکه بود و حذف شد.
 
     return () => {
       disposed = true;
       clearInterval(syncInterval);
-      clearInterval(avatarWatchInterval);
 
       try {
         channel.presence.unsubscribe('enter', onEnter);
@@ -592,10 +575,11 @@ export function useChat() {
 
       on('messages-read', (data) => {
         const { userId, messageIds, all } = data || {};
-        if (!userId) return;
+        if (!userId || !all && !Array.isArray(messageIds)) return;
+        const ids = all ? null : new Set(messageIds.map(String));
         setMessages((prev) =>
           prev.map((msg) => {
-            const shouldUpdate = all || (Array.isArray(messageIds) && messageIds.includes(msg.id));
+            const shouldUpdate = all || ids.has(String(msg.id));
             if (shouldUpdate && !msg.readBy?.includes(userId)) {
               return { ...msg, readBy: [...(msg.readBy || []), userId] };
             }
@@ -1005,7 +989,7 @@ export function useChat() {
     };
   }, [fetchNotifications, refreshRooms]);
 
-  const connectSocket = useCallback(async () => {
+  const connectSocket = useCallback(async (providedUser = null) => {
     // اگر teardown قبلی هنوز در حال بستن است، لغو کن (StrictMode double-mount / ناوبری سریع)
     if (closeTimerRef.current) {
       clearTimeout(closeTimerRef.current);
@@ -1016,14 +1000,20 @@ export function useChat() {
 
     try {
       setError(null);
-      const me = await apiRequest('/auth/me');
-      if (isStale()) return { success: false, stale: true };
-      if (!me.user) throw new Error('احراز هویت انجام نشد');
-      // توکن معتبر => ریست شمارنده/shutdown Ably
-      if (me.token) setApiToken(me.token);
-      currentUserRef.current = me.user;
+      // App کاربر را قبلاً از /auth/me گرفته؛ از درخواست تکراری جلوگیری می‌کنیم.
+      let user = providedUser?.id ? providedUser : null;
+      if (!user) {
+        const me = await apiRequest('/auth/me');
+        if (isStale()) return { success: false, stale: true };
+        if (!me.user) throw new Error('احراز هویت انجام نشد');
+        // توکن معتبر => ریست شمارنده/shutdown Ably
+        if (me.token) setApiToken(me.token);
+        user = me.user;
+      }
+      currentUserRef.current = user;
       // قبل از هر subscribe/presence، ref را در state هم منعکس کن
-      setSessionUserId(me.user.id);
+      setSessionUserId(user.id);
+      if (isStale()) return { success: false, stale: true };
 
       ably.connect();
       if (ably.connection.state === 'connected') setConnected(true);

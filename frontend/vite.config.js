@@ -78,18 +78,62 @@ export default defineConfig(({ mode }) => {
         },
 
         workbox: {
-          // اضافه کردن فرمت‌های صوتی و wasm به الگوهای کش
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,mp3,m4a,wasm}'],
+          // فقط فایل‌های سبک و ضروری اپلیکیشن کش می‌شوند؛ صداها و مدل‌های بازی
+          // (حدود ۱۱ + ۲۸ مگابایت) از precache اولیه حذف می‌شوند.
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,webp}'],
 
-          // دیکودر Draco و مدل‌های سنگین بازی نباید توسط Service Worker کش شوند
-          // push-sw.js هم باید جدا از SW اصلی بماند
-          globIgnores: ['draco/**', 'game-models/**', 'push-sw.js'],
+          // دیکودر Draco، مدل‌ها، صداهای بازی و push-sw.js نباید توسط SW اصلی precache شوند
+          globIgnores: [
+            'draco/**',
+            'game-models/**',
+            'sounds/**',
+            'Glossy BMS Mascot Chat Logo.png',
+            'push-sw.js',
+            '**/*.mp3',
+            '**/*.m4a',
+            '**/*.wav',
+            '**/*.ogg',
+            '**/*.wasm',
+            '**/*.glb',
+            '**/*.gltf',
+          ],
+
+          // فیلتر نهایی: چانک‌های سنگین و غیرضروری (بازی، Three.js، LiveKit، پیام‌رسان Emoji)
+          // از precache اولیه کنار گذاشته می‌شوند تا نصب SW سبک بماند.
+          manifestTransforms: [
+            async (entries) => {
+              const dropPatterns = [
+                /^(sounds|game-models|draco)\//,
+                /^Glossy BMS Mascot Chat Logo\.png$/,
+                /^assets\/(three|livekit|GameOverlay|GameCanvas|CampsiteBrowser|EmojiPickerPanel)-/,
+                /\.(mp3|m4a|wav|ogg|wasm|glb|gltf)$/i,
+              ];
+              const manifest = entries.filter((entry) => {
+                const url = String(entry.url || '');
+                if (url === 'sounds/phone/NOTIF.mp3') return true;
+                return !dropPatterns.some((re) => re.test(url));
+              });
+              return { manifest, warnings: [] };
+            },
+          ],
+
+          // فایل‌های اختیاری (صدا/مدل بازی) فقط هنگام استفاده در Runtime کش می‌شوند
+          runtimeCaching: [
+            {
+              urlPattern: ({ url }) => /\/(sounds|game-models|draco)\//.test(url.pathname),
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'bms-optional-media',
+                expiration: { maxEntries: 40, maxAgeSeconds: 7 * 24 * 60 * 60 },
+                cacheableResponse: { statuses: [0, 200] },
+              },
+            },
+          ],
 
           // افزودن هندلر پوش (web-push) به Service Worker تولیدشده
           importScripts: ['push-sw.js'],
 
-          //  رفع خطای اصلی: افزایش محدودیت حجم فایل مجاز برای کش به ۱۰ مگابایت
-          maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
+          maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         }
       })
     ],
@@ -121,27 +165,19 @@ export default defineConfig(({ mode }) => {
       rollupOptions: {
         output: {
           manualChunks(id) {
-            if (id.includes('node_modules')) {
-              if (
-                id.includes('node_modules/react/') ||
-                id.includes('node_modules/react-dom/') ||
-                id.includes('node_modules/scheduler/')
-              ) {
-                return 'vendor';
-              }
-              if (id.includes('three') || id.includes('@react-three')) {
-                return 'three';
-              }
-              if (id.includes('livekit')) {
-                return 'livekit';
-              }
-              if (id.includes('ably') || id.includes('@ably')) {
-                return 'ably';
-              }
-              if (id.includes('zustand')) {
-                return 'zustand';
-              }
+            // مسیرها در ویندوز ممکن است بک‌اسلش باشند؛ برای تطبیق دقیق نرمال‌سازی می‌کنیم
+            const norm = String(id).replace(/\\/g, '/');
+            if (!norm.includes('/node_modules/')) return undefined;
+
+            // فقط هسته‌ی React/router در چانک پایدار vendor قرار می‌گیرد.
+            // three/livekit/ably نباید manualChunk جدا داشته باشند؛ چون Rolldown
+            // ماژول‌های مشترک را داخل همان چانک سنگین می‌گذارد و باعث
+            // modulepreload و دانلود اولیه‌ی Three.js/LiveKit می‌شود.
+            // این وابستگی‌ها با مرز dynamic import خودشان به‌صورت lazy split می‌شوند.
+            if (/\/node_modules\/(react|react-dom|scheduler|react-router|react-router-dom|@remix-run\/router)\//.test(norm)) {
+              return 'vendor';
             }
+            return undefined;
           }
         }
       }

@@ -13,15 +13,17 @@ import { NOTIFICATION_CLICK_EVENT } from '../lib/browserNotifications';
 import WelcomeScreen from './WelcomeScreen';
 import { useWebRTC } from '../hooks/useWebRTC';
 import { useGroupWebRTC } from '../hooks/useGroupWebRTC';
-import CallModal from './CallModal';
-import GroupCallModal from './GroupCallModal';
 import GroupCallBanner from './GroupCallBanner';
 import GameCallBanner from './GameCallBanner';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { useDeviceType } from '../hooks/useDeviceType';
+const CallModal = lazy(() => import('./CallModal'));
+const GroupCallModal = lazy(() => import('./GroupCallModal'));
 const GameOverlay = lazy(() => import('../game/GameOverlay'));
 const CampsiteBrowser = lazy(() => import('../game/ui/CampsiteBrowser'));
 import GameErrorBoundary from '../game/GameErrorBoundary';
+
+const QUIET_END_REASONS = new Set(['local-ended', 'rejected-local', 'unmounted']);
 
 export default function Chat({ chat, user, onLogout }) {
   usePageMeta({
@@ -71,6 +73,23 @@ export default function Chat({ chat, user, onLogout }) {
 
   const [isPending, startTransition] = useTransition();
   const { isDesktop } = useDeviceType();
+  const [isLargeScreen, setIsLargeScreen] = useState(
+    () => typeof window !== 'undefined'
+      && typeof window.matchMedia === 'function'
+      && window.matchMedia('(min-width: 1024px)').matches
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined;
+    const mql = window.matchMedia('(min-width: 1024px)');
+    const update = () => setIsLargeScreen(mql.matches);
+    update();
+    if (typeof mql.addEventListener === 'function') {
+      mql.addEventListener('change', update);
+      return () => mql.removeEventListener('change', update);
+    }
+    mql.addListener?.(update);
+    return () => mql.removeListener?.(update);
+  }, []);
   const navigate = useNavigate();
   const [sidebar, setSidebar] = useState(null);
   const [groupCallExpanded, setGroupCallExpanded] = useState(true);
@@ -423,26 +442,28 @@ export default function Chat({ chat, user, onLogout }) {
       <div className="flex-1 flex overflow-hidden min-h-0 relative z-10">
 
         {/* سایدبار دسکتاپ */}
-        <aside className="hidden lg:flex w-72 shrink-0 flex-col border-r border-white/10 glass-panel-strong">
-          <RoomList
-            rooms={rooms}
-            onlineUsers={onlineUsers}
-            currentRoom={currentRoom}
-            onSwitch={(name) => handleSwitchRoom(name, false)}
-            onCreate={createRoom}
-            onDelete={deleteRoom}
-            onLeave={leaveRoom}
-            onOpenDM={handleOpenDM}
-            onSearchRooms={searchRooms}
-            onOpenProfile={handleOpenProfile}
-            onCreateInvite={createInviteLink}
-            onRevokeInvite={revokeInvite}
-            onGetMembers={getRoomMembers}
-            onGetInviteInfo={getInviteInfo}
-            onInviteUser={inviteUserByUsername}
-            currentUser={user?.id}
-          />
-        </aside>
+        {isLargeScreen && (
+          <aside className="hidden lg:flex w-72 shrink-0 flex-col border-r border-white/10 glass-panel-strong">
+            <RoomList
+              rooms={rooms}
+              onlineUsers={onlineUsers}
+              currentRoom={currentRoom}
+              onSwitch={(name) => handleSwitchRoom(name, false)}
+              onCreate={createRoom}
+              onDelete={deleteRoom}
+              onLeave={leaveRoom}
+              onOpenDM={handleOpenDM}
+              onSearchRooms={searchRooms}
+              onOpenProfile={handleOpenProfile}
+              onCreateInvite={createInviteLink}
+              onRevokeInvite={revokeInvite}
+              onGetMembers={getRoomMembers}
+              onGetInviteInfo={getInviteInfo}
+              onInviteUser={inviteUserByUsername}
+              currentUser={user?.id}
+            />
+          </aside>
+        )}
 
         {/* بخش اصلی چت */}
         <main className="flex-1 flex flex-col min-w-0 min-h-0 relative bg-surface-950/30">
@@ -491,42 +512,52 @@ export default function Chat({ chat, user, onLogout }) {
         </main>
       </div>
 
-      {/* مودال تماس */}
-      <GroupCallModal
-        call={groupCall}
-        user={user}
-        title={currentRoom}
-        expanded={groupCallExpanded}
-        onCollapse={() => setGroupCallExpanded(false)}
-        onExpand={() => setGroupCallExpanded(true)}
-      />
-      <CallModal
-        call={rtc}
-        user={user}
-        isCalling={rtc.callState === 'calling' || rtc.callState === 'connecting' || rtc.callState === 'connected'}
-        incomingCall={rtc.incomingCall}
-        remoteUser={rtc.peer}
-        localStream={rtc.localStream}
-        remoteStream={rtc.remoteStream}
-        callState={rtc.callState}
-        callType={rtc.callType}
-        isMuted={rtc.isMuted}
-        isVideoOn={!rtc.isCameraOff}
-        duration={rtc.duration}
-        error={rtc.error}
-        endReason={rtc.endReason}
-        onAnswer={rtc.acceptCall}
-        onDecline={rtc.rejectCall}
-        onEnd={rtc.endCall}
-        onToggleMute={rtc.toggleMute}
-        onToggleVideo={rtc.toggleCamera}
-        isScreenSharing={rtc.isScreenSharing}
-        isDeafened={rtc.isDeafened}
-        remoteScreenSharing={rtc.remoteScreenSharing}
-        participants={rtc.participants}
-        onToggleDeafen={rtc.toggleDeafen}
-        onToggleScreenShare={rtc.toggleScreenShare}
-      />
+      {/* مودال‌های تماس فقط هنگام وجود تماس/خطا بارگذاری و mount می‌شوند */}
+      <Suspense fallback={null}>
+        {(groupCall.callState !== 'idle'
+          || groupCall.error
+          || (groupCall.endReason && !QUIET_END_REASONS.has(groupCall.endReason))) && (
+          <GroupCallModal
+            call={groupCall}
+            user={user}
+            title={currentRoom}
+            expanded={groupCallExpanded}
+            onCollapse={() => setGroupCallExpanded(false)}
+            onExpand={() => setGroupCallExpanded(true)}
+          />
+        )}
+        {(rtc.callState !== 'idle'
+          || rtc.error
+          || (rtc.endReason && !QUIET_END_REASONS.has(rtc.endReason))) && (
+          <CallModal
+            call={rtc}
+            user={user}
+            isCalling={rtc.callState === 'calling' || rtc.callState === 'connecting' || rtc.callState === 'connected'}
+            incomingCall={rtc.incomingCall}
+            remoteUser={rtc.peer}
+            localStream={rtc.localStream}
+            remoteStream={rtc.remoteStream}
+            callState={rtc.callState}
+            callType={rtc.callType}
+            isMuted={rtc.isMuted}
+            isVideoOn={!rtc.isCameraOff}
+            duration={rtc.duration}
+            error={rtc.error}
+            endReason={rtc.endReason}
+            onAnswer={rtc.acceptCall}
+            onDecline={rtc.rejectCall}
+            onEnd={rtc.endCall}
+            onToggleMute={rtc.toggleMute}
+            onToggleVideo={rtc.toggleCamera}
+            isScreenSharing={rtc.isScreenSharing}
+            isDeafened={rtc.isDeafened}
+            remoteScreenSharing={rtc.remoteScreenSharing}
+            participants={rtc.participants}
+            onToggleDeafen={rtc.toggleDeafen}
+            onToggleScreenShare={rtc.toggleScreenShare}
+          />
+        )}
+      </Suspense>
 
       {/* کمپ آتش (بازی سه‌بعدی چندنفره) */}
       {isDesktop && (
@@ -602,13 +633,15 @@ export default function Chat({ chat, user, onLogout }) {
         </>
       )}
 
-      {/* پنل اعلان‌ها (تلگرام‌گونه) */}
-      <NotificationPanel
-        open={notificationPanelOpen}
-        onClose={() => setNotificationPanelOpen(false)}
-        onSelectNotification={handleSelectNotification}
-        onMarkAllAsRead={handleMarkAllNotificationsRead}
-      />
+      {/* پنل اعلان‌ها (تلگرام‌گونه) — فقط زمان باز بودن mount می‌شود */}
+      {notificationPanelOpen && (
+        <NotificationPanel
+          open
+          onClose={() => setNotificationPanelOpen(false)}
+          onSelectNotification={handleSelectNotification}
+          onMarkAllAsRead={handleMarkAllNotificationsRead}
+        />
+      )}
     </div>
   );
 }

@@ -1695,11 +1695,7 @@ body {
   animation: scale-in 0.3s ease-out both;
 }
 
-/* Phase 3: chat scroll performance — offscreen rows skip layout/paint */
-.message-row {
-  content-visibility: auto;
-  contain-intrinsic-size: 0 80px;
-}
+
 
 /* Reply flash (Telegram-style): full-width white overlay fading out */
 @keyframes reply-flash {
@@ -2246,4 +2242,71 @@ body::before {
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+
+/* ===========================================================================
+   Mobile rendering optimizations — desktop styling stays untouched
+   =========================================================================== */
+@media (max-width: 767px) {
+  /* Blur layers behind the scrolling message list are the most expensive
+     mobile paint cost; keep the glass look with a much smaller blur radius. */
+  .glass-panel-strong,
+  .glass-strong {
+    background-color: rgba(9, 9, 11, 0.84);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  .glass-panel,
+  .glass,
+  .glass-card {
+    backdrop-filter: blur(9px);
+    -webkit-backdrop-filter: blur(9px);
+  }
+
+  .glass-morphism {
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+
+  .glass-morphism-strong {
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+
+  .backdrop-blur-xl,
+  .backdrop-blur-lg {
+    backdrop-filter: blur(10px) !important;
+    -webkit-backdrop-filter: blur(10px) !important;
+  }
+
+  .backdrop-blur-md {
+    backdrop-filter: blur(8px) !important;
+    -webkit-backdrop-filter: blur(8px) !important;
+  }
+
+  .backdrop-blur-sm {
+    backdrop-filter: blur(4px) !important;
+    -webkit-backdrop-filter: blur(4px) !important;
+  }
+
+  /* Full-screen aurora blur is redundant over soft radial gradients */
+  .bg-aurora::before {
+    filter: none;
+    -webkit-filter: none;
+  }
+
+  /* Fixed backgrounds repaint on every scroll frame on mobile GPUs */
+  body,
+  .surface-page {
+    background-attachment: scroll;
+  }
+
+  /* Static placeholders instead of per-frame painted gradient shimmers */
+  .msg-skeleton-shimmer,
+  .progressive-image__skeleton,
+  .video-message-poster-skeleton {
+    animation: none;
+    background: rgba(255, 255, 255, 0.055);
+  }
 }

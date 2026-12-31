@@ -89,6 +89,7 @@ export default function VoiceMessage({ msg, isMine, size }) {
   const [duration, setDuration] = useState(msg.duration || 0);
   const [speedIndex, setSpeedIndex] = useState(0);
   const [dragProgress, setDragProgress] = useState(null);
+  const lastProgressPaintRef = useRef(0);
   const { url: audioUrl, onError: onAudioError } = useFileAccessUrl(msg);
 
   const bars = useMemo(() => generateBars(msg.fileUrl || msg.id || 'voice', BAR_COUNT), [msg.fileUrl, msg.id]);
@@ -96,11 +97,14 @@ export default function VoiceMessage({ msg, isMine, size }) {
   const progress = dragProgress !== null ? dragProgress : duration > 0 ? Math.min(1, current / duration) : 0;
   const speed = SPEEDS[speedIndex];
 
-  // ───── به‌روزرسانی نرم زمان با requestAnimationFrame ─────
-  const tick = useCallback(() => {
+  // ───── به‌روزرسانی زمان با throttling (حدود ۵ بار در ثانیه به‌جای ۶۰ فریم) ─────
+  const tick = useCallback(function tickFrame(now) {
     const a = audioRef.current;
-    if (a && !draggingRef.current) setCurrent(a.currentTime);
-    rafRef.current = requestAnimationFrame(tick);
+    if (a && !draggingRef.current && now - lastProgressPaintRef.current >= 180) {
+      lastProgressPaintRef.current = now;
+      setCurrent(a.currentTime);
+    }
+    rafRef.current = requestAnimationFrame(tickFrame);
   }, []);
 
   const stopTick = useCallback(() => {
@@ -244,7 +248,7 @@ export default function VoiceMessage({ msg, isMine, size }) {
       <audio
         ref={audioRef}
         src={audioUrl}
-        preload="metadata"
+        preload="none"
         onLoadStart={() => setLoading(true)}
         onLoadedMetadata={handleLoadedMetadata}
         onDurationChange={(e) => Number.isFinite(e.currentTarget.duration) && setDuration(e.currentTarget.duration)}

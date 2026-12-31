@@ -694,7 +694,7 @@ export default function RoomList({
   const showSearchEmpty = showSearch && !searching && !hasSearchResults && !hasUserResults && !searchError;
 
   return (
-    <div dir="rtl" className="relative flex h-full min-h-0 flex-col overflow-hidden bg-surface-950/45 backdrop-blur-xl">
+    <div dir="rtl" className="relative flex h-full min-h-0 flex-col overflow-hidden bg-surface-950/45">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 h-36 bg-linear-to-b from-primary-500/10 via-transparent to-transparent"
@@ -1004,7 +1004,7 @@ export default function RoomList({
       </div>
 
       {(canManageInvite || (currentRoom && !currentRoomIsDm)) && (
-        <footer className="relative z-10 shrink-0 space-y-2 border-t border-white/[0.08] bg-surface-950/55 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-xl">
+        <footer className="relative z-10 shrink-0 space-y-2 border-t border-white/[0.08] bg-surface-950/55 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
           {canManageInvite && (
             <button
               type="button"

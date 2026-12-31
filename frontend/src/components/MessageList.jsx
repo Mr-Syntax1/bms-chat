@@ -7,52 +7,88 @@ import { BUBBLE_MENU_ICONS, QUICK_REACTIONS, FULL_REACTIONS } from '../lib/bubbl
 import ContextMenu from './ContextMenu';
 import { animateWillChange, clearWillChange } from '../lib/willChange';
 
-// تبدیل تاریخ میلادی به شمسی — formatter یکبار در سطح ماژول ساخته میشود
+// تبدیل تاریخ میلادی به شمسی — formatter یکبار در سطح ماژول ساخته می‌شود
 const PERSIAN_DATE_FORMATTER = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
   year: 'numeric',
   month: 'long',
   day: 'numeric'
 });
 
-function toPersianDate(date) {
-  return PERSIAN_DATE_FORMATTER.format(date);
-}
+const OVERSCAN_PX = 600;
+const DEFAULT_VIEWPORT_HEIGHT = 600;
 
-// فرمتدهی جداکننده تاریخ (مشابه تلگرام)
-function formatDateSeparator(date) {
-  if (!date) return '';
-  const d = new Date(date);
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const yesterday = new Date(today);
-  yesterday.setDate(yesterday.getDate() - 1);
-  const msgDate = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-
-  if (msgDate.getTime() === today.getTime()) {
-    return 'امروز';
-  } else if (msgDate.getTime() === yesterday.getTime()) {
-    return 'دیروز';
-  } else {
-    return toPersianDate(d);
+function estimateRowHeight(row) {
+  if (row.type === 'date-separator') return 64;
+  if (row.type === 'unread-divider') return 56;
+  const msg = row.msg;
+  if (!msg) return 72;
+  if (msg.type === 'file') {
+    const fileType = msg.fileType || '';
+    const ext = msg.fileName?.split('.').pop()?.toLowerCase();
+    let height = 96;
+    if (fileType.startsWith('image/')) height = 300;
+    else if (fileType.startsWith('video/') || ['mp4', 'webm', 'mov', 'm4v', 'ogv'].includes(ext)) height = 260;
+    else if (fileType.startsWith('audio/') || ['mp3', 'ogg', 'm4a', 'wav', 'webm'].includes(ext)) height = 120;
+    if (msg.replyPreview) height += 54;
+    return height;
   }
+  return msg.replyPreview ? 126 : 72;
 }
 
-// چک کردن اینکه آیا باید جداکننده تاریخ نمایش داده شود
-function shouldShowDateSeparator(currentMsg, prevMsg) {
-  if (!prevMsg) return true;
-  const currDate = currentMsg.createdAt ? new Date(currentMsg.createdAt) : new Date();
-  const prevDate = prevMsg.createdAt ? new Date(prevMsg.createdAt) : new Date();
+function findStartIndex(offsets, target) {
+  let low = 0;
+  let high = offsets.length - 2;
+  let result = 0;
+  while (low <= high) {
+    const mid = (low + high) >> 1;
+    if (offsets[mid + 1] > target) {
+      result = mid;
+      high = mid - 1;
+    } else {
+      low = mid + 1;
+    }
+  }
+  return Math.max(0, Math.min(result, offsets.length - 2));
+}
 
-  const currDay = new Date(currDate.getFullYear(), currDate.getMonth(), currDate.getDate());
-  const prevDay = new Date(prevDate.getFullYear(), prevDate.getMonth(), prevDate.getDate());
+function findEndIndex(offsets, target) {
+  let low = 0;
+  let high = offsets.length - 2;
+  let result = offsets.length - 2;
+  while (low <= high) {
+    const mid = (low + high) >> 1;
+    if (offsets[mid] < target) {
+      result = mid;
+      low = mid + 1;
+    } else {
+      high = mid - 1;
+    }
+  }
+  return Math.max(0, Math.min(result, offsets.length - 2));
+}
 
-  return currDay.getTime() !== prevDay.getTime();
+function findRowIndexForOffset(offsets, offset) {
+  if (offsets.length < 2) return -1;
+  const count = offsets.length - 1;
+  const clamped = Math.max(0, Math.min(offset, offsets[count] - 0.01));
+  let low = 0;
+  let high = count - 1;
+  while (low <= high) {
+    const mid = (low + high) >> 1;
+    if (offsets[mid + 1] > clamped) {
+      if (offsets[mid] <= clamped || mid === 0) return mid;
+      high = mid - 1;
+    } else {
+      low = mid + 1;
+    }
+  }
+  return Math.max(0, Math.min(count - 1, low));
 }
 
 // کامپوننت جداکننده تاریخ (مشابه پیام سیستم)
 function DateSeparator({ label }) {
   return (
-    <div className="flex justify-center my-4 animate-fade-in">
+    <div className="flex justify-center py-4 animate-fade-in">
       <span className="px-4 py-1.5 rounded-full text-xs font-medium bg-surface-800/80 text-surface-400 border border-surface-700/50 shadow-sm backdrop-blur-sm whitespace-nowrap">
         {label}
       </span>
@@ -67,7 +103,7 @@ function UnreadDivider({ count }) {
   return (
     <div
       data-unread-divider="true"
-      className="flex items-center justify-center gap-2 my-4 animate-fade-in"
+      className="flex items-center justify-center gap-2 py-4 animate-fade-in"
       role="status"
       aria-live="polite"
     >
@@ -114,28 +150,33 @@ export default function MessageList({
 }) {
   const messagesEndRef = useRef(null);
   const containerRef = useRef(null);
+  const listRef = useRef(null);
   const [showScrollButton, setShowScrollButton] = useState(false);
-  const [isAtBottom, setIsAtBottom] = useState(true);
+  const isAtBottomRef = useRef(true);
   const [dismissedUnreadKey, setDismissedUnreadKey] = useState(null);
   const [unreadJumpedKey, setUnreadJumpedKey] = useState(null);
 
   const activeUnread = unreadInfo && unreadInfo.room === roomName && unreadInfo.firstUnreadId
     ? unreadInfo
     : null;
+  const activeUnreadRef = useRef(null);
+  useEffect(() => {
+    activeUnreadRef.current = activeUnread;
+  }, [activeUnread]);
   const unreadKey = activeUnread
     ? `${activeUnread.room}|${activeUnread.firstUnreadId}|${activeUnread.count}`
     : null;
   const unreadDismissed = Boolean(unreadKey && dismissedUnreadKey === unreadKey);
   const showUnread = Boolean(activeUnread && !unreadDismissed);
 
-  // استیتهای کادر شناور تاریخ
+  // استیت‌های کادر شناور تاریخ
   const [floatingDate, setFloatingDate] = useState('');
+  const floatingDateRef = useRef('');
   const [isFloatingVisible, setIsFloatingVisible] = useState(false);
+  const isFloatingVisibleRef = useRef(false);
   const scrollTimeoutRef = useRef(null);
-  const dateObserverRef = useRef(null);
-  const dateRefsRef = useRef(new Map());
 
-  // منوی context سراسری — فقط یک نمونه برای تمام پیامها
+  // منوی context سراسری — فقط یک نمونه برای تمام پیام‌ها
   const [contextMenu, setContextMenu] = useState(null);
   const [editSignalId, setEditSignalId] = useState(null);
 
@@ -174,11 +215,13 @@ export default function MessageList({
 
   // فلش سفید روی پیام هدف هنگام پاسخ (مشابه تلگرام)
   const [flashState, setFlashState] = useState(null);
+  const flashTimerRef = useRef(null);
 
   useEffect(() => {
     if (!flashState) return undefined;
-    const timer = setTimeout(() => setFlashState(null), 1000);
-    return () => clearTimeout(timer);
+    clearTimeout(flashTimerRef.current);
+    flashTimerRef.current = setTimeout(() => setFlashState(null), 1000);
+    return () => clearTimeout(flashTimerRef.current);
   }, [flashState]);
 
   const triggerFlash = useCallback((id) => {
@@ -192,17 +235,33 @@ export default function MessageList({
     onReply?.(msg);
   }, [onReply, triggerFlash]);
 
-  const handleJumpToReply = useCallback((targetId) => {
-    // 1) چشمک زدن پیام هدف
-    setFlashState(prev => ({ id: targetId, n: (prev?.n ?? 0) + 1 }));
-    setTimeout(() => setFlashState(null), 1000);
+  const scrollToRowOffset = useCallback((offset, smooth, center = true) => {
+    const root = containerRef.current;
+    if (!root) return false;
+    const viewportHeight = root.clientHeight || DEFAULT_VIEWPORT_HEIGHT;
+    const target = listTopRef.current + offset - (center ? Math.max(0, (viewportHeight - estimateRowHeight({ type: 'message' })) / 2) : 0);
+    root.scrollTo({ top: Math.max(0, target), behavior: smooth ? 'smooth' : 'auto' });
+    return true;
+  }, []);
 
-    // 2) اسکرول به پیام هدف
+  const handleJumpToReply = useCallback((targetId) => {
+    if (!targetId) return;
+    const target = String(targetId);
+    const rows = rowsRef.current;
+    const index = rows.findIndex((row) => row.type === 'message'
+      && String(row.msg?.id ?? row.msg?._id ?? '') === target);
+    if (index !== -1) {
+      scrollToRowOffset(offsetsRef.current[index] ?? 0, true, true);
+      requestAnimationFrame(() => {
+        setFlashState((prev) => ({ id: target, n: (prev?.n ?? 0) + 1 }));
+      });
+      return;
+    }
     const el = document.querySelector(`[data-flash-id="${targetId}"]`);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
-  }, []);
+  }, [scrollToRowOffset]);
 
   const handleReact = useCallback((msg, emoji) => {
     onReactToMessage?.(msg.id, emoji);
@@ -252,14 +311,17 @@ export default function MessageList({
   const jumpToUnread = useCallback((smooth = true) => {
     const root = containerRef.current;
     if (!root) return false;
-    const target = root.querySelector('[data-unread-divider="true"]')
-      || (activeUnread?.firstUnreadId
-        ? root.querySelector(`[data-flash-id="${activeUnread.firstUnreadId}"]`)
-        : null);
-    if (!target) return false;
-    target.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'center' });
-    return true;
-  }, [activeUnread]);
+    const rows = rowsRef.current;
+    const offsets = offsetsRef.current;
+    const active = activeUnreadRef.current;
+    let index = rows.findIndex((row) => row.type === 'unread-divider');
+    if (index === -1 && active?.firstUnreadId) {
+      index = rows.findIndex((row) => row.type === 'message'
+        && String(row.msg?.id ?? row.msg?._id ?? '') === String(active.firstUnreadId));
+    }
+    if (index === -1) return false;
+    return scrollToRowOffset(offsets[index] ?? 0, smooth, true);
+  }, [scrollToRowOffset]);
 
   // در ورود به اتاقی که پیام ناخوانده دارد، مثل تلگرام روی اولین پیام ناخوانده می‌ایستیم
   useEffect(() => {
@@ -269,7 +331,7 @@ export default function MessageList({
       const moved = jumpToUnread(false);
       setUnreadJumpedKey(unreadKey);
       if (moved) {
-        setIsAtBottom(false);
+        isAtBottomRef.current = false;
         setShowScrollButton(true);
       } else {
         scrollToBottom(false);
@@ -278,43 +340,138 @@ export default function MessageList({
     return () => cancelAnimationFrame(raf);
   }, [unreadKey, unreadDismissed, unreadJumpedKey, messages.length, jumpToUnread, scrollToBottom]);
 
-  // IntersectionObserver for the floating date badge (no layout thrash) (no layout thrash)
-  const setupDateObserver = useCallback(() => {
-    if (dateObserverRef.current) return;
-    const root = containerRef.current;
-    if (!root || typeof IntersectionObserver === 'undefined') return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((e) => e.isIntersecting)
-          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        if (visible.length) {
-          const label = dateRefsRef.current.get(visible[0].target) || '';
-          if (label) {
-            setFloatingDate(label);
-            setIsFloatingVisible(true);
-            if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current);
-            scrollTimeoutRef.current = setTimeout(() => setIsFloatingVisible(false), 1000);
-          }
-        }
-      },
-      { root, rootMargin: '0px 0px -95% 0px', threshold: 0 }
-    );
-    dateObserverRef.current = observer;
-    dateRefsRef.current.forEach((_, el) => observer.observe(el));
-  }, []);
-
-  const registerDateRef = useCallback((el, label) => {
-    if (!el) return;
-    dateRefsRef.current.set(el, label);
-    dateObserverRef.current?.observe(el);
-  }, []);
-
   const scrollRafRef = useRef(null);
   const loadLockRef = useRef(false);
   const pendingPrependRef = useRef(null);
   const prevFirstIdRef = useRef(null);
+
+  // اندازه‌گیری مجازی‌سازی پیام‌ها
+  const heightsRef = useRef(new Map());
+  const [measureVersion, setMeasureVersion] = useState(0);
+  const measureRafRef = useRef(null);
+  const rowObserverRef = useRef(null);
+  const rowElementsRef = useRef(new Map());
+  const anchorRef = useRef(null);
+  const [viewportHeight, setViewportHeight] = useState(
+    () => (typeof window !== 'undefined' ? window.innerHeight : DEFAULT_VIEWPORT_HEIGHT)
+  );
+  const [scrollTop, setScrollTop] = useState(0);
+  const [listTop, setListTop] = useState(0);
+  const listTopRef = useRef(0);
+
+  // گروه‌بندی پیام‌ها بر اساس تاریخ و اضافه کردن جداکننده‌ها — ارجاع آبجکت پیام حفظ می‌شود
+  const rows = useMemo(() => {
+    if (!messages.length) return [];
+
+    const result = [];
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const yesterday = new Date(today);
+    yesterday.setDate(yesterday.getDate() - 1);
+    const todayTime = today.getTime();
+    const yesterdayTime = yesterday.getTime();
+
+    let prevDayTime = null;
+    let currentDateLabel = 'امروز';
+    let prevMsg = null;
+
+    for (let i = 0; i < messages.length; i += 1) {
+      const msg = messages[i];
+      const created = msg.createdAt ? new Date(msg.createdAt) : now;
+      const dayTime = new Date(created.getFullYear(), created.getMonth(), created.getDate()).getTime();
+      const dayChanged = dayTime !== prevDayTime;
+
+      if (dayChanged) {
+        currentDateLabel = dayTime === todayTime
+          ? 'امروز'
+          : dayTime === yesterdayTime
+            ? 'دیروز'
+            : PERSIAN_DATE_FORMATTER.format(created);
+        result.push({
+          type: 'date-separator',
+          id: `sep-${dayTime}`,
+          key: `sep-${dayTime}`,
+          label: currentDateLabel,
+          dateLabel: currentDateLabel,
+        });
+        prevDayTime = dayTime;
+      }
+
+      if (activeUnread && !unreadDismissed && String(msg.id ?? msg._id) === String(activeUnread.firstUnreadId)) {
+        result.push({
+          type: 'unread-divider',
+          id: `unread-${activeUnread.firstUnreadId}`,
+          key: `unread-${activeUnread.firstUnreadId}`,
+          count: activeUnread.count,
+          dateLabel: currentDateLabel,
+        });
+      }
+
+      const sameSender = prevMsg && (
+        (prevMsg.senderId != null && msg.senderId != null)
+          ? String(prevMsg.senderId) === String(msg.senderId)
+          : prevMsg.sender === msg.sender
+      );
+
+      const rowKey = msg.id ?? msg._id ?? `idx-${i}`;
+      result.push({
+        type: 'message',
+        id: rowKey,
+        key: rowKey,
+        msg,
+        dateLabel: currentDateLabel,
+        showHeader: !prevMsg || !sameSender,
+      });
+      prevMsg = msg;
+    }
+
+    return result;
+  }, [messages, activeUnread, unreadDismissed]);
+
+  const rowsRef = useRef(rows);
+
+  const offsets = useMemo(() => {
+    const result = new Array(rows.length + 1);
+    result[0] = 0;
+    let total = 0;
+    for (let i = 0; i < rows.length; i += 1) {
+      const key = rows[i].key;
+      // eslint-disable-next-line react-hooks/refs
+      const measured = heightsRef.current.get(key);
+      total += measured != null ? measured : estimateRowHeight(rows[i]);
+      result[i + 1] = total;
+    }
+    return result;
+    // measureVersion باعث بازمحاسبه‌ی ارتفاع‌های اندازه‌گیری‌شده می‌شود
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, measureVersion]);
+
+  const offsetsRef = useRef(offsets);
+  const totalHeight = offsets[offsets.length - 1] || 0;
+
+  useLayoutEffect(() => {
+    // eslint-disable-next-line react-hooks/immutability
+    rowsRef.current = rows;
+    // eslint-disable-next-line react-hooks/immutability
+    offsetsRef.current = offsets;
+    // eslint-disable-next-line react-hooks/immutability
+    listTopRef.current = listTop;
+  }, [rows, offsets, listTop]);
+
+  const effectiveScrollTop = Math.max(0, scrollTop - listTop);
+  const startIndex = rows.length ? findStartIndex(offsets, effectiveScrollTop - OVERSCAN_PX) : 0;
+  const endIndex = rows.length
+    ? Math.min(rows.length - 1, findEndIndex(offsets, effectiveScrollTop + viewportHeight + OVERSCAN_PX))
+    : -1;
+  const visibleRows = startIndex <= endIndex ? rows.slice(startIndex, endIndex + 1) : [];
+
+  const scheduleMeasureUpdate = useCallback(() => {
+    if (measureRafRef.current) return;
+    measureRafRef.current = requestAnimationFrame(() => {
+      measureRafRef.current = null;
+      setMeasureVersion((v) => v + 1);
+    });
+  }, []);
 
   const maybeLoadOlder = useCallback(() => {
     if (!hasMore || loadingOlder || loadLockRef.current) return;
@@ -331,8 +488,8 @@ export default function MessageList({
   }, [hasMore, loadingOlder, onLoadOlder]);
 
   const handlePendingAdded = useCallback(() => {
-    if (isAtBottom) scrollToBottom(true);
-  }, [isAtBottom, scrollToBottom]);
+    if (isAtBottomRef.current) scrollToBottom(true);
+  }, [scrollToBottom]);
 
   const handleScroll = useCallback(() => {
     if (scrollRafRef.current) return;
@@ -342,17 +499,45 @@ export default function MessageList({
       if (!el) return;
       const threshold = 80;
       const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < threshold;
-      setIsAtBottom(atBottom);
+      isAtBottomRef.current = atBottom;
       setShowScrollButton(!atBottom);
+      setScrollTop((prev) => (Math.abs(prev - el.scrollTop) < 1 ? prev : el.scrollTop));
       if (atBottom) {
-        if (activeUnread && !unreadDismissed && unreadKey) setDismissedUnreadKey(unreadKey);
-        setIsFloatingVisible(false);
+        const active = activeUnreadRef.current;
+        if (active && !unreadDismissed && unreadKey) setDismissedUnreadKey(unreadKey);
+        if (isFloatingVisibleRef.current) {
+          isFloatingVisibleRef.current = false;
+          setIsFloatingVisible(false);
+        }
         if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current);
+      } else {
+        const rows = rowsRef.current;
+        const offsets = offsetsRef.current;
+        if (rows.length) {
+          const effectiveTop = Math.max(0, el.scrollTop - listTopRef.current);
+          const index = findRowIndexForOffset(offsets, effectiveTop + 16);
+          const label = rows[index]?.dateLabel || '';
+          if (label) {
+            if (floatingDateRef.current !== label) {
+              floatingDateRef.current = label;
+              setFloatingDate(label);
+            }
+            if (!isFloatingVisibleRef.current) {
+              isFloatingVisibleRef.current = true;
+              setIsFloatingVisible(true);
+            }
+            if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current);
+            scrollTimeoutRef.current = setTimeout(() => {
+              isFloatingVisibleRef.current = false;
+              setIsFloatingVisible(false);
+            }, 1000);
+          }
+        }
       }
       if (pendingPrependRef.current) pendingPrependRef.current.top = el.scrollTop;
       if (el.scrollTop < 140) maybeLoadOlder();
     });
-  }, [maybeLoadOlder, activeUnread, unreadDismissed, unreadKey]);
+  }, [maybeLoadOlder, unreadDismissed, unreadKey]);
 
   // با رسیدن پیام‌های قدیمی‌تر، موقعیت اسکرول فعلی کاربر حفظ می‌شود
   useLayoutEffect(() => {
@@ -365,7 +550,11 @@ export default function MessageList({
     const pending = pendingPrependRef.current;
     if (pending && firstId && prevFirstIdRef.current && firstId !== prevFirstIdRef.current) {
       const delta = el.scrollHeight - pending.height;
-      if (delta > 0) el.scrollTop = pending.top + delta;
+      if (delta > 0) {
+        const nextTop = pending.top + delta;
+        el.scrollTop = nextTop;
+        setScrollTop((prev) => (Math.abs(prev - nextTop) < 1 ? prev : nextTop));
+      }
       pendingPrependRef.current = null;
     }
     prevFirstIdRef.current = firstId;
@@ -378,92 +567,161 @@ export default function MessageList({
   }, [loadingOlder]);
 
   useEffect(() => {
+    const root = containerRef.current;
+    if (!root) return undefined;
+    const updateSize = () => {
+      const height = root.clientHeight || window.innerHeight || DEFAULT_VIEWPORT_HEIGHT;
+      setViewportHeight((prev) => (Math.abs(prev - height) < 2 ? prev : height));
+    };
+    updateSize();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', updateSize);
+      return () => window.removeEventListener('resize', updateSize);
+    }
+    const observer = new ResizeObserver(updateSize);
+    observer.observe(root);
+    return () => observer.disconnect();
+  }, []);
+
+  useLayoutEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
+    setScrollTop((prev) => (Math.abs(prev - el.scrollTop) < 1 ? prev : el.scrollTop));
+  }, []);
+
+  // رصد تغییر ارتفاع ردیف‌های قابل‌مشاهده + پاک‌سازی ارجاع‌های DOM هنگام unmount
+  useLayoutEffect(() => {
+    const root = containerRef.current;
+    if (!root) return undefined;
+
+    if (typeof ResizeObserver !== 'undefined' && !rowObserverRef.current) {
+      rowObserverRef.current = new ResizeObserver((entries) => {
+        let changed = false;
+        for (const entry of entries) {
+          const target = entry.target;
+          const key = target?.dataset?.rowKey;
+          if (!key) continue;
+          const height = entry.borderBoxSize?.[0]?.blockSize
+            ?? target.getBoundingClientRect().height;
+          if (height > 0 && Math.abs((heightsRef.current.get(key) ?? 0) - height) > 0.5) {
+            if (!anchorRef.current) {
+              const rootEl = containerRef.current;
+              if (rootEl) {
+                const currentOffsets = offsetsRef.current;
+                const currentRows = rowsRef.current;
+                const effectiveTop = Math.max(0, rootEl.scrollTop - listTopRef.current);
+                const index = findRowIndexForOffset(currentOffsets, effectiveTop);
+                const row = currentRows[index];
+                if (row) {
+                  anchorRef.current = { key: row.key, offset: currentOffsets[index] ?? 0 };
+                }
+              }
+            }
+            heightsRef.current.set(key, height);
+            changed = true;
+          }
+        }
+        if (changed) scheduleMeasureUpdate();
+      });
+    }
+
+    const mounted = new Map();
+    root.querySelectorAll('[data-row-key]').forEach((el) => {
+      mounted.set(el.dataset.rowKey, el);
+    });
+
+    const observed = rowElementsRef.current;
+    observed.forEach((el, key) => {
+      if (mounted.get(key) === el) return;
+      rowObserverRef.current?.unobserve(el);
+      observed.delete(key);
+    });
+
+    mounted.forEach((el, key) => {
+      if (observed.get(key) === el) return;
+      observed.set(key, el);
+      rowObserverRef.current?.observe(el);
+      if (!rowObserverRef.current) {
+        const height = el.getBoundingClientRect().height;
+        if (height > 0 && Math.abs((heightsRef.current.get(key) ?? 0) - height) > 0.5) {
+          heightsRef.current.set(key, height);
+          scheduleMeasureUpdate();
+        }
+      }
+    });
+
+    const list = listRef.current;
+    if (list) {
+      const nextTop = Math.max(0, Math.round(
+        list.getBoundingClientRect().top - root.getBoundingClientRect().top + root.scrollTop
+      ));
+      setListTop((prev) => (Math.abs(prev - nextTop) < 2 ? prev : nextTop));
+    }
+
+    const anchor = anchorRef.current;
+    if (anchor && !pendingPrependRef.current) {
+      anchorRef.current = null;
+      const currentRows = rowsRef.current;
+      const currentOffsets = offsetsRef.current;
+      const index = currentRows.findIndex((row) => row.key === anchor.key);
+      if (index !== -1 && !isAtBottomRef.current) {
+        const delta = (currentOffsets[index] ?? 0) - anchor.offset;
+        if (Math.abs(delta) > 0.5) {
+          root.scrollTop += delta;
+          setScrollTop((prev) => prev + delta);
+        }
+      }
+    }
+
+    return undefined;
+  }, [measureVersion, rows, startIndex, endIndex, loadingOlder, olderError, hasMore, loadingMessages, scheduleMeasureUpdate]);
+
+  useEffect(() => {
+    const observedElements = rowElementsRef.current;
+    const heights = heightsRef.current;
     return () => {
       if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current);
       if (scrollRafRef.current) cancelAnimationFrame(scrollRafRef.current);
-      dateObserverRef.current?.disconnect();
-      dateObserverRef.current = null;
+      if (measureRafRef.current) cancelAnimationFrame(measureRafRef.current);
+      if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
+      rowObserverRef.current?.disconnect();
+      rowObserverRef.current = null;
+      observedElements.clear();
+      heights.clear();
+      anchorRef.current = null;
     };
   }, []);
 
-  const hasUnreadAnchor = Boolean(
+  // گروه‌بندی پیام‌ها بر اساس تاریخ و اضافه کردن جداکننده‌ها — ارجاع آبجکت پیام حفظ می‌شود
+  useEffect(() => {
+    if (!isAtBottomRef.current || !rows.length) return;
+    const el = containerRef.current;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
+  }, [measureVersion, rows.length]);
+
+  const hasUnreadAnchor = useMemo(() => Boolean(
     activeUnread
     && messages.some((m) => String(m.id ?? m._id) === String(activeUnread.firstUnreadId))
-  );
+  ), [activeUnread, messages]);
   const pendingUnreadJump = Boolean(
     showUnread && hasUnreadAnchor && unreadJumpedKey !== unreadKey
   );
 
   useEffect(() => {
     if (pendingUnreadJump) return;
-    if (isAtBottom) {
+    if (isAtBottomRef.current) {
       scrollToBottom(false);
     } else {
       setTimeout(() => setShowScrollButton(true), 0);
     }
-  }, [messages.length, isAtBottom, scrollToBottom, pendingUnreadJump]);
+  }, [messages.length, scrollToBottom, pendingUnreadJump]);
 
   useEffect(() => {
     if (pendingUnreadJump) return;
     scrollToBottom(false);
   }, [scrollToBottom, pendingUnreadJump]);
-
-  // گروهبندی پیامها بر اساس تاریخ و اضافه کردن جداکنندهها — فرمت تاریخ یکبار در هر پیام
-  const messagesWithSeparators = useMemo(() => {
-    if (!messages.length) return [];
-
-    const result = [];
-
-    messages.forEach((msg, i) => {
-      const prev = messages[i - 1];
-      const showSeparator = shouldShowDateSeparator(msg, prev);
-      const dateLabel = msg.createdAt ? formatDateSeparator(msg.createdAt) : 'امروز';
-
-      if (showSeparator) {
-        result.push({
-          type: 'date-separator',
-          id: `separator-${i}`,
-          label: dateLabel,
-        });
-      }
-
-      if (activeUnread && String(msg.id ?? msg._id) === String(activeUnread.firstUnreadId)) {
-        result.push({
-          type: 'unread-divider',
-          id: `unread-${i}`,
-          count: activeUnread.count,
-        });
-      }
-
-      // گروه‌بندی هدر پیام‌ها بر اساس ID (نه نام قابل‌تغییر)
-      const sameSender = prev && (
-        (prev.senderId != null && msg.senderId != null)
-          ? String(prev.senderId) === String(msg.senderId)
-          : prev.sender === msg.sender
-      );
-
-      result.push({
-        type: 'message',
-        ...msg,
-        dateLabel,
-        showHeader: !prev || !sameSender,
-      });
-    });
-
-    return result;
-  }, [messages, activeUnread]);
-
-  // observe date markers after rows render
-  useEffect(() => {
-    dateObserverRef.current?.disconnect();
-    dateObserverRef.current = null;
-    dateRefsRef.current.clear();
-    setupDateObserver();
-    return () => {
-      dateObserverRef.current?.disconnect();
-      dateObserverRef.current = null;
-    };
-  }, [messagesWithSeparators, setupDateObserver]);
 
   return (
     <div className="relative flex-1 min-h-0 flex flex-col">
@@ -484,7 +742,7 @@ export default function MessageList({
       <div
         ref={containerRef}
         onScroll={handleScroll}
-        className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 sm:p-4 space-y-3 bg-surface-900/30 scrollbar-thin lg:px-8 xl:px-12"
+        className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 sm:p-4 bg-surface-900/30 scrollbar-thin lg:px-8 xl:px-12"
         style={{ WebkitOverflowScrolling: 'touch' }}
       >
         {loadingMessages && messages.length === 0 && (
@@ -524,7 +782,7 @@ export default function MessageList({
           </div>
         )}
 
-        {!loadingMessages && messagesWithSeparators.length === 0 && (
+        {!loadingMessages && rows.length === 0 && (
           <div className="flex flex-col items-center justify-center h-full py-12 text-center animate-fade-in">
             <div className="relative w-20 h-20 rounded-2xl bg-linear-to-br from-primary-500/20 to-accent-500/20 flex items-center justify-center mb-6 animate-pulse-soft">
               <div className="absolute inset-0 rounded-2xl bg-linear-to-br from-primary-500/30 to-accent-500/30 blur-xl -z-10" />
@@ -540,38 +798,53 @@ export default function MessageList({
           </div>
         )}
 
-        {messagesWithSeparators.map((item) => {
-          if (item.type === 'date-separator') {
-            return <DateSeparator key={item.id} label={item.label} />;
-          }
-          if (item.type === 'unread-divider') {
-            return showUnread ? <UnreadDivider key={item.id} count={item.count} /> : null;
-          }
+        {rows.length > 0 && (
+          <div ref={listRef} className="relative">
+            <div style={{ height: offsets[startIndex] || 0 }} aria-hidden="true" />
+            {visibleRows.map((row) => {
+              if (row.type === 'date-separator') {
+                return (
+                  <div key={row.key} data-row-key={row.key} data-message-date={row.dateLabel}>
+                    <DateSeparator label={row.label} />
+                  </div>
+                );
+              }
+              if (row.type === 'unread-divider') {
+                return showUnread ? (
+                  <div key={row.key} data-row-key={row.key} data-message-date={row.dateLabel}>
+                    <UnreadDivider count={row.count} />
+                  </div>
+                ) : null;
+              }
 
-          return (
-            <div
-              key={item.id}
-              className="message-row"
-              data-message-date={item.dateLabel}
-              data-flash-id={item.id ?? item._id}
-              ref={(el) => registerDateRef(el, item.dateLabel)}
-            >
-              <MessageBubble
-                msg={item}
-                currentUserId={currentUserId}
-                isMine={isMineMessage(item)}
-                showHeader={item.showHeader}
-                onDeleteMessage={onDeleteMessage}
-                onEditMessage={onEditMessage}
-                onOpenContextMenu={openContextMenu}
-                onReact={onReactToMessage}
-                editSignal={editSignalId?.id === item.id ? editSignalId.n : 0}
-                onJumpToReply={handleJumpToReply}
-                flashSignal={flashState && flashState.id === String(item.id ?? item._id) ? flashState.n : 0}
-              />
-            </div>
-          );
-        })}
+              const msg = row.msg;
+              return (
+                <div
+                  key={row.key}
+                  data-row-key={row.key}
+                  className="message-row pb-3"
+                  data-message-date={row.dateLabel}
+                  data-flash-id={row.id}
+                >
+                  <MessageBubble
+                    msg={msg}
+                    currentUserId={currentUserId}
+                    isMine={isMineMessage(msg)}
+                    showHeader={row.showHeader}
+                    onDeleteMessage={onDeleteMessage}
+                    onEditMessage={onEditMessage}
+                    onOpenContextMenu={openContextMenu}
+                    onReact={onReactToMessage}
+                    editSignal={editSignalId?.id === row.id ? editSignalId.n : 0}
+                    onJumpToReply={handleJumpToReply}
+                    flashSignal={flashState && flashState.id === String(row.id) ? flashState.n : 0}
+                  />
+                </div>
+              );
+            })}
+            <div style={{ height: Math.max(0, totalHeight - (offsets[endIndex + 1] ?? totalHeight)) }} aria-hidden="true" />
+          </div>
+        )}
 
         <PendingUploads roomName={roomName} onAdded={handlePendingAdded} />
 
@@ -613,7 +886,7 @@ export default function MessageList({
         </button>
       )}
 
-      {/* منوی context سراسری — فقط زمانی که باز است document listenerها ثبت میشوند */}
+      {/* منوی context سراسری — فقط زمانی که باز است document listenerها ثبت می‌شوند */}
       <ContextMenu
         x={contextMenu?.x ?? null}
         y={contextMenu?.y ?? null}

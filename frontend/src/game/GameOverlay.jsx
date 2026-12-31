@@ -35,6 +35,10 @@ import QuestTrackerArrows from './components/QuestTracker';
 import { useChatBubbles } from './hooks/useChatBubbles';
 import { loadWardrobe } from './models/wardrobeConfig';
 import { loadProgress, saveProgressFromState, startProgressAutosave, stopProgressAutosave } from './persistence';
+import { installThreeConsoleFilter } from '../lib/threeConsole.js';
+
+// هشدارهای منسوخ‌شدن three فقط وقتی بازی سه‌بعدی بارگذاری شده فیلتر می‌شوند
+installThreeConsoleFilter();
 
 const GameCanvas = lazy(() => import('./GameCanvas'));
 

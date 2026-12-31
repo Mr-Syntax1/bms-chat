@@ -679,7 +679,7 @@ export function useWebRTC({ currentUser, connected = true, iceServers, ringTimeo
           '/api/calls/signal',
           new Blob([body], { type: 'application/json' })
         );
-      } catch {}
+      } catch { /* ignore */ }
     }
   }
 
@@ -1322,11 +1322,8 @@ export function useWebRTC({ currentUser, connected = true, iceServers, ringTimeo
   // -------------------------------------------------------------------------
   const userId = currentUser?.id;
 
-  // اعتبارنامه‌ی TURN را پیش از نخستین تماس گرم می‌کنیم تا createPeerConnection از آن استفاده کند
-  useEffect(() => {
-    if (!connected || userId == null) return;
-    primeIceServers();
-  }, [connected, userId]);
+  // اعتبارنامه‌ی TURN فقط هنگام برقراری تماس (createPeerConnection) گرفته می‌شود؛
+  // نه در زمان ورود عادی به چت.
 
   useEffect(() => {
     if (!connected || userId == null) return undefined;

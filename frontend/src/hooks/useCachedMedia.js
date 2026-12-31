@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getCachedMedia } from '../lib/mediaCache';
 
-export function useCachedMedia(key) {
+export function useCachedMedia(key, enabled = true) {
   const [state, setState] = useState({ key: null, url: null, blob: null });
   const currentUrlRef = useRef(null);
 
   useEffect(() => {
-    if (!key) return undefined;
+    if (!key || !enabled) return undefined;
     let cancelled = false;
 
     const apply = (record) => {
@@ -40,7 +40,7 @@ export function useCachedMedia(key) {
         currentUrlRef.current = null;
       }
     };
-  }, [key]);
+  }, [key, enabled]);
 
   const refresh = useCallback(() => {
     if (!key) return;
