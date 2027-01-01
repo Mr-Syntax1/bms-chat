@@ -19,80 +19,80 @@ export const GRADIENT_PRESETS = [
     id: 'deep-ocean',
     name: 'اقیانوس عمیق',
     css: `
-      radial-gradient(90% 68% at 15% 8%, rgba(34, 211, 238, 0.20) 0%, transparent 58%),
-      radial-gradient(85% 70% at 88% 85%, rgba(37, 99, 235, 0.16) 0%, transparent 60%),
-      radial-gradient(70% 55% at 50% 104%, rgba(20, 184, 166, 0.10) 0%, transparent 65%),
-      linear-gradient(160deg, #03121c 0%, #052435 46%, #08384a 100%)
+      radial-gradient(90% 68% at 15% 8%, rgba(56, 189, 248, 0.18) 0%, transparent 58%),
+      radial-gradient(85% 70% at 88% 85%, rgba(129, 140, 248, 0.18) 0%, transparent 60%),
+      radial-gradient(70% 55% at 50% 104%, rgba(34, 211, 238, 0.08) 0%, transparent 65%),
+      linear-gradient(160deg, #04101f 0%, #091a32 46%, #0d2544 100%)
     `,
   },
   {
     id: 'violet-dusk',
     name: 'غروب بنفش',
     css: `
-      radial-gradient(85% 65% at 82% 8%, rgba(217, 70, 239, 0.20) 0%, transparent 58%),
-      radial-gradient(80% 70% at 12% 82%, rgba(139, 92, 246, 0.24) 0%, transparent 60%),
-      radial-gradient(60% 50% at 55% 106%, rgba(251, 113, 133, 0.08) 0%, transparent 65%),
-      linear-gradient(155deg, #10081d 0%, #1d0d36 48%, #2a1047 100%)
+      radial-gradient(85% 65% at 82% 8%, rgba(240, 171, 252, 0.16) 0%, transparent 58%),
+      radial-gradient(80% 70% at 12% 82%, rgba(167, 139, 250, 0.22) 0%, transparent 60%),
+      radial-gradient(60% 50% at 55% 106%, rgba(129, 140, 248, 0.08) 0%, transparent 65%),
+      linear-gradient(155deg, #0e0820 0%, #160e30 48%, #221240 100%)
     `,
   },
   {
     id: 'forest-night',
     name: 'جنگل شب',
     css: `
-      radial-gradient(90% 65% at 15% 10%, rgba(16, 185, 129, 0.20) 0%, transparent 58%),
-      radial-gradient(80% 70% at 88% 82%, rgba(45, 212, 191, 0.14) 0%, transparent 60%),
-      radial-gradient(65% 55% at 48% 104%, rgba(132, 204, 22, 0.07) 0%, transparent 65%),
-      linear-gradient(160deg, #03130f 0%, #06251f 48%, #0a3a2e 100%)
+      radial-gradient(90% 65% at 15% 10%, rgba(52, 211, 153, 0.18) 0%, transparent 58%),
+      radial-gradient(80% 70% at 88% 82%, rgba(103, 232, 249, 0.12) 0%, transparent 60%),
+      radial-gradient(65% 55% at 48% 104%, rgba(45, 212, 191, 0.07) 0%, transparent 65%),
+      linear-gradient(160deg, #04140f 0%, #09251f 48%, #0d3329 100%)
     `,
   },
   {
     id: 'ember-glow',
     name: 'درخشش زغال',
     css: `
-      radial-gradient(85% 65% at 82% 10%, rgba(251, 146, 60, 0.22) 0%, transparent 58%),
-      radial-gradient(80% 70% at 12% 85%, rgba(244, 63, 94, 0.16) 0%, transparent 60%),
-      radial-gradient(65% 50% at 52% 104%, rgba(251, 191, 36, 0.08) 0%, transparent 65%),
-      linear-gradient(155deg, #150a08 0%, #26110d 46%, #361710 100%)
+      radial-gradient(85% 65% at 82% 10%, rgba(251, 113, 133, 0.18) 0%, transparent 58%),
+      radial-gradient(80% 70% at 12% 85%, rgba(251, 191, 36, 0.14) 0%, transparent 60%),
+      radial-gradient(65% 50% at 52% 104%, rgba(244, 63, 94, 0.08) 0%, transparent 65%),
+      linear-gradient(155deg, #150a10 0%, #21121b 46%, #2d1722 100%)
     `,
   },
   {
     id: 'rose-quartz',
     name: 'کوارتز صورتی',
     css: `
-      radial-gradient(85% 65% at 18% 12%, rgba(251, 113, 133, 0.20) 0%, transparent 58%),
-      radial-gradient(80% 70% at 85% 80%, rgba(192, 132, 252, 0.16) 0%, transparent 60%),
-      radial-gradient(65% 55% at 50% 104%, rgba(253, 186, 116, 0.07) 0%, transparent 65%),
-      linear-gradient(155deg, #150a13 0%, #241022 48%, #31142f 100%)
+      radial-gradient(85% 65% at 18% 12%, rgba(244, 114, 182, 0.20) 0%, transparent 58%),
+      radial-gradient(80% 70% at 85% 80%, rgba(196, 181, 253, 0.16) 0%, transparent 60%),
+      radial-gradient(65% 55% at 50% 104%, rgba(251, 113, 133, 0.07) 0%, transparent 65%),
+      linear-gradient(155deg, #170b1b 0%, #241329 48%, #301a36 100%)
     `,
   },
   {
     id: 'slate-fog',
     name: 'مه سنگی',
     css: `
-      radial-gradient(90% 65% at 20% 8%, rgba(125, 211, 252, 0.14) 0%, transparent 58%),
-      radial-gradient(80% 70% at 82% 85%, rgba(100, 116, 139, 0.18) 0%, transparent 60%),
-      radial-gradient(65% 55% at 50% 104%, rgba(99, 102, 241, 0.08) 0%, transparent 65%),
-      linear-gradient(160deg, #0a0e15 0%, #111827 48%, #1a2435 100%)
+      radial-gradient(90% 65% at 20% 8%, rgba(165, 180, 252, 0.16) 0%, transparent 58%),
+      radial-gradient(80% 70% at 82% 85%, rgba(103, 232, 249, 0.12) 0%, transparent 60%),
+      radial-gradient(65% 55% at 50% 104%, rgba(99, 102, 241, 0.07) 0%, transparent 65%),
+      linear-gradient(160deg, #0b1120 0%, #121a2b 48%, #1a2438 100%)
     `,
   },
   {
     id: 'northern-lights',
     name: 'شفق قطبی',
     css: `
-      radial-gradient(80% 65% at 12% 18%, rgba(45, 212, 191, 0.20) 0%, transparent 58%),
-      radial-gradient(75% 65% at 84% 12%, rgba(139, 92, 246, 0.18) 0%, transparent 60%),
-      radial-gradient(75% 60% at 55% 98%, rgba(52, 211, 153, 0.12) 0%, transparent 65%),
-      linear-gradient(155deg, #03141a 0%, #06282f 48%, #0a3338 100%)
+      radial-gradient(80% 65% at 12% 18%, rgba(45, 212, 191, 0.18) 0%, transparent 58%),
+      radial-gradient(75% 65% at 84% 12%, rgba(167, 139, 250, 0.16) 0%, transparent 60%),
+      radial-gradient(75% 60% at 55% 98%, rgba(52, 211, 153, 0.10) 0%, transparent 65%),
+      linear-gradient(155deg, #041518 0%, #08252c 48%, #0c3138 100%)
     `,
   },
   {
     id: 'warm-cocoa',
     name: 'کاکائوی گرم',
     css: `
-      radial-gradient(85% 65% at 80% 12%, rgba(245, 158, 11, 0.18) 0%, transparent 58%),
-      radial-gradient(80% 70% at 15% 85%, rgba(217, 119, 6, 0.14) 0%, transparent 60%),
-      radial-gradient(65% 55% at 50% 104%, rgba(251, 113, 133, 0.06) 0%, transparent 65%),
-      linear-gradient(155deg, #140d08 0%, #23160d 50%, #2e1e12 100%)
+      radial-gradient(85% 65% at 80% 12%, rgba(251, 191, 36, 0.16) 0%, transparent 58%),
+      radial-gradient(80% 70% at 15% 85%, rgba(251, 146, 60, 0.14) 0%, transparent 60%),
+      radial-gradient(65% 55% at 50% 104%, rgba(245, 158, 11, 0.07) 0%, transparent 65%),
+      linear-gradient(155deg, #170e09 0%, #24170f 50%, #301f13 100%)
     `,
   },
   {
@@ -100,78 +100,79 @@ export const GRADIENT_PRESETS = [
     name: 'مه قطبی',
     css: `
       radial-gradient(90% 65% at 20% 10%, rgba(96, 165, 250, 0.18) 0%, transparent 58%),
-      radial-gradient(80% 70% at 84% 82%, rgba(129, 140, 248, 0.16) 0%, transparent 60%),
-      radial-gradient(65% 55% at 50% 104%, rgba(56, 189, 248, 0.10) 0%, transparent 65%),
-      linear-gradient(155deg, #07111c 0%, #0b2034 50%, #12304c 100%)
+      radial-gradient(80% 70% at 84% 82%, rgba(196, 181, 253, 0.14) 0%, transparent 60%),
+      radial-gradient(65% 55% at 50% 104%, rgba(56, 189, 248, 0.09) 0%, transparent 65%),
+      linear-gradient(155deg, #091428 0%, #101d36 50%, #172741 100%)
     `,
   },
   {
     id: 'discord-blurple',
     name: 'دیسکورد بلورپل',
     css: `
-      radial-gradient(90% 65% at 18% 0%, rgba(88, 101, 242, 0.28) 0%, transparent 58%),
-      radial-gradient(80% 65% at 88% 18%, rgba(235, 69, 158, 0.14) 0%, transparent 60%),
-      radial-gradient(70% 55% at 55% 106%, rgba(0, 168, 252, 0.10) 0%, transparent 65%),
-      linear-gradient(158deg, #12141d 0%, #181b2a 45%, #20243c 100%)
+      radial-gradient(90% 65% at 18% 0%, rgba(129, 140, 248, 0.22) 0%, transparent 58%),
+      radial-gradient(80% 65% at 88% 18%, rgba(232, 121, 249, 0.14) 0%, transparent 60%),
+      radial-gradient(70% 55% at 55% 106%, rgba(88, 101, 242, 0.10) 0%, transparent 65%),
+      linear-gradient(158deg, #0f101f 0%, #17182d 45%, #1f2138 100%)
     `,
   },
   {
     id: 'discord-nitro',
     name: 'نئون نیترو',
     css: `
-      radial-gradient(85% 65% at 82% 8%, rgba(235, 69, 158, 0.22) 0%, transparent 58%),
-      radial-gradient(85% 70% at 14% 82%, rgba(88, 101, 242, 0.24) 0%, transparent 60%),
-      radial-gradient(60% 50% at 55% 106%, rgba(0, 168, 252, 0.08) 0%, transparent 65%),
-      linear-gradient(155deg, #110d1c 0%, #1a1432 48%, #241b48 100%)
+      radial-gradient(85% 65% at 82% 8%, rgba(244, 114, 182, 0.16) 0%, transparent 58%),
+      radial-gradient(85% 70% at 14% 82%, rgba(129, 140, 248, 0.20) 0%, transparent 60%),
+      radial-gradient(60% 50% at 55% 106%, rgba(232, 121, 249, 0.08) 0%, transparent 65%),
+      linear-gradient(155deg, #120b1f 0%, #1b1230 48%, #24183d 100%)
     `,
   },
   {
     id: 'discord-oled',
     name: 'تیره دیسکورد',
     css: `
-      radial-gradient(85% 65% at 20% 8%, rgba(88, 101, 242, 0.18) 0%, transparent 58%),
-      radial-gradient(75% 60% at 85% 88%, rgba(87, 242, 135, 0.08) 0%, transparent 62%),
-      linear-gradient(160deg, #0a0b0f 0%, #101217 50%, #161a22 100%)
+      radial-gradient(85% 65% at 20% 8%, rgba(129, 140, 248, 0.16) 0%, transparent 58%),
+      radial-gradient(75% 60% at 85% 88%, rgba(52, 211, 153, 0.08) 0%, transparent 62%),
+      radial-gradient(70% 55% at 50% 102%, rgba(88, 101, 242, 0.06) 0%, transparent 65%),
+      linear-gradient(160deg, #0a0d14 0%, #10141d 50%, #161c27 100%)
     `,
   },
   {
     id: 'discord-cobalt',
     name: 'کبالت دیسکورد',
     css: `
-      radial-gradient(90% 65% at 15% 10%, rgba(0, 168, 252, 0.20) 0%, transparent 58%),
-      radial-gradient(85% 70% at 86% 76%, rgba(88, 101, 242, 0.20) 0%, transparent 60%),
-      radial-gradient(65% 50% at 50% 104%, rgba(235, 69, 158, 0.06) 0%, transparent 65%),
-      linear-gradient(158deg, #07121f 0%, #0b1c30 48%, #112944 100%)
+      radial-gradient(90% 65% at 15% 10%, rgba(56, 189, 248, 0.18) 0%, transparent 58%),
+      radial-gradient(85% 70% at 86% 76%, rgba(99, 102, 241, 0.18) 0%, transparent 60%),
+      radial-gradient(65% 50% at 50% 104%, rgba(56, 189, 248, 0.07) 0%, transparent 65%),
+      linear-gradient(158deg, #061224 0%, #0b1930 48%, #112240 100%)
     `,
   },
   {
     id: 'discord-aurora',
     name: 'شفق دیسکورد',
     css: `
-      radial-gradient(85% 65% at 14% 18%, rgba(88, 101, 242, 0.24) 0%, transparent 58%),
-      radial-gradient(80% 65% at 84% 16%, rgba(87, 242, 135, 0.12) 0%, transparent 60%),
-      radial-gradient(70% 55% at 50% 102%, rgba(235, 69, 158, 0.12) 0%, transparent 65%),
-      linear-gradient(155deg, #0e1019 0%, #151736 48%, #1d1c4d 100%)
+      radial-gradient(85% 65% at 14% 18%, rgba(167, 139, 250, 0.20) 0%, transparent 58%),
+      radial-gradient(80% 65% at 84% 16%, rgba(74, 222, 128, 0.10) 0%, transparent 60%),
+      radial-gradient(70% 55% at 50% 102%, rgba(139, 92, 246, 0.10) 0%, transparent 65%),
+      linear-gradient(155deg, #0e0e1f 0%, #15152d 48%, #1c1e3a 100%)
     `,
   },
 ];
 
 const GRADIENT_THEMES = {
   'midnight-aurora': { primary: '#7b6cff', accent: '#22d3ee', surface: '#0b1230' },
-  'deep-ocean': { primary: '#22d3ee', accent: '#3b82f6', surface: '#052435' },
-  'violet-dusk': { primary: '#a78bfa', accent: '#f472b6', surface: '#1d0d36' },
-  'forest-night': { primary: '#34d399', accent: '#2dd4bf', surface: '#06251f' },
-  'ember-glow': { primary: '#fb7185', accent: '#fb923c', surface: '#26110d' },
-  'rose-quartz': { primary: '#f472b6', accent: '#c084fc', surface: '#241022' },
-  'slate-fog': { primary: '#a5b4fc', accent: '#7dd3fc', surface: '#111827' },
-  'northern-lights': { primary: '#2dd4bf', accent: '#8b5cf6', surface: '#06282f' },
-  'warm-cocoa': { primary: '#f59e0b', accent: '#f97316', surface: '#23160d' },
-  'arctic-mist': { primary: '#60a5fa', accent: '#818cf8', surface: '#0b2034' },
-  'discord-blurple': { primary: '#5865f2', accent: '#eb459e', surface: '#181b2a' },
-  'discord-nitro': { primary: '#eb459e', accent: '#5865f2', surface: '#1a1432' },
-  'discord-oled': { primary: '#5865f2', accent: '#57f287', surface: '#101217' },
-  'discord-cobalt': { primary: '#00a8fc', accent: '#5865f2', surface: '#0b1c30' },
-  'discord-aurora': { primary: '#8b7bff', accent: '#57f287', surface: '#151736' },
+  'deep-ocean': { primary: '#38bdf8', accent: '#818cf8', surface: '#091a32' },
+  'violet-dusk': { primary: '#a78bfa', accent: '#f0abfc', surface: '#160e30' },
+  'forest-night': { primary: '#34d399', accent: '#67e8f9', surface: '#09251f' },
+  'ember-glow': { primary: '#fb7185', accent: '#fbbf24', surface: '#21121b' },
+  'rose-quartz': { primary: '#f472b6', accent: '#c4b5fd', surface: '#241329' },
+  'slate-fog': { primary: '#a5b4fc', accent: '#67e8f9', surface: '#121a2b' },
+  'northern-lights': { primary: '#2dd4bf', accent: '#a78bfa', surface: '#08252c' },
+  'warm-cocoa': { primary: '#fbbf24', accent: '#fb923c', surface: '#24170f' },
+  'arctic-mist': { primary: '#60a5fa', accent: '#c4b5fd', surface: '#101d36' },
+  'discord-blurple': { primary: '#818cf8', accent: '#e879f9', surface: '#17182d' },
+  'discord-nitro': { primary: '#f472b6', accent: '#818cf8', surface: '#1b1230' },
+  'discord-oled': { primary: '#818cf8', accent: '#34d399', surface: '#10141d' },
+  'discord-cobalt': { primary: '#38bdf8', accent: '#6366f1', surface: '#0b1930' },
+  'discord-aurora': { primary: '#a78bfa', accent: '#4ade80', surface: '#15152d' },
 };
 
 function hexToRgb(hex) {
