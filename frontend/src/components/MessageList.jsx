@@ -351,6 +351,7 @@ export default function MessageList({
   const loadLockRef = useRef(false);
   const pendingPrependRef = useRef(null);
   const prevFirstIdRef = useRef(null);
+  const prependCommitRef = useRef(false);
 
   // اندازه‌گیری مجازی‌سازی پیام‌ها
   const heightsRef = useRef(new Map());
@@ -477,7 +478,22 @@ export default function MessageList({
     listTopRef.current = listTop;
   }, [rows, offsets, listTop]);
 
-  const effectiveScrollTop = Math.max(0, scrollTop - listTop);
+  const effectiveScrollTopBase = Math.max(0, scrollTop - listTop);
+
+  // هنگام اضافه‌شدن پیام‌های قدیمی‌تر، برش رندرشده باید از همان ابتدا با
+  // موقعیت جبران‌شده محاسبه شود تا یک فریم محتوای اشتباه mount/unmount نشود.
+  const firstMessageId = messages[0]?.id ?? messages[0]?._id ?? null;
+  /* eslint-disable react-hooks/refs */
+  const pendingPrepend = pendingPrependRef.current;
+  const prependDelta = pendingPrepend
+    && prevFirstIdRef.current
+    && firstMessageId !== prevFirstIdRef.current
+    && pendingPrepend.listTotal != null
+    ? Math.max(0, totalHeight - pendingPrepend.listTotal)
+    : 0;
+  /* eslint-enable react-hooks/refs */
+
+  const effectiveScrollTop = effectiveScrollTopBase + prependDelta;
   const startIndex = rows.length ? findStartIndex(offsets, effectiveScrollTop - OVERSCAN_PX) : 0;
   const endIndex = rows.length
     ? Math.min(rows.length - 1, findEndIndex(offsets, effectiveScrollTop + viewportHeight + OVERSCAN_PX))
@@ -500,7 +516,9 @@ export default function MessageList({
     pendingPrependRef.current = {
       height: el.scrollHeight,
       top: el.scrollTop,
+      listTotal: offsetsRef.current[offsetsRef.current.length - 1] || 0,
     };
+    anchorRef.current = null;
     Promise.resolve(onLoadOlder?.()).finally(() => {
       loadLockRef.current = false;
     });
@@ -558,23 +576,30 @@ export default function MessageList({
     });
   }, [maybeLoadOlder, unreadDismissed, unreadKey]);
 
-  // با رسیدن پیام‌های قدیمی‌تر، موقعیت اسکرول فعلی کاربر حفظ می‌شود
+  // با رسیدن پیام‌های قدیمی‌تر، موقعیت اسکرول فعلی کاربر حفظ می‌شود.
+  // مرجع جبران همان «مجموع ارتفاع مجازی ردیف‌ها» است (نه scrollHeight کانتینر)
+  // تا تغییر ارتفاع عناصر بیرون از لیست روی محاسبه اثر نگذارد.
   useLayoutEffect(() => {
     const el = containerRef.current;
-    const firstId = messages[0]?.id ?? null;
+    const firstId = messages[0]?.id ?? messages[0]?._id ?? null;
     if (!el) {
       prevFirstIdRef.current = firstId;
       return;
     }
     const pending = pendingPrependRef.current;
     if (pending && firstId && prevFirstIdRef.current && firstId !== prevFirstIdRef.current) {
-      const delta = el.scrollHeight - pending.height;
+      const nextTotal = offsetsRef.current[offsetsRef.current.length - 1] || 0;
+      const delta = pending.listTotal != null
+        ? Math.max(0, nextTotal - pending.listTotal)
+        : Math.max(0, el.scrollHeight - pending.height);
       if (delta > 0) {
         const nextTop = pending.top + delta;
         el.scrollTop = nextTop;
         setScrollTop((prev) => (Math.abs(prev - nextTop) < 1 ? prev : nextTop));
       }
       pendingPrependRef.current = null;
+      anchorRef.current = null;
+      prependCommitRef.current = true;
     }
     prevFirstIdRef.current = firstId;
   }, [messages]);
@@ -714,6 +739,7 @@ export default function MessageList({
 
   // گروه‌بندی پیام‌ها بر اساس تاریخ و اضافه کردن جداکننده‌ها — ارجاع آبجکت پیام حفظ می‌شود
   useEffect(() => {
+    if (prependCommitRef.current) return;
     if (!isAtBottomRef.current || !rows.length) return;
     const el = containerRef.current;
     if (!el) return;
@@ -729,18 +755,18 @@ export default function MessageList({
   );
 
   useEffect(() => {
-    if (pendingUnreadJump) return;
+    if (prependCommitRef.current || pendingUnreadJump) return;
     if (isAtBottomRef.current) {
       scrollToBottom(false);
     } else {
-      setTimeout(() => setShowScrollButton(true), 0);
+      setShowScrollButton(true);
     }
   }, [messages.length, scrollToBottom, pendingUnreadJump]);
 
+  // پایان چرخه‌ی همان commit: بعد از همه‌ی افکت‌های بالا پاک می‌شود
   useEffect(() => {
-    if (pendingUnreadJump) return;
-    scrollToBottom(false);
-  }, [scrollToBottom, pendingUnreadJump]);
+    prependCommitRef.current = false;
+  });
 
   return (
     <div className="relative flex-1 min-h-0 flex flex-col">
@@ -773,33 +799,29 @@ export default function MessageList({
         )}
 
         {!loadingMessages && messages.length > 0 && (
-          <div className="pt-1">
+          /* ارتفاع ثابت: ظاهر/محو شدن loader یا پیام خطا نباید scrollHeight را تغییر دهد
+             وگرنه موقعیت خواندن کاربر هنگام بارگذاری پیام‌های قدیمی‌تر می‌پرد. */
+          <div className="flex h-11 items-center justify-center">
             {loadingOlder ? (
               <OlderMessagesLoader />
             ) : olderError ? (
-              <div className="flex items-center justify-center py-2 animate-fade-in">
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (!loadLockRef.current) maybeLoadOlder();
-                  }}
-                  className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-red-400/25 bg-red-500/10 px-3.5 py-1.5 text-[11px] font-medium text-red-200 backdrop-blur-md transition-colors duration-200 hover:bg-red-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400/70"
-                >
-                  <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h5M20 20v-5h-5M5.6 9A8 8 0 0119 12M18.4 15A8 8 0 015 12" />
-                  </svg>
-                  بارگذاری ناموفق بود — تلاش دوباره
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!loadLockRef.current) maybeLoadOlder();
+                }}
+                className="inline-flex animate-fade-in cursor-pointer items-center gap-2 rounded-full border border-red-400/25 bg-red-500/10 px-3.5 py-1.5 text-[11px] font-medium text-red-200 backdrop-blur-md transition-colors duration-200 hover:bg-red-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400/70"
+              >
+                <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h5M20 20v-5h-5M5.6 9A8 8 0 0119 12M18.4 15A8 8 0 015 12" />
+                </svg>
+                بارگذاری ناموفق بود — تلاش دوباره
+              </button>
             ) : !hasMore ? (
-              <div className="flex items-center justify-center py-2">
-                <span className="chat-info-pill rounded-full px-3 py-1 text-[10px] font-medium">
-                  ابتدای گفتگو
-                </span>
-              </div>
-            ) : (
-              <div className="h-2" aria-hidden="true" />
-            )}
+              <span className="chat-info-pill rounded-full px-3 py-1 text-[10px] font-medium">
+                ابتدای گفتگو
+              </span>
+            ) : null}
           </div>
         )}
 

@@ -2677,6 +2677,11 @@ body::before {
     background-color: color-mix(in srgb, var(--color-surface-800) 92%, transparent);
   }
 
+  /* سایه‌ی بزرگ بیرونی روی موبایل لبه‌ی کانتینر بریده می‌شود و لکه‌ی تیره می‌سازد */
+  .chat-bubble-mine {
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18);
+  }
+
   .chat-composer,
   .chat-input-shell,
   .chat-date-separator,
